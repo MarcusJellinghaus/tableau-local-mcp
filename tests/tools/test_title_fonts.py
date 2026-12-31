@@ -1,4 +1,4 @@
-"""Font options without title_text restyle the worksheet title and keep its text."""
+"""Title fonts without title restyle the worksheet title and keep its text."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -11,8 +11,8 @@ from tableau_local_mcp import state
 from tableau_local_mcp.checks.report import compare
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.worksheets_manage import (
-    SetWorksheetTitleInput,
-    tableau_set_worksheet_title,
+    ModifyWorksheetInput,
+    modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -26,18 +26,21 @@ def _root(path: Path) -> etree._Element:
 
 def _set_title(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
-        tableau_set_worksheet_title,
-        SetWorksheetTitleInput,
-        filepath=str(path),
+        modify_worksheet,
+        ModifyWorksheetInput,
+        file_path=str(path),
         worksheet_name="Sheet 1",
         **fields,
     )
 
 
+def _sheet_1(path: Path) -> etree._Element:
+    return next(w for w in _root(path).iter("worksheet") if w.get("name") == "Sheet 1")
+
+
 def _runs(path: Path) -> list[etree._Element]:
     """The <run> elements of the layout title of Sheet 1."""
-    ws = next(w for w in _root(path).iter("worksheet") if w.get("name") == "Sheet 1")
-    ft = ws.find("layout-options/title/formatted-text")
+    ft = _sheet_1(path).find("layout-options/title/formatted-text")
     assert ft is not None
     return list(ft.iter("run"))
 
@@ -64,7 +67,7 @@ def _show_title_of_zone(path: Path) -> str | None:
 @pytest.fixture
 def styled_title(dashboard_workbook: Path, run_tool: RunTool) -> Path:
     """dashboard_workbook whose Sheet 1 title has a bold and an italic run."""
-    _set_title(dashboard_workbook, run_tool, title_text="<b>Sales</b> by <i>Region</i>")
+    _set_title(dashboard_workbook, run_tool, title="<b>Sales</b> by <i>Region</i>")
     return dashboard_workbook
 
 
@@ -73,9 +76,13 @@ def test_font_alone_keeps_text_runs_bold_and_italic(
 ) -> None:
     path = styled_title
     reply = _set_title(
-        path, run_tool, font_size="14", font_color="#333333", font_name="Arial"
+        path,
+        run_tool,
+        title_font_size="14",
+        title_font_color="#333333",
+        title_font_name="Arial",
     )
-    assert reply == "Set title of 'Sheet 1'."
+    assert reply == "Modified worksheet 'Sheet 1'."
     runs = _runs(path)
     assert [r.text for r in runs] == ["Sales", " by ", "Region"]
     assert [(r.get("bold"), r.get("italic")) for r in runs] == [
@@ -93,8 +100,8 @@ def test_one_font_option_leaves_the_others_alone(
     dashboard_workbook: Path, run_tool: RunTool
 ) -> None:
     path = dashboard_workbook
-    _set_title(path, run_tool, title_text="Sales", font_size="12")
-    _set_title(path, run_tool, font_color="#FF0000")
+    _set_title(path, run_tool, title="Sales", title_font_size="12")
+    _set_title(path, run_tool, title_font_color="#FF0000")
     [run] = _runs(path)
     assert (run.text, run.get("fontsize"), run.get("fontcolor")) == (
         "Sales",
@@ -107,20 +114,19 @@ def test_font_alone_on_a_sheet_without_title_writes_sheet_name(
     dashboard_workbook: Path, run_tool: RunTool
 ) -> None:
     path = dashboard_workbook
-    ws = next(w for w in _root(path).iter("worksheet") if w.get("name") == "Sheet 1")
-    assert ws.find("layout-options/title") is None
-    _set_title(path, run_tool, font_size="16")
+    assert _sheet_1(path).find("layout-options/title") is None
+    _set_title(path, run_tool, title_font_size="16")
     [run] = _runs(path)
     assert (run.text, run.get("fontsize")) == ("<Sheet Name>", "16")
 
 
-def test_font_alone_on_an_empty_title_writes_sheet_name(
-    dashboard_workbook: Path, run_tool: RunTool
+def test_font_alone_after_a_deleted_title_writes_sheet_name(
+    styled_title: Path, run_tool: RunTool
 ) -> None:
-    path = dashboard_workbook
-    _set_title(path, run_tool, title_text="")
-    assert _runs(path) == []
-    _set_title(path, run_tool, font_name="Arial")
+    path = styled_title
+    _set_title(path, run_tool, title="")
+    assert _sheet_1(path).find("layout-options/title") is None
+    _set_title(path, run_tool, title_font_name="Arial")
     [run] = _runs(path)
     assert (run.text, run.get("fontname")) == ("<Sheet Name>", "Arial")
 
@@ -132,7 +138,7 @@ def test_font_alone_leaves_the_title_hidden_or_shown(
     path = styled_title
     if hidden:
         _set_title(path, run_tool, hide_title=True)
-    _set_title(path, run_tool, font_size="14")
+    _set_title(path, run_tool, title_font_size="14")
     assert _has_title_card(path) is not hidden
     assert _show_title_of_zone(path) == ("false" if hidden else None)
     assert [r.text for r in _runs(path)] == ["Sales", " by ", "Region"]
@@ -142,8 +148,8 @@ def test_font_with_hide_title_restyles_and_hides(
     styled_title: Path, run_tool: RunTool
 ) -> None:
     path = styled_title
-    reply = _set_title(path, run_tool, font_size="14", hide_title=True)
-    assert reply == "Set and hid title of 'Sheet 1'."
+    reply = _set_title(path, run_tool, title_font_size="14", hide_title=True)
+    assert reply == "Modified worksheet 'Sheet 1'."
     assert [r.get("fontsize") for r in _runs(path)] == ["14", "14", "14"]
     assert [r.text for r in _runs(path)] == ["Sales", " by ", "Region"]
     assert not _has_title_card(path)
@@ -152,7 +158,11 @@ def test_font_with_hide_title_restyles_and_hides(
 
 @pytest.mark.parametrize(
     "fonts",
-    [{"font_size": "9pt"}, {"font_color": "red"}, {"font_size": "0"}],
+    [
+        {"title_font_size": "9pt"},
+        {"title_font_color": "red"},
+        {"title_font_size": "0"},
+    ],
     ids=["size", "color", "zero"],
 )
 def test_bad_font_alone_changes_nothing(
@@ -174,9 +184,15 @@ def test_restyled_title_is_valid_and_adds_no_finding(
 ) -> None:
     path = dashboard_workbook
     if titled:
-        _set_title(path, run_tool, title_text="<b>Sales</b> by Region")
+        _set_title(path, run_tool, title="<b>Sales</b> by Region")
     found_before = check_root(_root(path))
-    _set_title(path, run_tool, font_size="14", font_color="#333333", font_name="Arial")
+    _set_title(
+        path,
+        run_tool,
+        title_font_size="14",
+        title_font_color="#333333",
+        title_font_name="Arial",
+    )
     assert schema_errors(path) == []
     new, _ = compare(found_before, check_root(_root(path)))
     assert [finding.text for finding in new] == []

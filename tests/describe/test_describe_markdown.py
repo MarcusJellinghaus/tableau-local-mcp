@@ -22,9 +22,9 @@ from tableau_local_mcp.describe.command import run
 from tableau_local_mcp.describe.markdown import _describe_markdown
 from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
-    tableau_add_calculated_field,
+    add_calculated_field,
 )
-from tableau_local_mcp.tools.workbook import SaveWorkbookInput, tableau_save_workbook
+from tableau_local_mcp.tools.workbook import SaveWorkbookInput, save_workbook
 from tableau_local_mcp.twb_writer import xml_parser
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -151,17 +151,15 @@ def test_order_by_name_and_repeated_captions() -> None:
 
 def _add_and_save(path: Path, name: str, formula: str) -> None:
     reply = asyncio.run(
-        tableau_add_calculated_field(
+        add_calculated_field(
             AddCalculatedFieldInput(
-                filepath=str(path), field_name=name, formula=formula
+                file_path=str(path), field_name=name, formula=formula
             )
         )
     )
     assert reply.startswith("Added"), reply
     saved = asyncio.run(
-        tableau_save_workbook(
-            SaveWorkbookInput(filepath=str(path), create_backup=False)
-        )
+        save_workbook(SaveWorkbookInput(file_path=str(path), create_backup=False))
     )
     assert saved == "Workbook saved.", saved
 

@@ -15,20 +15,20 @@ from tableau_local_mcp import state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import (
     _check_path,
@@ -65,14 +65,18 @@ def _zoom(path: Path, sheet: str, dashboard: str = "D") -> str | None:
 
 
 def _sheet(name: str, size: str | None = None) -> dict[str, Any]:
-    node: dict[str, Any] = {"type": "worksheet", "name": name}
+    node: dict[str, Any] = {"type": "worksheet", "worksheet_name": name}
     if size:
         node["size"] = size
     return node
 
 
 def _filter(size: str | None = None) -> dict[str, Any]:
-    node: dict[str, Any] = {"type": "filter", "worksheet": "Sheet 1", "field": "Region"}
+    node: dict[str, Any] = {
+        "type": "filter",
+        "worksheet_name": "Sheet 1",
+        "field_name": "Region",
+    }
     if size:
         node["size"] = size
     return node
@@ -89,8 +93,12 @@ def _blank(size: str) -> dict[str, Any]:
     return {"type": "blank", "size": size}
 
 
+_CONTAINERS = {"vert": "vertical_container", "horz": "horizontal_container"}
+
+
 def _flow(kind: str, *children: dict[str, Any], size: str | None = None) -> Any:
-    node: dict[str, Any] = {"type": kind, "children": list(children)}
+    """A container node of the direction its zone gets: ``vert`` or ``horz``."""
+    node: dict[str, Any] = {"type": _CONTAINERS[kind], "children": list(children)}
     if size:
         node["size"] = size
     return node
@@ -98,11 +106,11 @@ def _flow(kind: str, *children: dict[str, Any], size: str | None = None) -> Any:
 
 def _build(path: Path, run_tool: RunTool, layout: dict[str, Any]) -> str:
     return run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
-        filepath=str(path),
+        modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
+        file_path=str(path),
         dashboard_name="D",
-        layout_tree=layout,
+        layout=layout,
     )
 
 
@@ -131,17 +139,17 @@ def workbook(dashboard_workbook: Path, run_tool: RunTool) -> Path:
     """Dashboard D (1200×900, fixed) with Sheets 1 to 3 and a Region filter on Sheet 1."""
     for name in ("Sheet 2", "Sheet 3"):
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
-            filepath=str(dashboard_workbook),
+            file_path=str(dashboard_workbook),
             worksheet_name=name,
             rows=["Amount"],
-            cols=["Region"],
+            columns=["Region"],
         )
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         worksheet_name="Sheet 1",
         field_name="Region",
         filter_type="categorical",
@@ -272,7 +280,7 @@ def test_two_charts_below_a_headline_get_an_inner_even_column(
     assert _sizing(inner) == ("distribute-evenly", None, None)
     assert _sizing(root_zone) == _sizing(headline) == (None,) * 3
     message = (
-        f"Zone {inner.get('id')} holds zones {one.get('id')}–{two.get('id')}"
+        f"Item {inner.get('id')} holds items {one.get('id')}–{two.get('id')}"
         " one above the other, shared evenly."
     )
     assert message in _notes(reply), reply
@@ -290,7 +298,7 @@ def test_two_charts_beside_a_fixed_filter_get_an_inner_even_row(
     assert inner.get("param") == "horz"
     assert _sizing(inner) == ("distribute-evenly", None, None)
     assert _sizing(one) == _sizing(two) == (None,) * 3
-    assert f"Zone {inner.get('id')} holds zones" in reply
+    assert f"Item {inner.get('id')} holds items" in reply
     assert "side by side, shared evenly." in reply
     assert _zoom(workbook, "Sheet 1") == _zoom(workbook, "Sheet 2") == "fit-width"
     _clean(workbook, schema_errors)
@@ -460,16 +468,16 @@ def test_existing_fit_width_becomes_entire_view(
     [
         (
             _flow("horz", {"type": "blank", "size": 200}, _sheet("Sheet 1")),
-            "layout_tree.children[0].size is 200; use '<n>px' or '<n>%',"
+            "layout.children[0].size is 200; use '<n>px' or '<n>%',"
             " such as '200px' or '20%'.",
         ),
         (
-            {"type": "horz", "size": "200px", "children": []},
-            "layout_tree.size: size is only for children of a container.",
+            {"type": "horizontal_container", "size": "200px", "children": []},
+            "layout.size: size is only for children of a container.",
         ),
         (
             _flow("horz", {"type": "blank", "w": 20000}),
-            "layout_tree.children[0].w: x/y/w/h are only for the root;"
+            "layout.children[0].w: x/y/w/h are only for the root;"
             " give a child 'size', such as '200px' or '20%'.",
         ),
     ],
@@ -491,17 +499,17 @@ def test_unmodified_sample_copy_stays_clean(
     shutil.copyfile(SAMPLE, path)
     for name, rows in (("Regions", ["Region"]), ("Products", ["Product"])):
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name=name,
             rows=rows,
-            cols=["Amount"],
+            columns=["Amount"],
         )
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Regions"}],
     )

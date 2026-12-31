@@ -1,4 +1,4 @@
-"""Tests for the overview and the details of tableau_list_sets."""
+"""Tests for the overview and the details of list_sets."""
 
 import re
 from collections.abc import Callable
@@ -7,9 +7,9 @@ from pathlib import Path
 from compact_workbook import MEMBERS, build_compact_workbook
 from set_samples import set_group, union_filter, with_sales
 
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.reply_stop import STOP_CHARS, STOP_LINES
 from tableau_local_mcp.tools import sets
+from tableau_local_mcp.tools.sets import ListSetsInput
 
 Run = Callable[..., str]
 
@@ -22,10 +22,10 @@ _BUCKET = set_group(
 
 def _list(run_tool: Run, path: Path, **fields: str) -> str:
     return run_tool(
-        sets.tableau_list_sets,
-        DatasourceSelector,
-        filepath=str(path),
-        datasource_name="Sales",
+        sets.list_sets,
+        ListSetsInput,
+        file_path=str(path),
+        data_source_name="Sales",
         **fields,
     )
 
@@ -58,7 +58,7 @@ def test_details_of_a_manual_set_show_every_member(
 ) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
-    reply = _list(run_tool, path, name="manual")
+    reply = _list(run_tool, path, set_name="manual")
 
     members = ", ".join(f"R{i}" for i in range(MEMBERS))
     assert reply.splitlines() == [
@@ -74,7 +74,7 @@ def test_name_matches_several_sets_by_internal_name(
 ) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
-    reply = _list(run_tool, path, name="[regions]")
+    reply = _list(run_tool, path, set_name="[regions]")
 
     lines = reply.splitlines()
     assert lines[0] == "Sales: 2 of 2 sets match '[regions]'", reply
@@ -85,7 +85,7 @@ def test_name_matches_several_sets_by_internal_name(
 def test_no_match_is_a_normal_reply(tmp_path: Path, run_tool: Run) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
-    reply = _list(run_tool, path, name="Nope")
+    reply = _list(run_tool, path, set_name="Nope")
 
     assert reply == "No set in 'Sales' matches 'Nope'.", reply
 
@@ -95,10 +95,10 @@ def test_shown_caption_is_accepted_by_remove_set(tmp_path: Path, run_tool: Run) 
     caption = _list(run_tool, path).splitlines()[2].split(": ")[0]
 
     removed = run_tool(
-        sets.tableau_remove_set,
+        sets.remove_set,
         sets.RemoveSetInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         set_name=caption,
     )
 
@@ -117,7 +117,7 @@ def test_many_sets_end_after_a_complete_line(
 
     lines = reply.splitlines()
     assert lines[0] == f"Sales: {total} sets", lines[0]
-    match = re.fullmatch(r"(\d+) of (\d+) shown, filter by name", lines[-1])
+    match = re.fullmatch(r"(\d+) of (\d+) shown, filter by set_name", lines[-1])
     assert match, lines[-1]
     assert 0 < int(match[1]) < total, lines[-1]
     assert int(match[2]) == total, lines[-1]

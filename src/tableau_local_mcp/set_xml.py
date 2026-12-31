@@ -231,7 +231,7 @@ def _change_members(
     if not kept and not adds:
         raise ToolFailure(
             f"Set '{set_name}' would be empty; a set needs at least one member. "
-            "To delete it, use tableau_remove_set."
+            "To delete it, use remove_set."
         )
     if not adds and not remove and not drop_ranges:
         return False, _fact("already holds", skipped) or ["already has these members"]

@@ -21,8 +21,8 @@ from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.tools import hyper as hyper_tools
 from tableau_local_mcp.workbook_io import _check_path
 
-EXPECTED_TOOL_COUNT = 76
-QUERY_TOOL = "tableau_query_hyper"
+EXPECTED_TOOL_COUNT = 66
+QUERY_TOOL = "query_extract"
 DELETE_SQL = 'WITH x AS (SELECT 1) DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 PROFIT_COLUMN = (
@@ -63,9 +63,7 @@ def _with_profit(xml: bytes) -> bytes:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.tableau_list_fields(
-            models_common.DatasourceSelector(filepath=str(path))
-        )
+        workbook.list_fields(workbook.ListFieldsInput(file_path=str(path)))
     )
     return result
 
@@ -77,9 +75,9 @@ def _formulas(xml: bytes) -> list[str | None]:
 
 def _add_double(path: Path) -> str:
     result: str = asyncio.run(
-        calc_fields.tableau_add_calculated_field(
+        calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
-                filepath=str(path), field_name="Double", formula="[Amount] * 2"
+                file_path=str(path), field_name="Double", formula="[Amount] * 2"
             )
         )
     )
@@ -88,15 +86,15 @@ def _add_double(path: Path) -> str:
 
 def _save(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.tableau_save_workbook(workbook.SaveWorkbookInput(filepath=str(path)))
+        workbook.save_workbook(workbook.SaveWorkbookInput(file_path=str(path)))
     )
     return result
 
 
 def _query(path: Path, sql: str, limit: int = 100) -> str:
     result: str = asyncio.run(
-        hyper_tools.tableau_query_hyper(
-            hyper_tools.HyperQueryInput(filepath=str(path), sql=sql, limit=limit)
+        hyper_tools.query_extract(
+            hyper_tools.HyperQueryInput(file_path=str(path), sql=sql, limit=limit)
         )
     )
     return result
@@ -128,31 +126,32 @@ def _run_server(project_dir: Path, *extra_args: str) -> str:
     return result.stderr
 
 
-def test_all_tools_are_registered_with_prefix_and_description() -> None:
+def test_all_tools_are_registered_with_description() -> None:
     tools = asyncio.run(app.mcp.list_tools())
     assert len(tools) == EXPECTED_TOOL_COUNT
-    assert all(tool.name.startswith("tableau_") for tool in tools)
     assert all(tool.description for tool in tools)
     assert QUERY_TOOL not in [tool.name for tool in tools]
     assert not [tool.name for tool in tools if QUERY_TOOL in (tool.description or "")]
 
 
-def test_all_tools_are_registered_with_prefix_and_description_with_sql_queries() -> (
-    None
-):
+def test_all_tools_are_registered_with_description_with_sql_queries() -> None:
     hyper_tools.enable_query_tool()
     tools = asyncio.run(app.mcp.list_tools())
     assert len(tools) == EXPECTED_TOOL_COUNT + 1
     assert QUERY_TOOL in [tool.name for tool in tools]
-    assert all(tool.name.startswith("tableau_") for tool in tools)
     assert all(tool.description for tool in tools)
+
+
+def test_tool_names_have_no_prefix_and_equal_the_function_name() -> None:
+    hyper_tools.enable_query_tool()
+    tools = app.mcp._tool_manager.list_tools()
+    assert not [tool.name for tool in tools if tool.name.startswith("tableau_")]
+    assert not [tool.name for tool in tools if tool.name != tool.fn.__name__]
 
 
 def test_list_fields(twb_path: Path) -> None:
     result = asyncio.run(
-        workbook.tableau_list_fields(
-            models_common.DatasourceSelector(filepath=str(twb_path))
-        )
+        workbook.list_fields(workbook.ListFieldsInput(file_path=str(twb_path)))
     )
     assert "Amount" in result
     assert "Region" in result
@@ -245,7 +244,7 @@ def test_twbx_save_keeps_other_archive_entries(twbx_path: Path) -> None:
         assert _formulas(archive.read("sales.twb")) == ["[Amount] * 2"]
 
 
-def test_query_hyper(tmp_path: Path) -> None:
+def test_query_extract(tmp_path: Path) -> None:
     path = tmp_path / "data.hyper"
     with (
         hyper_engine._get_hyper_process() as hyper,
@@ -255,16 +254,16 @@ def test_query_hyper(tmp_path: Path) -> None:
         connection.execute_command('INSERT INTO "public"."t" VALUES (41), (1)')
 
     result = asyncio.run(
-        hyper_tools.tableau_query_hyper(
+        hyper_tools.query_extract(
             hyper_tools.HyperQueryInput(
-                filepath=str(path), sql='SELECT SUM("n") FROM "public"."t"'
+                file_path=str(path), sql='SELECT SUM("n") FROM "public"."t"'
             )
         )
     )
     assert "42" in result
 
 
-def test_query_hyper_does_not_change_the_hyper_file(credit_limit_hyper: Path) -> None:
+def test_query_extract_does_not_change_the_hyper_file(credit_limit_hyper: Path) -> None:
     original = credit_limit_hyper.read_bytes()
     assert _query(credit_limit_hyper, DELETE_SQL) == "Query returned 0 rows."
     assert credit_limit_hyper.read_bytes() == original
@@ -275,7 +274,7 @@ def test_query_hyper_does_not_change_the_hyper_file(credit_limit_hyper: Path) ->
         assert connection.execute_scalar_query(COUNT_SQL) == 50
 
 
-def test_query_hyper_does_not_change_the_twbx_extract(
+def test_query_extract_does_not_change_the_twbx_extract(
     credit_limit_hyper: Path, tmp_path: Path
 ) -> None:
     twbx = tmp_path / "credit.twbx"
@@ -285,7 +284,7 @@ def test_query_hyper_does_not_change_the_twbx_extract(
     assert "50" in _query(twbx, COUNT_SQL).splitlines()
 
 
-def test_query_hyper_sees_changed_twbx_extract(
+def test_query_extract_sees_changed_twbx_extract(
     credit_limit_hyper: Path, tmp_path: Path
 ) -> None:
     twbx = tmp_path / "credit.twbx"
@@ -303,7 +302,7 @@ def test_query_hyper_sees_changed_twbx_extract(
     assert "10" in _query(twbx, COUNT_SQL).splitlines()
 
 
-def test_query_hyper_sees_size_change_with_same_mtime(
+def test_query_extract_sees_size_change_with_same_mtime(
     credit_limit_hyper: Path, tmp_path: Path
 ) -> None:
     twbx = tmp_path / "credit.twbx"
@@ -326,7 +325,7 @@ def test_query_hyper_sees_size_change_with_same_mtime(
     assert "10" in _query(twbx, COUNT_SQL).splitlines()
 
 
-def test_query_hyper_limit_applies_when_sql_mentions_limit(
+def test_query_extract_limit_applies_when_sql_mentions_limit(
     credit_limit_hyper: Path,
 ) -> None:
     result = _query(

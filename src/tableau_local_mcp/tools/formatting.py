@@ -3,13 +3,13 @@
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color, _check_font
 from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.field_refs import _check_prefix, _resolve_any_field
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -24,12 +24,12 @@ from tableau_local_mcp.xml_helpers import (
 )
 
 
-class FormatFieldInput(BaseModel):
+class FormatFieldInput(ToolInput):
     """Input for setting number/date format on a field."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     field_name: str = Field(
@@ -43,7 +43,6 @@ class FormatFieldInput(BaseModel):
 
 
 @mcp.tool(
-    name="tableau_format_field",
     annotations=ToolAnnotations(
         title="Format a Field",
         readOnlyHint=False,
@@ -52,7 +51,7 @@ class FormatFieldInput(BaseModel):
         openWorldHint=False,
     ),
 )
-async def tableau_format_field(params: FormatFieldInput) -> str:
+async def modify_field_format(params: FormatFieldInput) -> str:
     """Set the default number or date format of a field in a datasource.
 
     Writes the field's default format, which every worksheet showing the
@@ -61,7 +60,7 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
     '$#,##0.00', '0.0', '#,##0'.
 
     Args:
-        params: Contains filepath, datasource_name, field_name, format_string.
+        params: Contains file_path, data_source_name, field_name, format_string.
 
     Returns:
         One-line confirmation naming the field.
@@ -70,8 +69,8 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
         ToolFailure: If the field is not found in the datasource; the message says
             why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     target_col = _editable_column(ds, params.field_name, ignore_case=True)
     if target_col is None:
@@ -83,7 +82,7 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
     # default-format attribute, the format string behind a leading '*'.
     target_col.set("default-format", f"*{params.format_string}")
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Set format of '{params.field_name}'.")
 
 
@@ -108,10 +107,10 @@ def _find_worksheet(
     raise ToolFailure(f"Worksheet '{name}' not found.")
 
 
-class SetAxisInput(BaseModel):
+class SetAxisInput(ToolInput):
     """Input for changing a worksheet's axes."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
         default=None,
@@ -265,11 +264,10 @@ def _merge_end(new: float | None, old: str | None) -> float | None:
 
 
 @mcp.tool(
-    name="tableau_set_axis",
     description="Set axis title, subtitle, range, visibility, gridlines and tick marks.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_set_axis(params: SetAxisInput) -> str:
+async def modify_axis(params: SetAxisInput) -> str:
     """Change a worksheet's axes.
 
     Returns:
@@ -277,9 +275,14 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
         worksheet.
 
     Raises:
-        ToolFailure: If nothing is to change, the tick colour, worksheet, field or
-            range is not valid; the message says why.
+        ToolFailure: If nothing is to change, field_name is empty, or the tick
+            colour, worksheet, field or range is not valid; the message says why.
     """
+    # An empty name must not count as left out, which means all axes
+    if params.field_name is not None and not params.field_name.strip():
+        raise ToolFailure(
+            "field_name is empty. Name a measure, or leave it out for all axes."
+        )
     if params.tick_color:
         _check_color(params.tick_color)
     formats: list[tuple[str, str]] = []
@@ -299,7 +302,7 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
 
     # Check everything before touching the tree, so an invalid request
     # fails the call without writing any format or range.
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws, table = _find_worksheet(root, params.worksheet_name, ".//table")
 
@@ -387,7 +390,7 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
         _write_gridlines(table, hidden)
         _drop_old_axis_lines(table)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     if params.field_name:
         return _reply(
             f"Set axis of '{params.field_name}' on '{params.worksheet_name}'."
@@ -395,10 +398,10 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
     return _reply(f"Set axes on '{params.worksheet_name}'.")
 
 
-class SetWorksheetFormatInput(BaseModel):
+class SetWorksheetFormatInput(ToolInput):
     """Input for formatting a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     background_color: str | None = Field(
         default=None, description="Worksheet background color (hex, e.g., '#f5f5f5')"
@@ -415,8 +418,8 @@ class SetWorksheetFormatInput(BaseModel):
     header_font_color: str | None = Field(
         default=None, description="Header font color (hex)"
     )
-    mark_transparency: int | None = Field(
-        default=None, description="Mark transparency 0-255 (255=opaque)"
+    mark_opacity: int | None = Field(
+        default=None, description="Mark opacity 0-255 (255=opaque)"
     )
     mark_border_color: str | None = Field(
         default=None, description="Mark border/stroke color (hex)"
@@ -449,7 +452,7 @@ def _worksheet_formats(
 
     Raises:
         ToolFailure: If a colour is not #RRGGBB, a font size is not a whole number
-            above 0, border_style is not none / thin / medium or mark_transparency is
+            above 0, border_style is not none / thin / medium or mark_opacity is
             outside 0-255.
     """
     formats: list[_Format] = []
@@ -492,14 +495,12 @@ def _worksheet_formats(
         formats.append(
             ("header", "color", _check_color(params.header_font_color), None)
         )
-    if params.mark_transparency is not None:
-        if not 0 <= params.mark_transparency <= 255:
+    if params.mark_opacity is not None:
+        if not 0 <= params.mark_opacity <= 255:
             raise ToolFailure(
-                f"Mark transparency {params.mark_transparency} must be between 0 and 255."
+                f"Mark opacity {params.mark_opacity} must be between 0 and 255."
             )
-        formats.append(
-            ("mark", "mark-transparency", str(params.mark_transparency), None)
-        )
+        formats.append(("mark", "mark-transparency", str(params.mark_opacity), None))
     if params.mark_border_color:
         formats.append(
             ("mark", "stroke-color", _check_color(params.mark_border_color), None)
@@ -528,14 +529,13 @@ def _drop_worksheet_background(table: etree._Element) -> None:
 
 
 @mcp.tool(
-    name="tableau_set_worksheet_format",
     description=(
-        "Set worksheet visual formatting: background color, fonts, mark transparency, "
+        "Set worksheet visual formatting: background color, fonts, mark opacity, "
         "borders, row banding. Colors are #RRGGBB. Applies to the worksheet's table style."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
+async def modify_worksheet_format(params: SetWorksheetFormatInput) -> str:
     """Format a worksheet.
 
     Returns:
@@ -549,7 +549,7 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
     if not formats:
         raise ToolFailure("No format changes specified.")
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     _, table = _find_worksheet(tree.getroot(), params.worksheet_name, "table")
 
     if params.background_color:
@@ -557,5 +557,5 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
     for element, attr, value, scope in formats:
         _set_format(_table_style_rule(table, element), attr, value, scope=scope)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Set format of '{params.worksheet_name}'.")

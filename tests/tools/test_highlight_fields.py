@@ -16,13 +16,13 @@ from tableau_local_mcp.describe.markdown import _describe_markdown
 from tableau_local_mcp.tools.actions import (
     AddActionInput,
     ListActionsInput,
-    tableau_add_action,
-    tableau_list_actions,
+    add_action,
+    list_actions,
 )
-from tableau_local_mcp.tools.sets import AddSetInput, tableau_add_set
+from tableau_local_mcp.tools.sets import AddSetInput, add_set
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 from tableau_local_mcp.xml_order import _insert_in_ds_order
@@ -40,7 +40,7 @@ def _snapshot(path: Path) -> bytes:
 
 def _try_add(path: Path, **kwargs: Any) -> str:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": "A",
         "action_type": "highlight",
@@ -48,7 +48,7 @@ def _try_add(path: Path, **kwargs: Any) -> str:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    reply: str = asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
+    reply: str = asyncio.run(add_action(AddActionInput.model_validate(fields)))
     return reply
 
 
@@ -78,8 +78,8 @@ def _column(path: Path, caption: str, **attrs: str) -> etree._Element:
 
 
 def _list(path: Path) -> str:
-    params = ListActionsInput.model_validate({"filepath": str(path)})
-    reply: str = asyncio.run(tableau_list_actions(params))
+    params = ListActionsInput.model_validate({"file_path": str(path)})
+    reply: str = asyncio.run(list_actions(params))
     return reply
 
 
@@ -152,13 +152,13 @@ def test_group_and_bin_are_accepted_by_caption(action_workbook: Path) -> None:
 def _add_top_set(path: Path) -> None:
     params = AddSetInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "set_name": "Top",
             "field_name": "Region",
             "members": ["East"],
         }
     )
-    asyncio.run(tableau_add_set(params))
+    asyncio.run(add_set(params))
 
 
 @pytest.mark.parametrize(
@@ -224,14 +224,14 @@ def _add_other_sheet(path: Path, cols: list[str]) -> None:
     sales.addnext(other)
     params = CreateWorksheetInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Other",
             "rows": [],
-            "cols": cols,
-            "datasource_name": "federated.other",
+            "columns": cols,
+            "data_source_name": "federated.other",
         }
     )
-    assert "Created worksheet" in asyncio.run(tableau_create_worksheet(params))
+    assert "Created worksheet" in asyncio.run(create_worksheet(params))
     db = _root(path).find("./dashboards/dashboard[@name='Dash']")
     assert db is not None
     zones = db.find("zones")
@@ -269,7 +269,7 @@ def test_sources_on_different_datasources_are_refused(action_workbook: Path) -> 
 
 
 def test_listing_shows_the_fields_of_a_highlight(action_workbook: Path) -> None:
-    _try_add(action_workbook, activation="on-hover", highlight_fields=["Region"])
+    _try_add(action_workbook, activation="hover", highlight_fields=["Region"])
     assert _list(action_workbook) == (
         "1 actions\nA: Highlight, On Hover; Sheet 1 → Sheet 2; fields Region"
     )

@@ -10,13 +10,13 @@ from typing import Any
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.field_lookup import _field_info, _is_aggregated, _is_group
+from tableau_local_mcp.field_lookup import _field_info, _is_group
 from tableau_local_mcp.formula_text import _escape_name, _unbracket
 
 # Base prefixes that replace a dimension's none: on Tooltip
 _AGGREGATED = ("attr", "usr", "min", "max")
 
-# Base prefixes of a date part, as tableau_add_encoding reads them
+# Base prefixes of a date part, as add_mark_property reads them
 _DATE_PARTS = frozenset(
     {"mn", "tmn", "yr", "tyr", "qr", "tqr", "wk", "twk", "dy", "tdy"}
 )
@@ -27,25 +27,25 @@ _REFUSALS: dict[str, tuple[str, str]] = {
     "bin": (
         "a bin",
         "Write its formula out in a calculated field with "
-        "tableau_add_calculated_field: ATTR(FLOOR({source} / {size}) * {size}) with "
-        "datatype {datatype}, or put the bin on Detail, which splits the marks. "
+        "add_calculated_field: ATTR(FLOOR({source} / {size}) * {size}) with "
+        "data_type {datatype}, or put the bin on Detail, which splits the marks. "
         "A calculated field ATTR([{label}]) fails too.",
     ),
     "set": (
         "a set",
-        "Use a calculated field ATTR([{label}]) with datatype boolean "
-        "(tableau_add_calculated_field), or put the set on Detail.",
+        "Use a calculated field ATTR([{label}]) with data_type boolean "
+        "(add_calculated_field), or put the set on Detail.",
     ),
     "group": (
         "a group",
-        "Use a calculated field ATTR([{label}]) with datatype {datatype} "
-        "(tableau_add_calculated_field), or put the group on Detail.",
+        "Use a calculated field ATTR([{label}]) with data_type {datatype} "
+        "(add_calculated_field), or put the group on Detail.",
     ),
     "date part": (
         "a date part",
-        "Use a calculated field (tableau_add_calculated_field), "
-        "e.g. ATTR(DATETRUNC('month', [{label}])) with datatype date or "
-        "ATTR(YEAR([{label}])) with datatype integer, or put the date itself on "
+        "Use a calculated field (add_calculated_field), "
+        "e.g. ATTR(DATETRUNC('month', [{label}])) with data_type date or "
+        "ATTR(YEAR([{label}])) with data_type integer, or put the date itself on "
         "Tooltip.",
     ),
     "measure": (
@@ -164,8 +164,9 @@ def _tooltip_info(
     A bin, a date part, a set, a group or a measure without aggregation is refused
     first, whatever its prefix, as Tableau draws no chart with it on Tooltip. A typed
     ``attr:`` is written as typed. A dimension whose reference would be ``none:`` gets
-    ``usr:`` when its formula is aggregated, ``min:`` / ``max:`` when ``aggregation``
-    asks for them, else ``attr:``. Any other field stays as it is.
+    ``min:`` / ``max:`` when ``aggregation`` asks for them, else ``attr:``. Any other
+    field stays as it is, so an aggregated calculated dimension keeps the ``usr:``
+    that ``_field_info`` gives it.
 
     Returns:
         (the info to write on Tooltip, the reply notes).
@@ -184,8 +185,6 @@ def _tooltip_info(
     if not _is_dimension(info) or tuple(info["prefixes"]) != ("none",):
         return info, []
     suffix = info["suffix"]
-    if _is_aggregated(col):
-        return _field_info(col, ds_name, ("usr",), suffix), []
     if aggregation in ("min", "max"):
         return _field_info(col, ds_name, (aggregation,), suffix), []
     notes = [_attr_note(label)]

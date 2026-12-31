@@ -1,4 +1,4 @@
-"""Tests for measure_filter in tableau_modify_worksheet: the measures of a table."""
+"""Tests for measure_values in modify_shelves: the measures of a table."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -8,13 +8,13 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import ValidationError
 
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    modify_shelves,
+)
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -80,25 +80,25 @@ def _grid(
     measures: list[str],
     plan: bool = False,
 ) -> Path:
-    """Write the workbook and create the table 'Grid' with measure_filter."""
+    """Write the workbook and create the table 'Grid' with measure_values."""
     path = write_twb(_WORKBOOK.replace("PLAN", _PLAN if plan else ""))
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Grid",
         rows=["Region"],
-        measure_filter=measures,
-        datasource_name="Shop",
+        measure_values=measures,
+        data_source_name="Shop",
     )
     return path
 
 
 def _modify(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
-        filepath=str(path),
+        modify_shelves,
+        ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Grid",
         **fields,
     )
@@ -145,10 +145,10 @@ def test_new_list_replaces_members_and_sort(
     slices = etree.SubElement(_view(path), "slices")
     etree.SubElement(slices, "column").text = _MEASURE_NAMES
 
-    reply = _modify(run_tool, path, measure_filter=["Net Amount", "Amount"])
+    reply = _modify(run_tool, path, measure_values=["Net Amount", "Amount"])
 
     assert reply == (
-        "Modified worksheet 'Grid'. Measures added: SUM(Net Amount)."
+        "Modified shelves of 'Grid'. Measures added: SUM(Net Amount)."
         " Removed: SUM(Profit)."
     )
     assert _members(path) == _quoted(_NET, _AMOUNT)
@@ -174,9 +174,9 @@ def test_only_removed_measures_are_named(
 ) -> None:
     path = _grid(write_twb, run_tool, ["Amount", "Profit"])
 
-    reply = _modify(run_tool, path, measure_filter=["Amount"])
+    reply = _modify(run_tool, path, measure_values=["Amount"])
 
-    assert reply == "Modified worksheet 'Grid'. Removed: SUM(Profit)."
+    assert reply == "Modified shelves of 'Grid'. Removed: SUM(Profit)."
     assert _members(path) == _quoted(_AMOUNT)
 
 
@@ -185,10 +185,10 @@ def test_order_only_is_named(
 ) -> None:
     path = _grid(write_twb, run_tool, ["Amount", "Net Amount"])
 
-    reply = _modify(run_tool, path, measure_filter=["Net Amount", "Amount"])
+    reply = _modify(run_tool, path, measure_values=["Net Amount", "Amount"])
 
     assert reply == (
-        "Modified worksheet 'Grid'. Only the order of the measures changed:"
+        "Modified shelves of 'Grid'. Only the order of the measures changed:"
         " SUM(Net Amount), SUM(Amount)."
     )
     assert _buckets(path) == _quoted(_NET, _AMOUNT)
@@ -198,10 +198,12 @@ def test_same_list_is_unchanged(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = _grid(write_twb, run_tool, ["Amount", "Net Amount"])
+    before = etree.tostring(_root(path))
 
-    reply = _modify(run_tool, path, measure_filter=["Amount", "Net Amount"])
+    reply = _modify(run_tool, path, measure_values=["Amount", "Net Amount"])
 
-    assert reply == "Modified worksheet 'Grid'. The measures are unchanged."
+    assert reply == "No change: the shelves of 'Grid' already look like this."
+    assert etree.tostring(_root(path)) == before
     assert _members(path) == _quoted(_AMOUNT, _NET)
     assert _buckets(path) == _quoted(_AMOUNT, _NET)
 
@@ -228,9 +230,9 @@ def test_without_manual_sort_the_old_order_is_alphabetical(
     for sort in view.findall("manual-sort"):
         view.remove(sort)
 
-    reply = _modify(run_tool, path, measure_filter=measures)
+    reply = _modify(run_tool, path, measure_values=measures)
 
-    assert reply == f"Modified worksheet 'Grid'. {note}"
+    assert reply == f"Modified shelves of 'Grid'. {note}"
 
 
 @pytest.mark.parametrize(
@@ -254,9 +256,9 @@ def test_manual_sort_sets_the_old_order(
     buckets = _view(path).findall("manual-sort/dictionary/bucket")
     buckets[0].text, buckets[1].text = buckets[1].text, buckets[0].text
 
-    reply = _modify(run_tool, path, measure_filter=measures)
+    reply = _modify(run_tool, path, measure_values=measures)
 
-    assert reply == f"Modified worksheet 'Grid'. {note}"
+    assert reply == f"Modified shelves of 'Grid'. {note}"
 
 
 def test_new_measure_gets_its_dependencies(
@@ -264,7 +266,7 @@ def test_new_measure_gets_its_dependencies(
 ) -> None:
     path = _grid(write_twb, run_tool, ["Amount"])
 
-    _modify(run_tool, path, measure_filter=["Amount", "Profit"])
+    _modify(run_tool, path, measure_values=["Amount", "Profit"])
 
     deps = _view(path).find("datasource-dependencies[@datasource='federated.r']")
     assert deps is not None
@@ -293,10 +295,10 @@ def test_except_form_is_replaced(
         member=f'"{_PROFIT}"',
     )
 
-    reply = _modify(run_tool, path, measure_filter=["Amount", "Net Amount"])
+    reply = _modify(run_tool, path, measure_values=["Amount", "Net Amount"])
 
     assert reply == (
-        "Modified worksheet 'Grid'. Measures now: SUM(Amount), SUM(Net Amount)."
+        "Modified shelves of 'Grid'. Measures now: SUM(Amount), SUM(Net Amount)."
     )
     filt = _filter(path)
     assert [g.get("function") for g in filt] == ["union"]
@@ -309,7 +311,7 @@ def test_duplicates_are_written_once(
     path = _grid(write_twb, run_tool, ["Amount"])
 
     _modify(
-        run_tool, path, measure_filter=["Profit", "sum:Profit:qk", "Amount", "Profit"]
+        run_tool, path, measure_values=["Profit", "sum:Profit:qk", "Amount", "Profit"]
     )
 
     assert _members(path) == _quoted(_PROFIT, _AMOUNT)
@@ -319,16 +321,16 @@ def test_duplicates_are_written_once(
 @pytest.mark.parametrize(
     ("measures", "message"),
     [
-        ([], "measure_filter needs at least one measure."),
+        ([], "measure_values needs at least one measure."),
         (
             ["Amount", "Region"],
-            "'Region' is a dimension; measure_filter takes measures.",
+            "'Region' is a dimension; measure_values takes measures.",
         ),
         (["Amount", "Nope"], "Field 'Nope' not found in datasource."),
         (
             ["Secret"],
             "'Secret' is hidden, and a sheet can't use a hidden field. Unhide it"
-            " first with tableau_set_field_properties (hidden=false).",
+            " first with modify_field (hidden=false).",
         ),
     ],
 )
@@ -342,7 +344,7 @@ def test_refused_list_changes_nothing(
     before = etree.tostring(_root(path))
 
     with pytest.raises(ToolFailure) as caught:
-        _modify(run_tool, path, mark_type="Bar", measure_filter=measures)
+        _modify(run_tool, path, columns=[], measure_values=measures)
 
     assert str(caught.value) == message
     assert etree.tostring(_root(path)) == before
@@ -356,16 +358,16 @@ def test_sheet_without_measure_names_filter_is_refused(
 
     with pytest.raises(ToolFailure) as caught:
         run_tool(
-            tableau_modify_worksheet,
-            ModifyWorksheetInput,
-            filepath=str(path),
+            modify_shelves,
+            ModifyShelvesInput,
+            file_path=str(path),
             worksheet_name="Sheet 1",
-            measure_filter=["Amount"],
+            measure_values=["Amount"],
         )
 
     assert str(caught.value) == (
         "'Sheet 1' has no Measure Names filter. Build the sheet with"
-        " tableau_create_worksheet and measure_filter."
+        " create_worksheet and measure_values."
     )
     assert etree.tostring(_root(path)) == before
 
@@ -373,7 +375,7 @@ def test_sheet_without_measure_names_filter_is_refused(
 def _grid_with_plan(write_twb: Callable[[str], Path], run_tool: RunTool) -> Path:
     """The table 'Grid' of Shop, with a field of Plan, the larger datasource, on Rows."""
     path = _grid(write_twb, run_tool, ["Amount"], plan=True)
-    _modify(run_tool, path, add_rows=["Target"], datasource_name="Plan")
+    _modify(run_tool, path, add_rows=["Target"], data_source_name="Plan")
     return path
 
 
@@ -386,8 +388,8 @@ def test_members_come_from_the_filter_datasource(
     _modify(
         run_tool,
         path,
-        measure_filter=["Profit", "Amount"],
-        **({"datasource_name": given} if given else {}),
+        measure_values=["Profit", "Amount"],
+        **({"data_source_name": given} if given else {}),
     )
 
     assert _members(path) == _quoted(_PROFIT, _AMOUNT)
@@ -401,20 +403,21 @@ def test_other_datasource_is_refused(
     before = etree.tostring(_root(path))
 
     with pytest.raises(ToolFailure) as caught:
-        _modify(run_tool, path, measure_filter=["Profit"], datasource_name="Plan")
+        _modify(run_tool, path, measure_values=["Profit"], data_source_name="Plan")
 
     assert str(caught.value) == (
-        "measure_filter uses datasource 'Shop' of the Measure Names filter, not 'Plan'."
+        "measure_values uses datasource 'Shop' of the Measure Names filter, not 'Plan'."
     )
     assert etree.tostring(_root(path)) == before
 
 
-def test_unknown_input_is_refused(tmp_path: Path) -> None:
-    with pytest.raises(ValidationError, match="measure_filters"):
-        ModifyWorksheetInput.model_validate(
+@pytest.mark.parametrize("name", ["measure_filter", "measure_filters"])
+def test_unknown_input_is_refused(tmp_path: Path, name: str) -> None:
+    with pytest.raises(ValidationError, match=name):
+        ModifyShelvesInput.model_validate(
             {
-                "filepath": str(tmp_path / "wb.twb"),
+                "file_path": str(tmp_path / "wb.twb"),
                 "worksheet_name": "Grid",
-                "measure_filters": ["Amount"],
+                name: ["Amount"],
             }
         )

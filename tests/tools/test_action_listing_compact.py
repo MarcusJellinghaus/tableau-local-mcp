@@ -1,4 +1,4 @@
-"""tableau_list_actions: one plain line per action."""
+"""list_actions: one plain line per action."""
 
 import re
 from collections.abc import Callable
@@ -9,8 +9,8 @@ from tableau_local_mcp.action_xml import _mapping_expression
 from tableau_local_mcp.tools.actions import (
     ListActionsInput,
     RemoveActionInput,
-    tableau_list_actions,
-    tableau_remove_action,
+    list_actions,
+    remove_action,
 )
 
 
@@ -91,7 +91,7 @@ def _actions_workbook(actions: str, sheets: list[str] | None = None) -> str:
 
 
 def _actions(run_tool: Callable[..., str], path: Path) -> str:
-    return run_tool(tableau_list_actions, ListActionsInput, filepath=str(path))
+    return run_tool(list_actions, ListActionsInput, file_path=str(path))
 
 
 _REGION = "[federated.a].[none:Region:nk]"
@@ -142,7 +142,7 @@ def test_the_shown_name_removes_the_action(
     name = _actions(run_tool, path).splitlines()[1].split(":")[0]
 
     removed = run_tool(
-        tableau_remove_action, RemoveActionInput, filepath=str(path), action_name=name
+        remove_action, RemoveActionInput, file_path=str(path), action_name=name
     )
 
     assert removed.startswith(f"Removed action '{name}'"), removed

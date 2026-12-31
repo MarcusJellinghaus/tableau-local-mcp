@@ -187,15 +187,13 @@ def _command(case: Case, run_dir: Path, budget: float) -> list[str]:
     args += ["--log-file", str(run_dir / "server.log")]
     args += ["--allow-sql-queries"] if case.needs_sql else []
     config = {
-        "mcpServers": {
-            "tableau-local": {"type": "stdio", "command": server, "args": args}
-        }
+        "mcpServers": {"tableau": {"type": "stdio", "command": server, "args": args}}
     }
     instruction = read_instruction(AGENT.read_text(encoding="utf-8"))
     return [
         *(claude, "-p", "--system-prompt", instruction, "--tools", ""),
         *("--strict-mcp-config", "--mcp-config", json.dumps(config)),
-        *("--allowedTools", "mcp__tableau-local", "--max-budget-usd", str(budget)),
+        *("--allowedTools", "mcp__tableau", "--max-budget-usd", str(budget)),
         *("--input-format", "stream-json", "--output-format", "stream-json"),
         "--verbose",
     ]

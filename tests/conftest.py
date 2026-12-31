@@ -37,7 +37,7 @@ import tableau_local_mcp.tools
 from tableau_local_mcp import app, hyper_engine, state
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -149,7 +149,7 @@ def _write_credit_hyper(path: Path) -> None:
 def fresh_context(tmp_path: Path) -> Iterator[None]:
     """Empty the shared context's caches, make tmp_path the project folder and turn SQL off.
 
-    A test that called enable_query_tool() gets tableau_query_hyper removed again afterwards.
+    A test that called enable_query_tool() gets query_extract removed again afterwards.
     """
     state.context.clear()
     state.context.project_dir = tmp_path.resolve()
@@ -159,7 +159,7 @@ def fresh_context(tmp_path: Path) -> Iterator[None]:
     state.context.project_dir = None
     state.context.allow_sql_queries = False
     with contextlib.suppress(ToolError):
-        app.mcp.remove_tool("tableau_query_hyper")
+        app.mcp.remove_tool("query_extract")
 
 
 @pytest.fixture(autouse=True)
@@ -197,13 +197,13 @@ def sheet_workbook(tmp_path: Path) -> Callable[..., Path]:
         path.write_text(SCHEMA_TWB.format(version=version), encoding="utf-8")
         params = CreateWorksheetInput.model_validate(
             {
-                "filepath": str(path),
+                "file_path": str(path),
                 "worksheet_name": "Sheet 1",
                 "rows": rows,
-                "cols": cols,
+                "columns": cols,
             }
         )
-        reply = asyncio.run(tableau_create_worksheet(params))
+        reply = asyncio.run(create_worksheet(params))
         assert "Created worksheet" in reply
         return path
 

@@ -4,7 +4,7 @@ from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _board_zones_note, _remove_filter_zones
@@ -15,11 +15,20 @@ from tableau_local_mcp.field_lookup import (
     _legacy_ref,
     _remove_same_field_filters,
 )
-from tableau_local_mcp.field_refs import _field_matcher, _resolve_sheet_field
+from tableau_local_mcp.field_refs import (
+    _field_matcher,
+    _resolve_sheet_field,
+    _stored_field_name,
+)
 from tableau_local_mcp.filter_groups import _sharing_note
-from tableau_local_mcp.filter_xml import _categorical_filter
+from tableau_local_mcp.filter_xml import _categorical_filter, _quantitative_filter
 from tableau_local_mcp.formula_text import _short_ref
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import (
+    RemoveAll,
+    ToolInput,
+    WorkbookPath,
+    _removal_target,
+)
 from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -78,12 +87,12 @@ def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
     raise ToolFailure(f"Worksheet '{name}' not found. Available: {available}")
 
 
-class AddWorksheetFilterInput(BaseModel):
+class AddWorksheetFilterInput(ToolInput):
     """Input for adding a filter to a worksheet."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(
         ..., min_length=1, description="Name of the worksheet to add the filter to"
     )
@@ -120,7 +129,7 @@ class AddWorksheetFilterInput(BaseModel):
         default=None,
         description="Maximum value for quantitative filters (e.g., '50000', '#2025-12-31#' for dates)",
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None,
         description="Datasource name. If omitted and only one datasource exists, it is used automatically.",
     )
@@ -188,44 +197,6 @@ def _check_unused_inputs(params: AddWorksheetFilterInput) -> None:
     raise ToolFailure(
         f"{listed} are not used by {filter_type} filters with mode '{mode}'; omit them."
     )
-
-
-def _quantitative_filter(
-    params: AddWorksheetFilterInput, mode: str, qualified_ref: str
-) -> etree._Element:
-    """Build a detached quantitative ``<filter>`` for mode range, min or max.
-
-    Returns:
-        The filter element.
-
-    Raises:
-        ToolFailure: If a bound the mode needs is missing; the message says why.
-    """
-    nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
-    filt = etree.Element("filter", nsmap=nsmap)
-    filt.set("class", "quantitative")
-    filt.set("column", qualified_ref)
-    filt.set("included-values", "in-range")
-
-    if mode == "range":
-        if not params.min_value or not params.max_value:
-            raise ToolFailure(
-                "Both 'min_value' and 'max_value' required for quantitative range filter."
-            )
-        etree.SubElement(filt, "min").text = params.min_value
-        etree.SubElement(filt, "max").text = params.max_value
-        return filt
-
-    if mode == "min":
-        if not params.min_value:
-            raise ToolFailure("'min_value' required for quantitative min filter.")
-        etree.SubElement(filt, "min").text = params.min_value
-        return filt
-
-    if not params.max_value:
-        raise ToolFailure("'max_value' required for quantitative max filter.")
-    etree.SubElement(filt, "max").text = params.max_value
-    return filt
 
 
 def _is_measure(col: etree._Element) -> bool:
@@ -296,7 +267,6 @@ def _kind_notes(view: etree._Element, info: dict[str, Any], ds_name: str) -> lis
 
 
 @mcp.tool(
-    name="tableau_add_worksheet_filter",
     annotations=tool_labels(
         read_only=False,
         destructive=False,
@@ -304,7 +274,7 @@ def _kind_notes(view: etree._Element, info: dict[str, Any], ds_name: str) -> lis
         title="Add a Filter to a Worksheet",
     ),
 )
-async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
+async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     """Add a categorical or quantitative filter to a worksheet.
 
     Supports:
@@ -328,7 +298,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         ToolFailure: If the inputs don't fit, or the worksheet, datasource or field
             is not found; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     _check_unused_inputs(params)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
@@ -340,7 +310,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
             f"Worksheet '{params.worksheet_name}' has no <table> element."
         )
 
-    ds_elem = _pick_datasource(root, params.datasource_name)
+    ds_elem = _pick_datasource(root, params.data_source_name)
 
     # Resolve the field
     info = _resolve_sheet_field(root, params.field_name, ds_elem, ds_param=True)
@@ -365,7 +335,9 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
             params.values, mode, qualified_ref, qualified_name, column
         )
     else:
-        filt = _quantitative_filter(params, mode, qualified_ref)
+        filt = _quantitative_filter(
+            params.min_value, params.max_value, mode, qualified_ref
+        )
 
     view = table.find("view")
     if view is None:
@@ -388,7 +360,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     if filter_type == "quantitative":
         notes += _kind_notes(view, info, ds_name)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
 
     verb = "Replaced" if removed else "Added"
     return _reply(
@@ -400,23 +372,22 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     )
 
 
-class RemoveWorksheetFilterInput(BaseModel):
+class RemoveWorksheetFilterInput(ToolInput):
     """Input for removing filters from a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
-        default=None,
-        description="Field name of filter to remove. If omitted, removes all filters.",
+        default=None, description="Field whose filter to remove"
     )
+    remove_all: RemoveAll = False
 
 
 @mcp.tool(
-    name="tableau_remove_worksheet_filter",
-    description="Remove a filter from a worksheet. Specify field_name to remove specific filter, or omit to remove all.",
+    description="Remove a filter from a worksheet: give field_name, or remove_all=true for all filters.",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
+async def remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
     """Remove filters from a worksheet.
 
     Returns:
@@ -425,20 +396,30 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
         stories whose filter cards were removed.
 
     Raises:
-        ToolFailure: If the worksheet is not found or no filter matches; the
-            message says why.
+        ToolFailure: If the worksheet is not found, no filter matches, or not
+            exactly one of field_name and remove_all is given; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
     ds, _ = _find_ws_datasource(root, ws)
 
-    matches = _field_matcher(root, ds, params.field_name or "")
+    filters = ws.findall(".//filter")
+    names = (_stored_field_name(root, ds, f.get("column", "")) for f in filters)
+    target = _removal_target(
+        params.field_name,
+        params.remove_all,
+        list(dict.fromkeys(names)),
+        f"filters on '{params.worksheet_name}'",
+        "field_name",
+        nothing="No matching filters found.",
+    )
+    matches = _field_matcher(root, ds, target or "")
     removed: list[etree._Element] = []
     zones: list[str] = []
     repairs: list[str] = []
-    for filt in ws.findall(".//filter"):
-        if params.field_name and not matches(filt.get("column", "")):
+    for filt in filters:
+        if target and not matches(filt.get("column", "")):
             continue
         parent = filt.getparent()
         if parent is not None:
@@ -453,7 +434,7 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
     if not removed:
         raise ToolFailure("No matching filters found.")
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed {_count(len(removed), 'filter')} from '{params.worksheet_name}'.",
         _sharing_note(root, params.worksheet_name, removed, replaced=False),
@@ -462,10 +443,10 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
     )
 
 
-class AddRelativeDateFilterInput(BaseModel):
+class AddRelativeDateFilterInput(ToolInput):
     """Input for adding a relative date filter to a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str = Field(..., description="Date field name (e.g., 'Order Date')")
     period_type: str = Field(
@@ -480,21 +461,20 @@ class AddRelativeDateFilterInput(BaseModel):
         description="Number of periods (1 or more) for last/lastn/next/nextn; not allowed for current/todate",
     )
     include_null: bool = Field(default=False, description="Include null dates")
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None,
         description="Datasource name (detected from the worksheet if omitted)",
     )
 
 
 @mcp.tool(
-    name="tableau_add_relative_date_filter",
     description=(
         "Add a relative date filter (Last N months, YTD, current quarter, etc.). "
         "Supports: last/next/current/todate/lastn/nextn with years/quarters/months/weeks/days."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
+async def add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
     """Add a relative date filter to a worksheet.
 
     The new filter replaces a filter of the view on the same field and derivation.
@@ -509,10 +489,10 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         ToolFailure: If the period or range is invalid, or the worksheet or date
             field is not found; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
-    ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+    ds, ds_name = _find_ws_datasource(root, ws, params.data_source_name)
 
     p = params.period_type.lower()
     rt = _RANGE_TYPES.get(params.range_type.lower())
@@ -583,7 +563,7 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     notes = _add_dependencies(view, ds, [info])
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     verb = "Replaced" if removed else "Added"
     return _reply(
         f"{verb} relative date filter of '{params.field_name}' on "
@@ -592,5 +572,5 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         _sharing_note(root, params.worksheet_name, removed, replaced=True),
         _also("removed", [_board_zones_note(zones, "filter card")]),
         *repairs,
-        _datasource_note(root, params.datasource_name, ds),
+        _datasource_note(root, params.data_source_name, ds),
     )

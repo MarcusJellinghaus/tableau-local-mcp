@@ -1,4 +1,4 @@
-"""tableau_set_tooltip: font checks and one tooltip per pane."""
+"""modify_tooltip: font checks and one tooltip per pane."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -13,8 +13,8 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.tooltips import (
     ListTooltipsInput,
     SetTooltipInput,
-    tableau_list_tooltips,
-    tableau_set_tooltip,
+    list_tooltips,
+    modify_tooltip,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -23,9 +23,9 @@ RunTool = Callable[..., str]
 
 def _set(run_tool: RunTool, path: Path, segment: dict[str, Any]) -> str:
     return run_tool(
-        tableau_set_tooltip,
+        modify_tooltip,
         SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[{"segments": [segment]}],
     )
@@ -54,16 +54,16 @@ def test_bad_font_is_an_error_and_changes_nothing(
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
 
-def test_set_tooltip_on_unknown_worksheet_lists_the_worksheets(
+def test_modify_tooltip_on_unknown_worksheet_lists_the_worksheets(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
 
     with pytest.raises(ToolFailure) as caught:
         run_tool(
-            tableau_set_tooltip,
+            modify_tooltip,
             SetTooltipInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Nope",
             tooltip_lines=[{"segments": [{"text": "x"}]}],
         )
@@ -83,9 +83,9 @@ def test_list_tooltips_of_unknown_worksheet_lists_the_worksheets(
         match=r"^Worksheet 'Nope' not found\. Available: Sheet 1, Sheet 2$",
     ):
         run_tool(
-            tableau_list_tooltips,
+            list_tooltips,
             ListTooltipsInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Nope",
         )
 

@@ -1,5 +1,5 @@
 {
-  "tableau_add_action": {
+  "add_action": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -21,7 +21,7 @@
               "type": "string"
             },
             "activation": {
-              "default": "on-select",
+              "default": "select",
               "type": "string"
             },
             "dashboard_name": {
@@ -32,7 +32,7 @@
               "additionalProperties": true,
               "type": "object"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -60,7 +60,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "dashboard_name",
             "action_name",
             "action_type",
@@ -80,7 +80,7 @@
       "type": "object"
     }
   },
-  "tableau_add_alias": {
+  "add_alias": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -97,19 +97,19 @@
               "additionalProperties": true,
               "type": "object"
             },
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "field_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "field_name",
             "aliases"
           ],
@@ -127,7 +127,7 @@
       "type": "object"
     }
   },
-  "tableau_add_annotation": {
+  "add_annotation": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": false,
@@ -137,12 +137,13 @@
     "inputSchema": {
       "$defs": {
         "AddAnnotationInput": {
+          "additionalProperties": false,
           "properties": {
             "annotation_type": {
               "default": "area",
               "type": "string"
             },
-            "cols_position": {
+            "columns_position": {
               "items": {
                 "anyOf": [
                   {
@@ -155,7 +156,7 @@
               },
               "type": "array"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -192,7 +193,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name",
             "text"
           ],
@@ -210,7 +211,7 @@
       "type": "object"
     }
   },
-  "tableau_add_bin": {
+  "add_bin": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -230,19 +231,19 @@
               "exclusiveMinimum": 0,
               "type": "number"
             },
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "field_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "field_name",
             "bin_size"
           ],
@@ -260,7 +261,7 @@
       "type": "object"
     }
   },
-  "tableau_add_calculated_field": {
+  "add_calculated_field": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -273,11 +274,25 @@
         "AddCalculatedFieldInput": {
           "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "compute_using": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "data_source_name": {
               "type": "string"
             },
-            "datatype": {
+            "data_type": {
               "default": "real",
+              "enum": [
+                "string",
+                "integer",
+                "real",
+                "boolean",
+                "date",
+                "datetime"
+              ],
               "type": "string"
             },
             "field_name": {
@@ -285,7 +300,7 @@
               "minLength": 1,
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -295,7 +310,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "field_name",
             "formula"
           ],
@@ -313,7 +328,7 @@
       "type": "object"
     }
   },
-  "tableau_add_dashboard_container": {
+  "add_dashboard_item": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": false,
@@ -322,146 +337,22 @@
     },
     "inputSchema": {
       "$defs": {
-        "AddDashboardContainerInput": {
+        "AddDashboardItemInput": {
           "additionalProperties": false,
           "properties": {
-            "container_type": {
+            "background_color": {
               "type": "string"
             },
-            "dashboard_name": {
+            "container_id": {
               "type": "string"
             },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "h": {
-              "default": 80000,
-              "type": "integer"
-            },
-            "parent_zone_id": {
-              "type": "string"
-            },
-            "w": {
-              "default": 80000,
-              "type": "integer"
-            },
-            "x": {
-              "default": 0,
-              "type": "integer"
-            },
-            "y": {
-              "default": 0,
-              "type": "integer"
-            }
-          },
-          "required": [
-            "filepath",
-            "dashboard_name",
-            "container_type"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/AddDashboardContainerInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_add_dashboard_filter": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": false,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "AddDashboardFilterInput": {
-          "additionalProperties": false,
-          "properties": {
             "dashboard_name": {
               "type": "string"
             },
             "field_name": {
               "type": "string"
             },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "h": {
-              "default": 50000,
-              "type": "integer"
-            },
-            "legend_type": {
-              "type": "string"
-            },
-            "parameter_name": {
-              "type": "string"
-            },
-            "parent_zone_id": {
-              "type": "string"
-            },
-            "w": {
-              "default": 20000,
-              "type": "integer"
-            },
-            "worksheet_name": {
-              "type": "string"
-            },
-            "x": {
-              "default": 0,
-              "type": "integer"
-            },
-            "y": {
-              "default": 0,
-              "type": "integer"
-            }
-          },
-          "required": [
-            "filepath",
-            "dashboard_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/AddDashboardFilterInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_add_dashboard_object": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": false,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "AddDashboardObjectInput": {
-          "additionalProperties": false,
-          "properties": {
-            "background_color": {
-              "type": "string"
-            },
-            "dashboard_name": {
-              "type": "string"
-            },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -472,45 +363,47 @@
               "type": "string"
             },
             "h": {
-              "default": 10000,
               "type": "integer"
             },
-            "object_type": {
+            "item_type": {
               "type": "string"
             },
-            "parent_zone_id": {
+            "mark_property": {
               "type": "string"
             },
-            "text_content": {
+            "parameter_name": {
+              "type": "string"
+            },
+            "text": {
               "type": "string"
             },
             "url": {
               "type": "string"
             },
             "w": {
-              "default": 100000,
               "type": "integer"
             },
+            "worksheet_name": {
+              "type": "string"
+            },
             "x": {
-              "default": 0,
               "type": "integer"
             },
             "y": {
-              "default": 0,
               "type": "integer"
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "dashboard_name",
-            "object_type"
+            "item_type"
           ],
           "type": "object"
         }
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/AddDashboardObjectInput"
+          "$ref": "#/$defs/AddDashboardItemInput"
         }
       },
       "required": [
@@ -519,7 +412,7 @@
       "type": "object"
     }
   },
-  "tableau_add_datasource_filter": {
+  "add_data_source_filter": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -532,7 +425,7 @@
         "AddDatasourceFilterInput": {
           "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "exclude_values": {
@@ -544,7 +437,7 @@
             "field_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -562,7 +455,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "field_name"
           ],
           "type": "object"
@@ -579,58 +472,7 @@
       "type": "object"
     }
   },
-  "tableau_add_encoding": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "AddEncodingInput": {
-          "properties": {
-            "aggregation": {
-              "type": "string"
-            },
-            "datasource_name": {
-              "type": "string"
-            },
-            "encoding_type": {
-              "type": "string"
-            },
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name",
-            "encoding_type",
-            "field_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/AddEncodingInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_add_group": {
+  "add_group": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -643,13 +485,13 @@
         "AddGroupInput": {
           "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "field_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -664,7 +506,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "group_name",
             "field_name",
             "groups"
@@ -683,7 +525,59 @@
       "type": "object"
     }
   },
-  "tableau_add_parameter": {
+  "add_mark_property": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "AddEncodingInput": {
+          "additionalProperties": false,
+          "properties": {
+            "aggregation": {
+              "type": "string"
+            },
+            "data_source_name": {
+              "type": "string"
+            },
+            "field_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "mark_property": {
+              "type": "string"
+            },
+            "worksheet_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "worksheet_name",
+            "mark_property",
+            "field_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/AddEncodingInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "add_parameter": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -696,24 +590,18 @@
         "AddParameterInput": {
           "additionalProperties": false,
           "properties": {
-            "allowed_values": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
+            "allowable_values": {
+              "default": "range",
+              "type": "string"
             },
             "current_value": {
               "type": "string"
             },
-            "datatype": {
+            "data_type": {
               "default": "real",
               "type": "string"
             },
-            "domain_type": {
-              "default": "range",
-              "type": "string"
-            },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -723,18 +611,24 @@
             "min_value": {
               "type": "string"
             },
-            "param_name": {
+            "parameter_name": {
               "maxLength": 200,
               "minLength": 1,
               "type": "string"
             },
             "step_size": {
               "type": "string"
+            },
+            "values": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
-            "filepath",
-            "param_name",
+            "file_path",
+            "parameter_name",
             "current_value"
           ],
           "type": "object"
@@ -751,7 +645,7 @@
       "type": "object"
     }
   },
-  "tableau_add_reference_line": {
+  "add_reference_line": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": false,
@@ -761,6 +655,7 @@
     "inputSchema": {
       "$defs": {
         "AddReferenceLineInput": {
+          "additionalProperties": false,
           "properties": {
             "axis_field": {
               "type": "string"
@@ -768,10 +663,10 @@
             "custom_value": {
               "type": "number"
             },
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -804,7 +699,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name",
             "axis_field"
           ],
@@ -822,7 +717,7 @@
       "type": "object"
     }
   },
-  "tableau_add_relative_date_filter": {
+  "add_relative_date_filter": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -832,14 +727,15 @@
     "inputSchema": {
       "$defs": {
         "AddRelativeDateFilterInput": {
+          "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "field_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -861,7 +757,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name",
             "field_name",
             "period_type",
@@ -881,7 +777,7 @@
       "type": "object"
     }
   },
-  "tableau_add_set": {
+  "add_set": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -894,13 +790,13 @@
         "AddSetInput": {
           "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "field_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -928,7 +824,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "set_name",
             "field_name"
           ],
@@ -946,7 +842,7 @@
       "type": "object"
     }
   },
-  "tableau_add_sort": {
+  "add_sort": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -956,8 +852,9 @@
     "inputSchema": {
       "$defs": {
         "AddSortInput": {
+          "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "direction": {
@@ -967,7 +864,7 @@
             "field_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -993,7 +890,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name",
             "field_name"
           ],
@@ -1011,54 +908,7 @@
       "type": "object"
     }
   },
-  "tableau_add_table_calculation": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "AddTableCalculationInput": {
-          "properties": {
-            "addressing": {
-              "type": "string"
-            },
-            "datasource_name": {
-              "type": "string"
-            },
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "formula": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "field_name",
-            "formula"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/AddTableCalculationInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_add_totals": {
+  "add_totals": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -1071,16 +921,14 @@
         "AddTotalsInput": {
           "additionalProperties": false,
           "properties": {
-            "col_totals": {
-              "default": false,
+            "column_grand_totals": {
               "type": "boolean"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "row_totals": {
-              "default": false,
+            "row_grand_totals": {
               "type": "boolean"
             },
             "worksheet_name": {
@@ -1089,7 +937,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name"
           ],
           "type": "object"
@@ -1106,7 +954,7 @@
       "type": "object"
     }
   },
-  "tableau_add_worksheet_filter": {
+  "add_worksheet_filter": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1123,14 +971,14 @@
               "default": "total",
               "type": "string"
             },
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "field_name": {
               "minLength": 1,
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -1160,7 +1008,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name",
             "field_name"
           ],
@@ -1178,134 +1026,7 @@
       "type": "object"
     }
   },
-  "tableau_apply_theme": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Apply Corporate Theme"
-    },
-    "inputSchema": {
-      "$defs": {
-        "ApplyThemeInput": {
-          "additionalProperties": false,
-          "properties": {
-            "background_color": {
-              "type": "string"
-            },
-            "border_color": {
-              "type": "string"
-            },
-            "dashboard_background_color": {
-              "type": "string"
-            },
-            "dashboard_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "font_family": {
-              "type": "string"
-            },
-            "header_font_color": {
-              "type": "string"
-            },
-            "header_font_family": {
-              "type": "string"
-            },
-            "hide_gridlines": {
-              "default": false,
-              "type": "boolean"
-            },
-            "mark_color": {
-              "type": "string"
-            },
-            "mark_palette": {
-              "type": "string"
-            },
-            "row_band_color": {
-              "type": "string"
-            },
-            "text_color": {
-              "type": "string"
-            },
-            "theme_name": {
-              "type": "string"
-            },
-            "worksheet_names": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            }
-          },
-          "required": [
-            "filepath",
-            "theme_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ApplyThemeInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_build_layout_tree": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Build Hierarchical Layout Tree"
-    },
-    "inputSchema": {
-      "$defs": {
-        "BuildLayoutTreeInput": {
-          "additionalProperties": false,
-          "properties": {
-            "dashboard_name": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "layout_tree": {
-              "additionalProperties": true,
-              "type": "object"
-            }
-          },
-          "required": [
-            "filepath",
-            "dashboard_name",
-            "layout_tree"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/BuildLayoutTreeInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_check_workbook": {
+  "check_workbook": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1318,13 +1039,13 @@
         "ReadWorkbookInput": {
           "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             }
           },
           "required": [
-            "filepath"
+            "file_path"
           ],
           "type": "object"
         }
@@ -1340,7 +1061,7 @@
       "type": "object"
     }
   },
-  "tableau_create_combo_chart": {
+  "create_combo_chart": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1353,7 +1074,7 @@
         "CreateComboChartInput": {
           "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "dimensions": {
@@ -1362,7 +1083,7 @@
               },
               "type": "array"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -1372,7 +1093,7 @@
             "measure_1_color": {
               "type": "string"
             },
-            "measure_1_mark": {
+            "measure_1_mark_type": {
               "default": "Bar",
               "type": "string"
             },
@@ -1382,7 +1103,7 @@
             "measure_2_color": {
               "type": "string"
             },
-            "measure_2_mark": {
+            "measure_2_mark_type": {
               "default": "Line",
               "type": "string"
             },
@@ -1396,7 +1117,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name",
             "dimensions",
             "measure_1",
@@ -1416,7 +1137,7 @@
       "type": "object"
     }
   },
-  "tableau_create_dashboard": {
+  "create_dashboard": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1426,12 +1147,13 @@
     "inputSchema": {
       "$defs": {
         "CreateDashboardInput": {
+          "additionalProperties": false,
           "properties": {
             "dashboard_name": {
               "minLength": 1,
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -1463,12 +1185,13 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "dashboard_name"
           ],
           "type": "object"
         },
         "DashboardZoneInput": {
+          "additionalProperties": false,
           "properties": {
             "h": {
               "default": 100000,
@@ -1507,7 +1230,7 @@
       "type": "object"
     }
   },
-  "tableau_create_workbook": {
+  "create_workbook": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1524,13 +1247,13 @@
               "minLength": 1,
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "csv_path"
           ],
           "type": "object"
@@ -1547,7 +1270,7 @@
       "type": "object"
     }
   },
-  "tableau_create_worksheet": {
+  "create_worksheet": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1563,13 +1286,13 @@
             "color": {
               "type": "string"
             },
-            "cols": {
+            "columns": {
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "detail": {
@@ -1578,7 +1301,7 @@
               },
               "type": "array"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -1593,7 +1316,7 @@
               "default": "Automatic",
               "type": "string"
             },
-            "measure_filter": {
+            "measure_values": {
               "items": {
                 "type": "string"
               },
@@ -1617,7 +1340,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name"
           ],
           "type": "object"
@@ -1634,7 +1357,7 @@
       "type": "object"
     }
   },
-  "tableau_describe_hyper_table": {
+  "describe_extract_table": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1650,10 +1373,10 @@
             "extract_name": {
               "type": "string"
             },
-            "field": {
+            "field_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -1675,7 +1398,7 @@
             }
           },
           "required": [
-            "filepath"
+            "file_path"
           ],
           "type": "object"
         }
@@ -1691,7 +1414,7 @@
       "type": "object"
     }
   },
-  "tableau_describe_workbook": {
+  "describe_workbook": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1703,16 +1426,16 @@
         "DescribeWorkbookInput": {
           "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "name": {
+            "sheet_name": {
               "type": "string"
             }
           },
           "required": [
-            "filepath"
+            "file_path"
           ],
           "type": "object"
         }
@@ -1728,7 +1451,7 @@
       "type": "object"
     }
   },
-  "tableau_duplicate_worksheet": {
+  "duplicate_worksheet": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1738,8 +1461,9 @@
     "inputSchema": {
       "$defs": {
         "DuplicateWorksheetInput": {
+          "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -1751,13 +1475,13 @@
               "minLength": 1,
               "type": "string"
             },
-            "source_worksheet": {
+            "worksheet_name": {
               "type": "string"
             }
           },
           "required": [
-            "filepath",
-            "source_worksheet",
+            "file_path",
+            "worksheet_name",
             "new_name"
           ],
           "type": "object"
@@ -1774,45 +1498,33 @@
       "type": "object"
     }
   },
-  "tableau_format_field": {
+  "list_actions": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Format a Field"
+      "readOnlyHint": true,
+      "title": "List All Dashboard Actions"
     },
     "inputSchema": {
       "$defs": {
-        "FormatFieldInput": {
+        "ListActionsInput": {
           "additionalProperties": false,
           "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "format_string": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             }
           },
           "required": [
-            "filepath",
-            "field_name",
-            "format_string"
+            "file_path"
           ],
           "type": "object"
         }
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/FormatFieldInput"
+          "$ref": "#/$defs/ListActionsInput"
         }
       },
       "required": [
@@ -1821,7 +1533,81 @@
       "type": "object"
     }
   },
-  "tableau_get_field_dependencies": {
+  "list_custom_sql": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "List Custom SQL Queries"
+    },
+    "inputSchema": {
+      "$defs": {
+        "CustomSqlInput": {
+          "additionalProperties": false,
+          "properties": {
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "show_initial_sql": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "file_path"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/CustomSqlInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "list_extract_tables": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "List Tables in a Hyper Extract"
+    },
+    "inputSchema": {
+      "$defs": {
+        "HyperFileInput": {
+          "additionalProperties": false,
+          "properties": {
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/HyperFileInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "list_field_dependencies": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1834,20 +1620,20 @@
         "FieldDependenciesInput": {
           "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "field_name": {
               "minLength": 1,
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "field_name"
           ],
           "type": "object"
@@ -1864,122 +1650,7 @@
       "type": "object"
     }
   },
-  "tableau_list_actions": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true,
-      "title": "List All Dashboard Actions"
-    },
-    "inputSchema": {
-      "$defs": {
-        "ListActionsInput": {
-          "additionalProperties": false,
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ListActionsInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_list_calculated_fields": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true,
-      "title": "List Calculated Fields with Formulas"
-    },
-    "inputSchema": {
-      "$defs": {
-        "DatasourceSelector": {
-          "additionalProperties": false,
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/DatasourceSelector"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_list_custom_sql": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true,
-      "title": "List Custom SQL Queries"
-    },
-    "inputSchema": {
-      "$defs": {
-        "CustomSqlInput": {
-          "additionalProperties": false,
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "show_initial_sql": {
-              "default": false,
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/CustomSqlInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_list_fields": {
+  "list_fields": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1989,29 +1660,29 @@
     },
     "inputSchema": {
       "$defs": {
-        "DatasourceSelector": {
+        "ListFieldsInput": {
           "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
-            "filepath": {
+            "field_name": {
+              "type": "string"
+            },
+            "file_path": {
               "minLength": 1,
-              "type": "string"
-            },
-            "name": {
               "type": "string"
             }
           },
           "required": [
-            "filepath"
+            "file_path"
           ],
           "type": "object"
         }
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/DatasourceSelector"
+          "$ref": "#/$defs/ListFieldsInput"
         }
       },
       "required": [
@@ -2020,7 +1691,7 @@
       "type": "object"
     }
   },
-  "tableau_list_filters": {
+  "list_filters": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2033,7 +1704,7 @@
         "ListFiltersInput": {
           "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -2042,7 +1713,7 @@
             }
           },
           "required": [
-            "filepath"
+            "file_path"
           ],
           "type": "object"
         }
@@ -2058,42 +1729,7 @@
       "type": "object"
     }
   },
-  "tableau_list_hyper_tables": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true,
-      "title": "List Tables in a Hyper Extract"
-    },
-    "inputSchema": {
-      "$defs": {
-        "HyperFileInput": {
-          "additionalProperties": false,
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/HyperFileInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_list_parameters": {
+  "list_parameters": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2106,16 +1742,16 @@
         "ListParametersInput": {
           "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "name": {
+            "parameter_name": {
               "type": "string"
             }
           },
           "required": [
-            "filepath"
+            "file_path"
           ],
           "type": "object"
         }
@@ -2131,7 +1767,7 @@
       "type": "object"
     }
   },
-  "tableau_list_sets": {
+  "list_sets": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2141,29 +1777,29 @@
     },
     "inputSchema": {
       "$defs": {
-        "DatasourceSelector": {
+        "ListSetsInput": {
           "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "name": {
+            "set_name": {
               "type": "string"
             }
           },
           "required": [
-            "filepath"
+            "file_path"
           ],
           "type": "object"
         }
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/DatasourceSelector"
+          "$ref": "#/$defs/ListSetsInput"
         }
       },
       "required": [
@@ -2172,7 +1808,7 @@
       "type": "object"
     }
   },
-  "tableau_list_tooltips": {
+  "list_tooltips": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2185,7 +1821,7 @@
         "ListTooltipsInput": {
           "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -2194,7 +1830,7 @@
             }
           },
           "required": [
-            "filepath"
+            "file_path"
           ],
           "type": "object"
         }
@@ -2210,1155 +1846,7 @@
       "type": "object"
     }
   },
-  "tableau_modify_calculated_field": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Change a Calculated Field's Formula"
-    },
-    "inputSchema": {
-      "$defs": {
-        "ModifyCalculatedFieldInput": {
-          "additionalProperties": false,
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "field_name": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "new_datatype": {
-              "enum": [
-                "string",
-                "integer",
-                "real",
-                "boolean",
-                "date",
-                "datetime"
-              ],
-              "type": "string"
-            },
-            "new_formula": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "field_name",
-            "new_formula"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ModifyCalculatedFieldInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_modify_connection": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Modify Datasource Connection"
-    },
-    "inputSchema": {
-      "$defs": {
-        "ModifyConnectionInput": {
-          "additionalProperties": false,
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "dbname": {
-              "type": "string"
-            },
-            "filename": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "port": {
-              "type": "string"
-            },
-            "server": {
-              "type": "string"
-            },
-            "username": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ModifyConnectionInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_modify_dashboard": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": false,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "ModifyDashboardInput": {
-          "properties": {
-            "add_worksheet": {
-              "type": "string"
-            },
-            "add_ws_h": {
-              "default": 50000,
-              "type": "integer"
-            },
-            "add_ws_w": {
-              "default": 100000,
-              "type": "integer"
-            },
-            "add_ws_x": {
-              "default": 0,
-              "type": "integer"
-            },
-            "add_ws_y": {
-              "default": 0,
-              "type": "integer"
-            },
-            "dashboard_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "new_height": {
-              "type": "integer"
-            },
-            "new_width": {
-              "type": "integer"
-            },
-            "remove_zone_id": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "dashboard_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ModifyDashboardInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_modify_parameter": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Modify a Parameter"
-    },
-    "inputSchema": {
-      "$defs": {
-        "ModifyParameterInput": {
-          "additionalProperties": false,
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "new_allowed_values": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "new_max": {
-              "type": "string"
-            },
-            "new_min": {
-              "type": "string"
-            },
-            "new_step": {
-              "type": "string"
-            },
-            "new_value": {
-              "type": "string"
-            },
-            "param_name": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "param_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ModifyParameterInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_modify_set": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Modify a Set"
-    },
-    "inputSchema": {
-      "$defs": {
-        "ModifySetInput": {
-          "additionalProperties": false,
-          "properties": {
-            "add_members": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "datasource_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "new_members": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "new_top_by_field": {
-              "type": "string"
-            },
-            "new_top_direction": {
-              "type": "string"
-            },
-            "new_top_n": {
-              "minimum": 1,
-              "type": "integer"
-            },
-            "remove_members": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "set_name": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "set_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ModifySetInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_modify_worksheet": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": false,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "ModifyWorksheetInput": {
-          "additionalProperties": false,
-          "properties": {
-            "add_cols": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "add_rows": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "clear_cols": {
-              "default": false,
-              "type": "boolean"
-            },
-            "clear_rows": {
-              "default": false,
-              "type": "boolean"
-            },
-            "datasource_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "hidden": {
-              "type": "boolean"
-            },
-            "mark_type": {
-              "type": "string"
-            },
-            "measure_filter": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "title": {
-              "type": "string"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ModifyWorksheetInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_organize_folders": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Organize Fields into Folders"
-    },
-    "inputSchema": {
-      "$defs": {
-        "OrganizeFoldersInput": {
-          "additionalProperties": false,
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "field_names": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "folder_name": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "role": {
-              "default": "dimensions",
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "folder_name",
-            "field_names"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/OrganizeFoldersInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_query_hyper": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true,
-      "title": "Query Hyper Extract Data with SQL"
-    },
-    "inputSchema": {
-      "$defs": {
-        "HyperQueryInput": {
-          "additionalProperties": false,
-          "properties": {
-            "extract_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "limit": {
-              "default": 100,
-              "maximum": 10000,
-              "minimum": 1,
-              "type": "integer"
-            },
-            "sql": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "sql"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/HyperQueryInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_action": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Remove a Dashboard Action"
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveActionInput": {
-          "additionalProperties": false,
-          "properties": {
-            "action_name": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "action_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveActionInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_annotation": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveAnnotationInput": {
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "text_match": {
-              "type": "string"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveAnnotationInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_calculated_field": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Remove a Calculated Field"
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveCalculatedFieldInput": {
-          "additionalProperties": false,
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "field_name": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "field_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveCalculatedFieldInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_dashboard": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveDashboardInput": {
-          "properties": {
-            "dashboard_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "dashboard_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveDashboardInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_datasource_filter": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveDatasourceFilterInput": {
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveDatasourceFilterInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_encoding": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveEncodingInput": {
-          "properties": {
-            "encoding_type": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name",
-            "encoding_type"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveEncodingInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_parameter": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Remove a Parameter"
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveParameterInput": {
-          "additionalProperties": false,
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "param_name": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "param_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveParameterInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_reference_line": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveReferenceLineInput": {
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "refline_id": {
-              "type": "string"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveReferenceLineInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_set": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Remove a Set"
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveSetInput": {
-          "additionalProperties": false,
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "set_name": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "set_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveSetInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_sort": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveSortInput": {
-          "properties": {
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveSortInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_worksheet": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveWorksheetInput": {
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "worksheet_name": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveWorksheetInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_remove_worksheet_filter": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "RemoveWorksheetFilterInput": {
-          "properties": {
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RemoveWorksheetFilterInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_rename_dashboard": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "RenameDashboardInput": {
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "new_name": {
-              "type": "string"
-            },
-            "old_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "old_name",
-            "new_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RenameDashboardInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_rename_worksheet": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Rename a Worksheet"
-    },
-    "inputSchema": {
-      "$defs": {
-        "RenameWorksheetInput": {
-          "additionalProperties": false,
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "new_name": {
-              "maxLength": 200,
-              "minLength": 1,
-              "type": "string"
-            },
-            "old_name": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "old_name",
-            "new_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RenameWorksheetInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_reorder_shelves": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "ReorderShelvesInput": {
-          "properties": {
-            "cols": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "rows": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ReorderShelvesInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_save_workbook": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Save Modified Workbook"
-    },
-    "inputSchema": {
-      "$defs": {
-        "SaveWorkbookInput": {
-          "additionalProperties": false,
-          "properties": {
-            "create_backup": {
-              "default": true,
-              "type": "boolean"
-            },
-            "discard_edits": {
-              "default": false,
-              "type": "boolean"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/SaveWorkbookInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_set_axis": {
+  "modify_axis": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -3368,11 +1856,12 @@
     "inputSchema": {
       "$defs": {
         "SetAxisInput": {
+          "additionalProperties": false,
           "properties": {
             "field_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -3402,7 +1891,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name"
           ],
           "type": "object"
@@ -3419,7 +1908,71 @@
       "type": "object"
     }
   },
-  "tableau_set_color_palette": {
+  "modify_calculated_field": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Change a Calculated Field"
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyCalculatedFieldInput": {
+          "additionalProperties": false,
+          "properties": {
+            "compute_using": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "data_source_name": {
+              "type": "string"
+            },
+            "data_type": {
+              "enum": [
+                "string",
+                "integer",
+                "real",
+                "boolean",
+                "date",
+                "datetime"
+              ],
+              "type": "string"
+            },
+            "field_name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "formula": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "field_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyCalculatedFieldInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "modify_color_palette": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3429,6 +1982,7 @@
     "inputSchema": {
       "$defs": {
         "SetColorPaletteInput": {
+          "additionalProperties": false,
           "properties": {
             "custom_colors": {
               "items": {
@@ -3436,7 +1990,7 @@
               },
               "type": "array"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -3459,7 +2013,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name"
           ],
           "type": "object"
@@ -3476,53 +2030,51 @@
       "type": "object"
     }
   },
-  "tableau_set_dashboard_layout": {
+  "modify_connection": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false,
-      "readOnlyHint": false
+      "readOnlyHint": false,
+      "title": "Modify Datasource Connection"
     },
     "inputSchema": {
       "$defs": {
-        "SetDashboardLayoutInput": {
+        "ModifyConnectionInput": {
+          "additionalProperties": false,
           "properties": {
-            "dashboard_name": {
+            "data_source_name": {
               "type": "string"
             },
-            "filepath": {
+            "database_name": {
+              "type": "string"
+            },
+            "file_name": {
+              "type": "string"
+            },
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "h": {
-              "type": "integer"
-            },
-            "w": {
-              "type": "integer"
-            },
-            "x": {
-              "type": "integer"
-            },
-            "y": {
-              "type": "integer"
-            },
-            "zone_id": {
+            "port": {
               "type": "string"
             },
-            "zone_name": {
+            "server": {
+              "type": "string"
+            },
+            "username": {
               "type": "string"
             }
           },
           "required": [
-            "filepath",
-            "dashboard_name"
+            "file_path"
           ],
           "type": "object"
         }
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetDashboardLayoutInput"
+          "$ref": "#/$defs/ModifyConnectionInput"
         }
       },
       "required": [
@@ -3531,7 +2083,7 @@
       "type": "object"
     }
   },
-  "tableau_set_dashboard_size": {
+  "modify_dashboard": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -3540,12 +2092,14 @@
     },
     "inputSchema": {
       "$defs": {
-        "SetDashboardDeviceInput": {
+        "ModifyDashboardInput": {
+          "additionalProperties": false,
           "properties": {
             "dashboard_name": {
+              "minLength": 1,
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -3564,8 +2118,15 @@
             "min_width": {
               "type": "integer"
             },
+            "new_name": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
             "size_type": {
-              "default": "fixed",
+              "type": "string"
+            },
+            "title": {
               "type": "string"
             },
             "width": {
@@ -3573,7 +2134,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "dashboard_name"
           ],
           "type": "object"
@@ -3581,7 +2142,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetDashboardDeviceInput"
+          "$ref": "#/$defs/ModifyDashboardInput"
         }
       },
       "required": [
@@ -3590,7 +2151,108 @@
       "type": "object"
     }
   },
-  "tableau_set_datasource_caption": {
+  "modify_dashboard_item": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyDashboardItemInput": {
+          "additionalProperties": false,
+          "properties": {
+            "dashboard_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "h": {
+              "type": "integer"
+            },
+            "item_id": {
+              "type": "string"
+            },
+            "item_name": {
+              "type": "string"
+            },
+            "w": {
+              "type": "integer"
+            },
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "file_path",
+            "dashboard_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyDashboardItemInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "modify_dashboard_layout": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Modify Dashboard Layout"
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyDashboardLayoutInput": {
+          "additionalProperties": false,
+          "properties": {
+            "dashboard_name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "layout": {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          },
+          "required": [
+            "file_path",
+            "dashboard_name",
+            "layout"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyDashboardLayoutInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "modify_data_source": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -3600,22 +2262,23 @@
     "inputSchema": {
       "$defs": {
         "SetDatasourceCaptionInput": {
+          "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "new_caption": {
+            "new_name": {
               "type": "string"
             }
           },
           "required": [
-            "filepath",
-            "datasource_name",
-            "new_caption"
+            "file_path",
+            "data_source_name",
+            "new_name"
           ],
           "type": "object"
         }
@@ -3631,7 +2294,7 @@
       "type": "object"
     }
   },
-  "tableau_set_field_properties": {
+  "modify_field": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -3657,7 +2320,7 @@
               ],
               "type": "string"
             },
-            "datasource_name": {
+            "data_source_name": {
               "type": "string"
             },
             "description": {
@@ -3666,11 +2329,11 @@
             "field_name": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "geo_role": {
+            "geographic_role": {
               "enum": [
                 "country",
                 "state",
@@ -3700,7 +2363,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "field_name"
           ],
           "type": "object"
@@ -3717,7 +2380,104 @@
       "type": "object"
     }
   },
-  "tableau_set_legend": {
+  "modify_field_format": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Format a Field"
+    },
+    "inputSchema": {
+      "$defs": {
+        "FormatFieldInput": {
+          "additionalProperties": false,
+          "properties": {
+            "data_source_name": {
+              "type": "string"
+            },
+            "field_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "format_string": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "field_name",
+            "format_string"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/FormatFieldInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "modify_folder": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Organize Fields into Folders"
+    },
+    "inputSchema": {
+      "$defs": {
+        "OrganizeFoldersInput": {
+          "additionalProperties": false,
+          "properties": {
+            "data_source_name": {
+              "type": "string"
+            },
+            "field_names": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "folder_name": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "folder_name",
+            "field_names"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/OrganizeFoldersInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "modify_legend": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -3727,13 +2487,13 @@
     "inputSchema": {
       "$defs": {
         "SetLegendInput": {
+          "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "legend_type": {
-              "default": "color",
+            "mark_property": {
               "type": "string"
             },
             "visible": {
@@ -3745,8 +2505,9 @@
             }
           },
           "required": [
-            "filepath",
-            "worksheet_name"
+            "file_path",
+            "worksheet_name",
+            "mark_property"
           ],
           "type": "object"
         }
@@ -3762,39 +2523,56 @@
       "type": "object"
     }
   },
-  "tableau_set_mark_type": {
+  "modify_parameter": {
     "annotations": {
-      "destructiveHint": false,
+      "destructiveHint": true,
       "idempotentHint": true,
       "openWorldHint": false,
-      "readOnlyHint": false
+      "readOnlyHint": false,
+      "title": "Modify a Parameter"
     },
     "inputSchema": {
       "$defs": {
-        "SetMarkTypeInput": {
+        "ModifyParameterInput": {
+          "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "current_value": {
+              "type": "string"
+            },
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "mark_type": {
+            "max_value": {
               "type": "string"
             },
-            "worksheet_name": {
+            "min_value": {
               "type": "string"
+            },
+            "parameter_name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "step_size": {
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
-            "filepath",
-            "worksheet_name",
-            "mark_type"
+            "file_path",
+            "parameter_name"
           ],
           "type": "object"
         }
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetMarkTypeInput"
+          "$ref": "#/$defs/ModifyParameterInput"
         }
       },
       "required": [
@@ -3803,7 +2581,153 @@
       "type": "object"
     }
   },
-  "tableau_set_tooltip": {
+  "modify_set": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Modify a Set"
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifySetInput": {
+          "additionalProperties": false,
+          "properties": {
+            "add_members": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "data_source_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "members": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "remove_members": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "set_name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "top_by_field": {
+              "type": "string"
+            },
+            "top_direction": {
+              "type": "string"
+            },
+            "top_n": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "file_path",
+            "set_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifySetInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "modify_shelves": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyShelvesInput": {
+          "additionalProperties": false,
+          "properties": {
+            "add_columns": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "add_rows": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "columns": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "data_source_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "measure_values": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rows": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "swap": {
+              "default": false,
+              "type": "boolean"
+            },
+            "worksheet_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "worksheet_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyShelvesInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "modify_tooltip": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -3816,7 +2740,7 @@
         "SetTooltipInput": {
           "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -3833,7 +2757,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name",
             "tooltip_lines"
           ],
@@ -3851,7 +2775,153 @@
       "type": "object"
     }
   },
-  "tableau_set_worksheet_format": {
+  "modify_workbook_format": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Apply Corporate Theme"
+    },
+    "inputSchema": {
+      "$defs": {
+        "ApplyThemeInput": {
+          "additionalProperties": false,
+          "properties": {
+            "background_color": {
+              "type": "string"
+            },
+            "border_color": {
+              "type": "string"
+            },
+            "dashboard_background_color": {
+              "type": "string"
+            },
+            "dashboard_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "font_color": {
+              "type": "string"
+            },
+            "font_name": {
+              "type": "string"
+            },
+            "header_font_color": {
+              "type": "string"
+            },
+            "header_font_name": {
+              "type": "string"
+            },
+            "hide_gridlines": {
+              "default": false,
+              "type": "boolean"
+            },
+            "mark_color": {
+              "type": "string"
+            },
+            "mark_palette": {
+              "type": "string"
+            },
+            "row_band_color": {
+              "type": "string"
+            },
+            "worksheet_names": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "file_path"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ApplyThemeInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "modify_worksheet": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyWorksheetInput": {
+          "additionalProperties": false,
+          "properties": {
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "fit": {
+              "type": "string"
+            },
+            "hidden": {
+              "type": "boolean"
+            },
+            "hide_title": {
+              "type": "boolean"
+            },
+            "mark_type": {
+              "type": "string"
+            },
+            "new_name": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "title_font_color": {
+              "type": "string"
+            },
+            "title_font_name": {
+              "type": "string"
+            },
+            "title_font_size": {
+              "type": "string"
+            },
+            "worksheet_name": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "worksheet_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyWorksheetInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "modify_worksheet_format": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -3861,6 +2931,7 @@
     "inputSchema": {
       "$defs": {
         "SetWorksheetFormatInput": {
+          "additionalProperties": false,
           "properties": {
             "background_color": {
               "type": "string"
@@ -3871,7 +2942,7 @@
             "border_style": {
               "type": "string"
             },
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
@@ -3893,7 +2964,7 @@
             "mark_border_color": {
               "type": "string"
             },
-            "mark_transparency": {
+            "mark_opacity": {
               "type": "integer"
             },
             "row_band_color": {
@@ -3904,7 +2975,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name"
           ],
           "type": "object"
@@ -3921,45 +2992,47 @@
       "type": "object"
     }
   },
-  "tableau_set_worksheet_size": {
+  "query_extract": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false,
-      "readOnlyHint": false
+      "readOnlyHint": true,
+      "title": "Query Hyper Extract Data with SQL"
     },
     "inputSchema": {
       "$defs": {
-        "SetWorksheetSizeInput": {
+        "HyperQueryInput": {
+          "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "extract_name": {
+              "type": "string"
+            },
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "fit": {
-              "default": "standard",
-              "type": "string"
-            },
-            "height": {
+            "limit": {
+              "default": 100,
+              "maximum": 10000,
+              "minimum": 1,
               "type": "integer"
             },
-            "width": {
-              "type": "integer"
-            },
-            "worksheet_name": {
+            "sql": {
+              "minLength": 1,
               "type": "string"
             }
           },
           "required": [
-            "filepath",
-            "worksheet_name"
+            "file_path",
+            "sql"
           ],
           "type": "object"
         }
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetWorksheetSizeInput"
+          "$ref": "#/$defs/HyperQueryInput"
         }
       },
       "required": [
@@ -3968,34 +3041,67 @@
       "type": "object"
     }
   },
-  "tableau_set_worksheet_title": {
+  "remove_action": {
     "annotations": {
-      "destructiveHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Remove a Dashboard Action"
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveActionInput": {
+          "additionalProperties": false,
+          "properties": {
+            "action_name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "action_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveActionInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "remove_annotation": {
+    "annotations": {
+      "destructiveHint": true,
       "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false
     },
     "inputSchema": {
       "$defs": {
-        "SetWorksheetTitleInput": {
+        "RemoveAnnotationInput": {
+          "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "font_color": {
-              "type": "string"
-            },
-            "font_name": {
-              "type": "string"
-            },
-            "font_size": {
-              "type": "string"
-            },
-            "hide_title": {
+            "remove_all": {
+              "default": false,
               "type": "boolean"
             },
-            "title_text": {
+            "text": {
               "type": "string"
             },
             "worksheet_name": {
@@ -4003,7 +3109,7 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
             "worksheet_name"
           ],
           "type": "object"
@@ -4011,7 +3117,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetWorksheetTitleInput"
+          "$ref": "#/$defs/RemoveAnnotationInput"
         }
       },
       "required": [
@@ -4020,19 +3126,191 @@
       "type": "object"
     }
   },
-  "tableau_swap_rows_cols": {
+  "remove_calculated_field": {
     "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Remove a Calculated Field"
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveCalculatedFieldInput": {
+          "additionalProperties": false,
+          "properties": {
+            "data_source_name": {
+              "type": "string"
+            },
+            "field_name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "field_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveCalculatedFieldInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "remove_dashboard": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false
     },
     "inputSchema": {
       "$defs": {
-        "SwapRowsColsInput": {
+        "RemoveDashboardInput": {
+          "additionalProperties": false,
           "properties": {
-            "filepath": {
+            "dashboard_name": {
+              "type": "string"
+            },
+            "file_path": {
               "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "dashboard_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveDashboardInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "remove_dashboard_item": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveDashboardItemInput": {
+          "additionalProperties": false,
+          "properties": {
+            "dashboard_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "item_id": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "dashboard_name",
+            "item_id"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveDashboardItemInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "remove_data_source_filter": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveDatasourceFilterInput": {
+          "additionalProperties": false,
+          "properties": {
+            "data_source_name": {
+              "type": "string"
+            },
+            "field_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "remove_all": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "file_path"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveDatasourceFilterInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "remove_mark_property": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveEncodingInput": {
+          "additionalProperties": false,
+          "properties": {
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "mark_property": {
               "type": "string"
             },
             "worksheet_name": {
@@ -4040,7 +3318,93 @@
             }
           },
           "required": [
-            "filepath",
+            "file_path",
+            "worksheet_name",
+            "mark_property"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveEncodingInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "remove_parameter": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Remove a Parameter"
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveParameterInput": {
+          "additionalProperties": false,
+          "properties": {
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "parameter_name": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "parameter_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveParameterInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "remove_reference_line": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveReferenceLineInput": {
+          "additionalProperties": false,
+          "properties": {
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "reference_line_id": {
+              "type": "string"
+            },
+            "remove_all": {
+              "default": false,
+              "type": "boolean"
+            },
+            "worksheet_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
             "worksheet_name"
           ],
           "type": "object"
@@ -4048,7 +3412,222 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SwapRowsColsInput"
+          "$ref": "#/$defs/RemoveReferenceLineInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "remove_set": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Remove a Set"
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveSetInput": {
+          "additionalProperties": false,
+          "properties": {
+            "data_source_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "set_name": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "set_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveSetInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "remove_sort": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveSortInput": {
+          "additionalProperties": false,
+          "properties": {
+            "field_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "remove_all": {
+              "default": false,
+              "type": "boolean"
+            },
+            "worksheet_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "worksheet_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveSortInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "remove_worksheet": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveWorksheetInput": {
+          "additionalProperties": false,
+          "properties": {
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "worksheet_name": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "worksheet_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveWorksheetInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "remove_worksheet_filter": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveWorksheetFilterInput": {
+          "additionalProperties": false,
+          "properties": {
+            "field_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "remove_all": {
+              "default": false,
+              "type": "boolean"
+            },
+            "worksheet_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "worksheet_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveWorksheetFilterInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "save_workbook": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Save Modified Workbook"
+    },
+    "inputSchema": {
+      "$defs": {
+        "SaveWorkbookInput": {
+          "additionalProperties": false,
+          "properties": {
+            "create_backup": {
+              "default": true,
+              "type": "boolean"
+            },
+            "discard_edits": {
+              "default": false,
+              "type": "boolean"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/SaveWorkbookInput"
         }
       },
       "required": [

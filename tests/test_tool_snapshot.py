@@ -2,7 +2,7 @@
 
 `description` and `title` keys are stripped from input schemas; tool descriptions and
 output schemas are not part of the snapshot. The snapshot holds every tool, including
-`tableau_query_hyper`, so it is generated with SQL queries enabled, as
+`query_extract`, so it is generated with SQL queries enabled, as
 `test_tools_match_snapshot` does. Regenerate `tool_snapshot.json` with
 `UPDATE_TOOL_SNAPSHOT=1`, review the diff, then rerun without the variable.
 
@@ -85,7 +85,7 @@ def test_tools_match_snapshot() -> None:
 
 def test_tools_match_snapshot_without_sql_queries() -> None:
     expected = _snapshot()
-    del expected["tableau_query_hyper"]
+    del expected["query_extract"]
     assert _current() == expected
 
 
@@ -149,11 +149,9 @@ def test_strip_keeps_parameter_named_title() -> None:
 def test_schema_change_breaks_snapshot() -> None:
     """A changed constraint in the raw schema survives _strip and no longer matches the snapshot."""
     tools = {tool.name: tool for tool in asyncio.run(app.mcp.list_tools())}
-    raw = copy.deepcopy(tools["tableau_save_workbook"].inputSchema)
-    raw["$defs"]["SaveWorkbookInput"]["properties"]["filepath"]["minLength"] = 2
+    raw = copy.deepcopy(tools["save_workbook"].inputSchema)
+    raw["$defs"]["SaveWorkbookInput"]["properties"]["file_path"]["minLength"] = 2
     expected = _strip(
-        json.loads(SNAPSHOT.read_text(encoding="utf-8"))["tableau_save_workbook"][
-            "inputSchema"
-        ]
+        json.loads(SNAPSHOT.read_text(encoding="utf-8"))["save_workbook"]["inputSchema"]
     )
     assert _strip(raw) != expected

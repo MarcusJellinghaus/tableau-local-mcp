@@ -15,25 +15,21 @@ from lxml import etree
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
-)
-from tableau_local_mcp.tools.dashboards import (
-    ModifyDashboardInput,
-    tableau_modify_dashboard,
+    ModifyDashboardLayoutInput,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
     RemoveEncodingInput,
     SetLegendInput,
-    tableau_add_encoding,
-    tableau_remove_encoding,
-    tableau_set_legend,
+    add_mark_property,
+    modify_legend,
+    remove_mark_property,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -78,13 +74,14 @@ def _place(
     run_tool: RunTool, path: Path, legend_type: str = "color", sheet: str = "Sheet 1"
 ) -> None:
     run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
-        filepath=str(path),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(path),
         dashboard_name="Dash",
+        item_type="legend",
         worksheet_name=sheet,
-        legend_type=legend_type,
-        parent_zone_id="3",
+        mark_property=legend_type,
+        container_id="3",
     )
 
 
@@ -92,32 +89,32 @@ def _encode(
     run_tool: RunTool, path: Path, encoding: str, field: str, sheet: str = "Sheet 1"
 ) -> str:
     return run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
-        encoding_type=encoding,
+        mark_property=encoding,
         field_name=field,
     )
 
 
 def _remove(run_tool: RunTool, path: Path, encoding: str = "color") -> str:
     return run_tool(
-        tableau_remove_encoding,
+        remove_mark_property,
         RemoveEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type=encoding,
+        mark_property=encoding,
     )
 
 
 def _show_card(run_tool: RunTool, path: Path, legend_type: str = "color") -> None:
     run_tool(
-        tableau_set_legend,
+        modify_legend,
         SetLegendInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        legend_type=legend_type,
+        mark_property=legend_type,
     )
 
 
@@ -324,11 +321,12 @@ def test_another_sheets_legend_on_the_same_field_stays(
     path = write_twb(BASE_TWB)
     _encode(run_tool, path, "color", "Region", sheet="Sheet 2")
     run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
-        filepath=str(path),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(path),
         dashboard_name="Dash",
-        add_worksheet="Sheet 2",
+        item_type="worksheet",
+        worksheet_name="Sheet 2",
     )
     _place(run_tool, path)
     _place(run_tool, path, sheet="Sheet 2")
@@ -343,18 +341,18 @@ def test_a_legend_that_filled_its_row_leaves_a_repair_note(
 ) -> None:
     path = write_twb(BASE_TWB)
     tree: dict[str, Any] = {
-        "type": "horz",
+        "type": "horizontal_container",
         "children": [
-            {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
-            {"type": "color-legend", "worksheet": "Sheet 1"},
+            {"type": "worksheet", "worksheet_name": "Sheet 1", "size": "300px"},
+            {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": "color"},
         ],
     }
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
-        filepath=str(path),
+        modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
+        file_path=str(path),
         dashboard_name="Dash",
-        layout_tree=tree,
+        layout=tree,
     )
     # The legend fills the row, the sheet keeps its 300 px
     legend = next(

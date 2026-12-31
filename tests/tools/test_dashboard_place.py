@@ -1,4 +1,4 @@
-"""Tests for the input models and placement of the dashboard add tools."""
+"""Tests for the input model and placement of add_dashboard_item."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -7,30 +7,24 @@ from typing import Any
 import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardContainerInput,
-    AddDashboardFilterInput,
-    AddDashboardObjectInput,
-    tableau_add_dashboard_container,
-    tableau_add_dashboard_filter,
-    tableau_add_dashboard_object,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -41,34 +35,19 @@ _NO_LONGER_EVEN = "is no longer even"
 
 
 @pytest.mark.parametrize(
-    ("model", "fields"),
+    "fields",
     [
-        (
-            AddDashboardObjectInput,
-            {"filepath": "a.twb", "dashboard_name": "D", "object_type": "blank"},
-        ),
-        (
-            AddDashboardFilterInput,
-            {
-                "filepath": "a.twb",
-                "dashboard_name": "D",
-                "worksheet_name": "S",
-                "field_name": "Region",
-            },
-        ),
-        (
-            AddDashboardContainerInput,
-            {"filepath": "a.twb", "dashboard_name": "D", "container_type": "vertical"},
-        ),
+        {"item_type": "blank"},
+        {"item_type": "filter", "worksheet_name": "S", "field_name": "Region"},
+        {"item_type": "vertical_container"},
     ],
 )
-def test_add_models_reject_unknown_keys(
-    model: type[BaseModel], fields: dict[str, Any]
-) -> None:
+def test_add_model_rejects_unknown_keys(fields: dict[str, Any]) -> None:
     """A mistyped key fails validation instead of being ignored."""
-    model.model_validate(fields)
+    fields = {"file_path": "a.twb", "dashboard_name": "D", **fields}
+    AddDashboardItemInput.model_validate(fields)
     with pytest.raises(ValidationError, match="unknown_key"):
-        model.model_validate({**fields, "unknown_key": 1})
+        AddDashboardItemInput.model_validate({**fields, "unknown_key": 1})
 
 
 def _root(path: Path) -> etree._Element:
@@ -100,9 +79,9 @@ def _sizing(zone: etree._Element) -> tuple[str | None, str | None]:
 
 def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
     return run_tool(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
-        filepath=str(path),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(path),
         dashboard_name="C",
         **fields,
     )
@@ -111,19 +90,18 @@ def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
 def _add_filter(run_tool: RunTool, path: Path, **fields: Any) -> str:
     """Add a Region filter to Sheet 1, then its filter card to dashboard "C"."""
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         filter_type="categorical",
         mode="all",
     )
-    return run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
-        filepath=str(path),
-        dashboard_name="C",
+    return _add(
+        run_tool,
+        path,
+        item_type="filter",
         worksheet_name="Sheet 1",
         field_name="Region",
         **fields,
@@ -131,14 +109,7 @@ def _add_filter(run_tool: RunTool, path: Path, **fields: Any) -> str:
 
 
 def _add_container(run_tool: RunTool, path: Path, **fields: Any) -> str:
-    return run_tool(
-        tableau_add_dashboard_container,
-        AddDashboardContainerInput,
-        filepath=str(path),
-        dashboard_name="C",
-        container_type="vertical",
-        **fields,
-    )
+    return _add(run_tool, path, item_type="vertical_container", **fields)
 
 
 @pytest.fixture
@@ -150,17 +121,17 @@ def two_charts(
     def _make(layout: str) -> Path:
         path = sheet_workbook(["Amount"], ["Region"])
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 2",
             rows=["Amount"],
-            cols=["Region"],
+            columns=["Region"],
         )
         run_tool(
-            tableau_create_dashboard,
+            create_dashboard,
             CreateDashboardInput,
-            filepath=str(path),
+            file_path=str(path),
             dashboard_name="C",
             worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
             layout=layout,
@@ -186,7 +157,7 @@ def _empty_column(path: Path, run_tool: RunTool) -> str:
     zones = _board(path).find("zones")
     assert zones is not None
     new_id = zones.findall("zone")[-1].get("id", "")
-    assert f"zone {new_id} " in reply
+    assert f"item {new_id} " in reply
     return new_id
 
 
@@ -203,13 +174,13 @@ def test_object_goes_to_the_end_of_a_container(
     path = two_charts(layout)
     flow = _flow(path)
     assert flow.get("param") == direction
-    reply = _add(run_tool, path, object_type="blank", parent_zone_id=flow.get("id"))
+    reply = _add(run_tool, path, item_type="blank", container_id=flow.get("id"))
     flow = _flow(path)
     children = flow.findall("zone")
     last = children[-1]
     assert [z.get("name") for z in children[:2]] == ["Sheet 1", "Sheet 2"]
     assert last.get("type-v2") == "empty"
-    assert reply.startswith(f"Added blank zone {last.get('id')} to 'C'.")
+    assert reply.startswith(f"Added blank item {last.get('id')} to 'C'.")
     assert flow.get("layout-strategy-id") == "distribute-evenly"
     assert [_sizing(z) for z in children] == [(None, None)] * 3
     assert "no effect" not in reply
@@ -221,7 +192,7 @@ def test_title_added_to_a_column_lands_at_the_bottom(
 ) -> None:
     path = two_charts("vertical")
     flow_id = _flow(path).get("id")
-    reply = _add(run_tool, path, object_type="title", parent_zone_id=flow_id)
+    reply = _add(run_tool, path, item_type="title", container_id=flow_id)
     flow = _flow(path)
     one, two, title = flow.findall("zone")
     assert title.get("type-v2") == "title"
@@ -239,7 +210,7 @@ def test_given_height_in_a_column_fixes_the_zone(
 ) -> None:
     path = two_charts("vertical")
     flow_id = _flow(path).get("id")
-    reply = _add(run_tool, path, object_type="blank", parent_zone_id=flow_id, h=20000)
+    reply = _add(run_tool, path, item_type="blank", container_id=flow_id, h=20000)
     flow = _flow(path)
     one, two, blank = flow.findall("zone")
     assert _sizing(blank) == ("true", "180")
@@ -259,27 +230,30 @@ def test_values_across_a_column_have_no_effect(
     reply = _add(
         run_tool,
         path,
-        object_type="blank",
-        parent_zone_id=flow_id,
+        item_type="blank",
+        container_id=flow_id,
         x=10,
         y=20,
         w=5000,
     )
     blank = _flow(path).findall("zone")[-1]
-    assert "x, y and w have no effect in a vert container." in reply
+    assert "x, y and w have no effect in a vertical_container." in reply
     assert _sizing(blank) == (None, None)
     assert _flow(path).get("layout-strategy-id") == "distribute-evenly"
 
 
 def _unknown(path: Path) -> tuple[str, str]:
     del path
-    return "999", "Zone '999' not found on 'C'."
+    return "999", "Item '999' not found on 'C'."
 
 
 def _worksheet(path: Path) -> tuple[str, str]:
     zone = _flow(path).findall("zone")[0]
     zone_id = zone.get("id", "")
-    return zone_id, f"Zone {zone_id} is a worksheet, not a horz or vert container."
+    return zone_id, (
+        f"Item {zone_id} is a worksheet, not a horizontal_container or"
+        " vertical_container."
+    )
 
 
 def _device_only(path: Path) -> tuple[str, str]:
@@ -293,7 +267,7 @@ def _device_only(path: Path) -> tuple[str, str]:
         "zone",
         {"id": "777", "type-v2": "layout-flow", "param": "vert"},
     )
-    return "777", "Zone 777 is only in a device layout"
+    return "777", "Item 777 is only in a device layout"
 
 
 def _pixels(path: Path) -> tuple[str, str]:
@@ -301,7 +275,7 @@ def _pixels(path: Path) -> tuple[str, str]:
     assert zones is not None
     zones.set("is-pixels", "true")
     zone_id = _flow(path).get("id", "")
-    return zone_id, f"Zone {zone_id} lies in a layout with pixel positions"
+    return zone_id, f"Item {zone_id} lies in a layout with pixel positions"
 
 
 @pytest.mark.parametrize(
@@ -318,7 +292,7 @@ def test_invalid_parent_is_refused(
     parent_id, message = setup(path)
     before = etree.tostring(_root(path))
     with pytest.raises(ToolFailure, match=message):
-        _add(run_tool, path, object_type="blank", parent_zone_id=parent_id)
+        _add(run_tool, path, item_type="blank", container_id=parent_id)
     assert etree.tostring(_root(path)) == before
 
 
@@ -328,8 +302,10 @@ def test_a_container_that_is_not_a_row_or_column_is_refused(
     path = two_charts("vertical")
     outer = _flow(path).getparent()
     assert outer is not None and outer.tag == "zone"
-    with pytest.raises(ToolFailure, match="not a horz or vert container"):
-        _add(run_tool, path, object_type="blank", parent_zone_id=outer.get("id"))
+    with pytest.raises(
+        ToolFailure, match="not a horizontal_container or vertical_container"
+    ):
+        _add(run_tool, path, item_type="blank", container_id=outer.get("id"))
 
 
 def test_hidden_container_is_accepted_and_noted(
@@ -339,7 +315,7 @@ def test_hidden_container_is_accepted_and_noted(
     flow = _flow(path)
     flow.set("hidden", "true")
     flow_id = flow.get("id")
-    reply = _add(run_tool, path, object_type="blank", parent_zone_id=flow_id)
+    reply = _add(run_tool, path, item_type="blank", container_id=flow_id)
     assert f"Container {flow_id} is hidden." in reply
     assert _flow(path).findall("zone")[-1].get("type-v2") == "empty"
 
@@ -352,10 +328,10 @@ def test_full_container_is_refused_on_a_fixed_size_dashboard(
     before = etree.tostring(_root(path))
     with pytest.raises(
         ToolFailure,
-        match=f"Container {flow_id} has no room left for the new zone; make a child"
-        " smaller with tableau_set_dashboard_layout.",
+        match=f"Container {flow_id} has no room left for the new item; make a child"
+        " smaller with modify_dashboard_item.",
     ):
-        _add(run_tool, path, object_type="blank", parent_zone_id=flow_id)
+        _add(run_tool, path, item_type="blank", container_id=flow_id)
     assert etree.tostring(_root(path)) == before
 
 
@@ -368,11 +344,11 @@ def test_full_container_is_noted_on_an_automatic_dashboard(
     assert size is not None
     size.attrib.clear()
     size.set("sizing-mode", "automatic")
-    reply = _add(run_tool, path, object_type="blank", parent_zone_id=flow_id)
+    reply = _add(run_tool, path, item_type="blank", container_id=flow_id)
     blank = _flow(path).findall("zone")[-1]
     assert _sizing(blank) == ("true", "1")
     assert "fill all 900 px" in reply
-    assert f"Zone {blank.get('id')} gets 1 px" in reply
+    assert f"Item {blank.get('id')} gets 1 px" in reply
 
 
 def test_text_without_a_size_in_a_full_column_is_added_with_a_note(
@@ -380,9 +356,7 @@ def test_text_without_a_size_in_a_full_column_is_added_with_a_note(
 ) -> None:
     path = two_charts("vertical")
     flow_id = _full_column(path).get("id")
-    reply = _add(
-        run_tool, path, object_type="text", text_content="Hi", parent_zone_id=flow_id
-    )
+    reply = _add(run_tool, path, item_type="text", text="Hi", container_id=flow_id)
     text = _flow(path).findall("zone")[-1]
     assert text.get("type-v2") == "text"
     assert _sizing(text) == (None, None)
@@ -394,9 +368,7 @@ def test_text_in_an_empty_column_gives_no_even_note(
 ) -> None:
     path = two_charts("vertical")
     column_id = _empty_column(path, run_tool)
-    reply = _add(
-        run_tool, path, object_type="text", text_content="Hi", parent_zone_id=column_id
-    )
+    reply = _add(run_tool, path, item_type="text", text="Hi", container_id=column_id)
     column = _zone(path, column_id)
     assert [z.get("type-v2") for z in column.findall("zone")] == ["text"]
     assert column.get("layout-strategy-id") is None
@@ -412,11 +384,11 @@ def test_blank_in_a_column_of_texts_gives_no_even_note(
         _add(
             run_tool,
             path,
-            object_type="text",
-            text_content=text,
-            parent_zone_id=column_id,
+            item_type="text",
+            text=text,
+            container_id=column_id,
         )
-    reply = _add(run_tool, path, object_type="blank", parent_zone_id=column_id)
+    reply = _add(run_tool, path, item_type="blank", container_id=column_id)
     column = _zone(path, column_id)
     assert [z.get("type-v2") for z in column.findall("zone")] == [
         "text",
@@ -432,7 +404,10 @@ def test_blank_in_a_column_of_texts_gives_no_even_note(
 )
 @pytest.mark.parametrize(
     ("add", "kind", "type_v2"),
-    [(_add_filter, "filter", "filter"), (_add_container, "container", "layout-flow")],
+    [
+        (_add_filter, "filter card", "filter"),
+        (_add_container, "vertical container", "layout-flow"),
+    ],
     ids=["filter", "container"],
 )
 def test_filter_and_container_go_to_the_end_of_a_container(
@@ -447,15 +422,15 @@ def test_filter_and_container_go_to_the_end_of_a_container(
 ) -> None:
     path = two_charts(layout)
     flow_id = _flow(path).get("id")
-    reply = add(run_tool, path, parent_zone_id=flow_id)
+    reply = add(run_tool, path, container_id=flow_id)
     flow = _flow(path)
     assert flow.get("id") == flow_id
     one, two, new = flow.findall("zone")
     assert [one.get("name"), two.get("name")] == ["Sheet 1", "Sheet 2"]
     assert new.get("type-v2") == type_v2
-    assert reply.startswith(f"Added {kind} zone {new.get('id')} to 'C'.")
+    assert reply.startswith(f"Added {kind} item {new.get('id')} to 'C'.")
     assert _sizing(new) == (None, None)
-    if kind == "filter" and direction == "vert":
+    if kind == "filter card" and direction == "vert":
         # A filter card keeps its own height in a column
         assert _sizing(one) == ("true", "450")
         assert flow.get("layout-strategy-id") is None
@@ -471,11 +446,11 @@ def test_position_given_to_a_filter_in_a_column_has_no_effect(
 ) -> None:
     path = two_charts("vertical")
     flow_id = _flow(path).get("id")
-    reply = _add_filter(run_tool, path, parent_zone_id=flow_id, x=10, y=20)
+    reply = _add_filter(run_tool, path, container_id=flow_id, x=10, y=20)
     card = _flow(path).findall("zone")[-1]
     assert card.get("type-v2") == "filter"
     assert _sizing(card) == (None, None)
-    assert "x and y have no effect in a vert container." in reply
+    assert "x and y have no effect in a vertical_container." in reply
 
 
 def _assert_no_longer_even(path: Path, flow_id: str | None, reply: str) -> None:
@@ -495,9 +470,7 @@ def test_text_in_an_even_column_makes_it_uneven(
     path = two_charts("vertical")
     flow_id = _flow(path).get("id")
     assert _flow(path).get("layout-strategy-id") == "distribute-evenly"
-    reply = _add(
-        run_tool, path, object_type="text", text_content="Hi", parent_zone_id=flow_id
-    )
+    reply = _add(run_tool, path, item_type="text", text="Hi", container_id=flow_id)
     assert _flow(path).findall("zone")[-1].get("type-v2") == "text"
     _assert_no_longer_even(path, flow_id, reply)
     assert schema_errors(path) == []
@@ -511,7 +484,7 @@ def test_filter_in_a_column_without_sizes_makes_it_uneven(
     del flow.attrib["layout-strategy-id"]
     flow_id = flow.get("id")
     count = len(list(_board(path).iter("zone")))
-    reply = _add_filter(run_tool, path, parent_zone_id=flow_id)
+    reply = _add_filter(run_tool, path, container_id=flow_id)
     assert len(list(_board(path).iter("zone"))) == count + 1
     assert _flow(path).findall("zone")[-1].get("type-v2") == "filter"
     _assert_no_longer_even(path, flow_id, reply)
@@ -519,7 +492,7 @@ def test_filter_in_a_column_without_sizes_makes_it_uneven(
 
 
 def _on_top(zone_id: str | None) -> str:
-    return f"Zone {zone_id} lies on top of the layout and may cover other zones."
+    return f"Item {zone_id} lies on top of the layout and may cover other items."
 
 
 def _last_own_zone(path: Path) -> etree._Element:
@@ -532,7 +505,7 @@ def test_zone_without_a_parent_is_noted_on_top_of_the_layout(
     two_charts: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = two_charts("vertical")
-    reply = _add(run_tool, path, object_type="blank")
+    reply = _add(run_tool, path, item_type="blank")
     assert reply.endswith(_on_top(_last_own_zone(path).get("id")))
 
 
@@ -542,9 +515,9 @@ def _bare_board(
     """Dashboard "C" with only its bare root container, or with no zone at all."""
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         show_title=False,
     )
@@ -561,7 +534,7 @@ def test_on_top_note_counts_the_bare_root_container(
     sheet_workbook: Callable[..., Path], run_tool: RunTool, keep_root: bool
 ) -> None:
     path = _bare_board(sheet_workbook, run_tool, keep_root)
-    reply = _add(run_tool, path, object_type="blank")
+    reply = _add(run_tool, path, item_type="blank")
     if keep_root:
         assert reply.endswith(_on_top(_last_own_zone(path).get("id")))
     else:
@@ -572,26 +545,17 @@ def test_zone_in_a_parent_gets_no_on_top_note(
     two_charts: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = two_charts("vertical")
-    reply = _add(
-        run_tool, path, object_type="blank", parent_zone_id=_flow(path).get("id")
-    )
+    reply = _add(run_tool, path, item_type="blank", container_id=_flow(path).get("id"))
     assert "lies on top" not in reply
 
 
-def test_modify_dashboard_add_worksheet_is_noted_on_top(
+def test_worksheet_without_a_container_is_noted_on_top(
     two_charts: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = two_charts("vertical")
-    reply = run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
-        filepath=str(path),
-        dashboard_name="C",
-        add_worksheet="Sheet 1",
-    )
+    reply = _add(run_tool, path, item_type="worksheet", worksheet_name="Sheet 1")
     zone = _last_own_zone(path)
     assert zone.get("name") == "Sheet 1"
     assert reply == (
-        f"Modified dashboard 'C'. Added zone {zone.get('id')}. "
-        + _on_top(zone.get("id"))
+        f"Added worksheet item {zone.get('id')} to 'C'. " + _on_top(zone.get("id"))
     )

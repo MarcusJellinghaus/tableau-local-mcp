@@ -1,4 +1,4 @@
-"""tableau_set_color_palette on a chart of several measures: one colour per measure."""
+"""modify_color_palette on a chart of several measures: one colour per measure."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -10,15 +10,15 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp.tools.color_palette import (
     SetColorPaletteInput,
-    tableau_set_color_palette,
+    modify_color_palette,
+)
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    modify_shelves,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -40,20 +40,20 @@ def _chart(
     name: str = "Chart",
 ) -> None:
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=name,
         mark_type="Bar",
-        cols=["Region"],
-        measure_filter=measures or ["Amount", "Profit Ratio"],
+        columns=["Region"],
+        measure_values=measures or ["Amount", "Profit Ratio"],
     )
 
 
 def _colors(run_tool: RunTool, path: Path, **args: object) -> str:
     call: dict[str, object] = {"worksheet_name": "Chart", **args}
     return run_tool(
-        tableau_set_color_palette, SetColorPaletteInput, filepath=str(path), **call
+        modify_color_palette, SetColorPaletteInput, file_path=str(path), **call
     )
 
 
@@ -104,11 +104,11 @@ def test_two_colors_land_on_the_measures_in_filter_order(
 
 def test_colors_follow_the_order_after_modify(path: Path, run_tool: RunTool) -> None:
     run_tool(
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
-        filepath=str(path),
+        modify_shelves,
+        ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Chart",
-        measure_filter=["Profit Ratio", "Amount"],
+        measure_values=["Profit Ratio", "Amount"],
     )
 
     _colors(run_tool, path, custom_colors=["#111111", "#222222"])

@@ -4,11 +4,11 @@ from schema_cases.schema_case import Case
 
 from tableau_local_mcp.tools import (
     color_palette,
-    dashboard_objects,
+    dashboard_items,
     encodings,
     worksheets_combo,
     worksheets_create,
-    worksheets_modify,
+    worksheets_manage,
 )
 
 _SHEET_2_ENCODINGS = "//worksheet[@name='Sheet 2']//pane/encodings"
@@ -27,15 +27,15 @@ def _style_instead_of_encodings_in_sheet_2(twb: str) -> str:
     return twb.replace("<encodings />", "<style />")
 
 
-def _add_encoding(encoding_type: str, field_name: str, xpath: str) -> Case:
+def _add_mark_property(mark_property: str, field_name: str, xpath: str) -> Case:
     """Return the case of one encoding type on "Sheet 2"."""
     return Case(
-        f"add_encoding-{encoding_type}",
-        encodings.tableau_add_encoding,
+        f"add_mark_property-{mark_property}",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 2",
-            "encoding_type": encoding_type,
+            "mark_property": mark_property,
             "field_name": field_name,
         },
         xpath=xpath,
@@ -43,102 +43,103 @@ def _add_encoding(encoding_type: str, field_name: str, xpath: str) -> Case:
 
 
 _ENCODING_CASES = [
-    _add_encoding(
+    _add_mark_property(
         "color",
         "Region",
         f"{_SHEET_2_ENCODINGS}/color[@column='[federated.sales].[none:Region:nk]']",
     ),
-    _add_encoding(
+    _add_mark_property(
         "size",
         "Amount",
         f"{_SHEET_2_ENCODINGS}/size[@column='[federated.sales].[sum:Amount:qk]']",
     ),
-    _add_encoding(
+    _add_mark_property(
         "label",
         "Amount",
         f"{_SHEET_2_ENCODINGS}/text[@column='[federated.sales].[sum:Amount:qk]']",
     ),
-    _add_encoding(
+    _add_mark_property(
         "detail",
         "Region",
         f"{_SHEET_2_ENCODINGS}/lod[@column='[federated.sales].[none:Region:nk]']",
     ),
-    _add_encoding(
+    _add_mark_property(
         "tooltip",
         "Profit Ratio",
         f"{_SHEET_2_ENCODINGS}/tooltip"
         "[@column='[federated.sales].[usr:Calculation_1:qk]']",
     ),
     Case(
-        "add_encoding-tooltip_dimension",
-        encodings.tableau_add_encoding,
+        "add_mark_property-tooltip_dimension",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 2",
-            "encoding_type": "tooltip",
+            "mark_property": "tooltip",
             "field_name": "Region",
         },
         xpath=f"{_SHEET_2_ENCODINGS}/tooltip"
         "[@column='[federated.sales].[attr:Region:nk]']",
     ),
-    _add_encoding(
+    _add_mark_property(
         "shape",
         "Region",
         f"{_SHEET_2_ENCODINGS}/shape[@column='[federated.sales].[none:Region:nk]']",
     ),
-    _add_encoding("angle", "Amount", "//pane/encodings/wedge-size[@column]"),
+    _add_mark_property("angle", "Amount", "//pane/encodings/wedge-size[@column]"),
     Case(
-        "add_encoding-second_detail",
-        encodings.tableau_add_encoding,
+        "add_mark_property-second_detail",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 2",
-            "encoding_type": "detail",
+            "mark_property": "detail",
             "field_name": "Order Date",
         },
         xpath=f"count({_SHEET_2_ENCODINGS}/lod)=2",
         setup=(
             (
-                encodings.tableau_add_encoding,
+                encodings.add_mark_property,
                 encodings.AddEncodingInput,
                 {
                     "worksheet_name": "Sheet 2",
-                    "encoding_type": "detail",
+                    "mark_property": "detail",
                     "field_name": "Region",
                 },
             ),
         ),
     ),
     Case(
-        "add_encoding-pane_with_style",
-        encodings.tableau_add_encoding,
+        "add_mark_property-pane_with_style",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {"worksheet_name": "Sheet 2", "encoding_type": "color", "field_name": "Region"},
+        {"worksheet_name": "Sheet 2", "mark_property": "color", "field_name": "Region"},
         xpath=f"{_SHEET_2_ENCODINGS}[color][following-sibling::style]",
         prepare=_style_instead_of_encodings_in_sheet_2,
     ),
     Case(
-        "remove_encoding-color",
-        encodings.tableau_remove_encoding,
+        "remove_mark_property-color",
+        encodings.remove_mark_property,
         encodings.RemoveEncodingInput,
-        {"worksheet_name": "Sheet 1", "encoding_type": "color"},
+        {"worksheet_name": "Sheet 1", "mark_property": "color"},
         xpath="not(//worksheet[@name='Sheet 1']//pane/encodings/color)",
     ),
     Case(
-        "remove_encoding-color_with_legend",
-        encodings.tableau_remove_encoding,
+        "remove_mark_property-color_with_legend",
+        encodings.remove_mark_property,
         encodings.RemoveEncodingInput,
-        {"worksheet_name": "Sheet 1", "encoding_type": "color"},
+        {"worksheet_name": "Sheet 1", "mark_property": "color"},
         xpath="not(//zone[@type-v2='color'])",
         setup=(
             (
-                dashboard_objects.tableau_add_dashboard_filter,
-                dashboard_objects.AddDashboardFilterInput,
+                dashboard_items.add_dashboard_item,
+                dashboard_items.AddDashboardItemInput,
                 {
                     "dashboard_name": "Dash",
+                    "item_type": "legend",
                     "worksheet_name": "Sheet 1",
-                    "legend_type": "color",
-                    "parent_zone_id": "3",
+                    "mark_property": "color",
+                    "container_id": "3",
                 },
             ),
         ),
@@ -155,24 +156,24 @@ _SALES_MARK_RULE = (
 
 _PALETTE_CASES = [
     Case(
-        "set_color_palette-mark_color",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-mark_color",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 2", "mark_color": "#4e79a7"},
         xpath=_SHEET_MARK_RULE.format("Sheet 2")
         + "/format[@attr='mark-color'][@value='#4e79a7']",
     ),
     Case(
-        "set_color_palette-palette_name",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-palette_name",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "palette_name": "tableau10_0", "reverse": True},
         xpath=_SALES_MARK_RULE + "/encoding[@attr='color'][@field='[none:Region:nk]']"
         "[@palette='tableau10_0'][@type='palette'][@reverse='true']",
     ),
     Case(
-        "set_color_palette-custom_measure",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-custom_measure",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 2", "custom_colors": ["#FF0000", "#0000FF"]},
         xpath=_SHEET_MARK_RULE.format("Sheet 2")
@@ -181,19 +182,19 @@ _PALETTE_CASES = [
         "[@type='ordered-sequential'][count(color)=2]",
         setup=(
             (
-                encodings.tableau_add_encoding,
+                encodings.add_mark_property,
                 encodings.AddEncodingInput,
                 {
                     "worksheet_name": "Sheet 2",
-                    "encoding_type": "color",
+                    "mark_property": "color",
                     "field_name": "Amount",
                 },
             ),
         ),
     ),
     Case(
-        "set_color_palette-custom_dimension",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-custom_dimension",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "custom_colors": ["#FF0000", "#0000FF"]},
         xpath="//preferences/color-palette[@name='Region'][@type='regular']"
@@ -204,8 +205,8 @@ _PALETTE_CASES = [
         "/datasource[@name='federated.sales']/column-instance[@name='[none:Region:nk]']",
     ),
     Case(
-        "set_color_palette-custom_measure_names",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-custom_measure_names",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Chart", "custom_colors": ["#FF0000", "#0000FF"]},
         xpath=_SALES_MARK_RULE
@@ -215,13 +216,13 @@ _PALETTE_CASES = [
         "/bucket='\"[federated.sales].[usr:Calculation_1:qk]\"']",
         setup=(
             (
-                worksheets_create.tableau_create_worksheet,
+                worksheets_create.create_worksheet,
                 worksheets_create.CreateWorksheetInput,
                 {
                     "worksheet_name": "Chart",
-                    "cols": ["Region"],
+                    "columns": ["Region"],
                     "mark_type": "Bar",
-                    "measure_filter": ["Amount", "Profit Ratio"],
+                    "measure_values": ["Amount", "Profit Ratio"],
                 },
             ),
         ),
@@ -233,10 +234,10 @@ _COMBO_ARGS = {
     "worksheet_name": "Combo",
     "dimensions": ["Order Date"],
     "measure_1": "Amount",
-    "measure_1_mark": "Bar",
+    "measure_1_mark_type": "Bar",
     "measure_1_color": "#4e79a7",
     "measure_2": "Profit Ratio",
-    "measure_2_mark": "Line",
+    "measure_2_mark_type": "Line",
 }
 
 _COMBO_SPACE = (
@@ -248,7 +249,7 @@ _COMBO_SPACE = (
 _COMBO_CASES = [
     Case(
         "create_combo_chart-synchronized",
-        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.create_combo_chart,
         worksheets_combo.CreateComboChartInput,
         _COMBO_ARGS,
         xpath=f"{_COMBO_SPACE}[@synchronized='true'] and "
@@ -258,7 +259,7 @@ _COMBO_CASES = [
     ),
     Case(
         "create_combo_chart-not_synchronized",
-        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.create_combo_chart,
         worksheets_combo.CreateComboChartInput,
         {**_COMBO_ARGS, "synchronize_axes": False},
         xpath=f"{_COMBO_SPACE}[not(@synchronized)]",
@@ -269,43 +270,43 @@ _COMBO_CASES = [
 CASES = [
     Case(
         "create_worksheet-mark_gantt_bar",
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         {"worksheet_name": "New", "rows": ["Region"], "mark_type": "Gantt Bar"},
         xpath="//worksheet[@name='New']//pane/mark[@class='GanttBar']",
     ),
     Case(
         "create_worksheet-mark_map",
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         {"worksheet_name": "New", "rows": ["Region"], "mark_type": "Map"},
         xpath="//worksheet[@name='New']//pane/mark[@class='Multipolygon']",
     ),
     Case(
         "modify_worksheet-mark_gantt_bar",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheets_manage.modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "Gantt Bar"},
         xpath="//worksheet[@name='Sheet 1']//pane/mark[@class='GanttBar']",
     ),
     Case(
-        "set_mark_type-density",
-        worksheets_modify.tableau_set_mark_type,
-        worksheets_modify.SetMarkTypeInput,
+        "modify_worksheet-mark_density",
+        worksheets_manage.modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "Density"},
         xpath="//worksheet[@name='Sheet 1']//pane/mark[@class='Heatmap']",
     ),
     Case(
-        "set_mark_type-map",
-        worksheets_modify.tableau_set_mark_type,
-        worksheets_modify.SetMarkTypeInput,
+        "modify_worksheet-mark_map",
+        worksheets_manage.modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "map"},
         xpath="//worksheet[@name='Sheet 1']//pane/mark[@class='Multipolygon']",
     ),
     Case(
-        "set_mark_type-empty_panes",
-        worksheets_modify.tableau_set_mark_type,
-        worksheets_modify.SetMarkTypeInput,
+        "modify_worksheet-mark_empty_panes",
+        worksheets_manage.modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 2", "mark_type": "Bar"},
         xpath=(
             "//worksheet[@name='Sheet 2']/table[count(panes)=1]"

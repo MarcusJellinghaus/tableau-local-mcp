@@ -2,7 +2,7 @@
 
 Tableau shows a broken sheet for a hidden field in use. Tools that only read a field
 (sets, groups, bins, formulas, datasource filters, action mappings) still take it. The
-other way round, tableau_set_field_properties refuses to hide a field a sheet uses
+other way round, modify_field refuses to hide a field a sheet uses
 directly.
 """
 
@@ -14,52 +14,50 @@ import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.actions import AddActionInput, add_action
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
-    tableau_add_reference_line,
+    add_reference_line,
 )
 from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
-    tableau_add_calculated_field,
+    add_calculated_field,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.field_properties import (
     SetFieldPropertiesInput,
-    tableau_set_field_properties,
+    modify_field,
 )
 from tableau_local_mcp.tools.filters_datasource import (
     AddDatasourceFilterInput,
-    tableau_add_datasource_filter,
+    add_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
-    tableau_add_relative_date_filter,
-    tableau_add_worksheet_filter,
+    add_relative_date_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.groups_bins import (
     AddBinInput,
     AddGroupInput,
-    tableau_add_bin,
-    tableau_add_group,
+    add_bin,
+    add_group,
 )
-from tableau_local_mcp.tools.sets import AddSetInput, tableau_add_set
-from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
+from tableau_local_mcp.tools.sets import AddSetInput, add_set
+from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
+from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    modify_shelves,
+)
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
-    tableau_create_combo_chart,
+    create_combo_chart,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    ReorderShelvesInput,
-    tableau_modify_worksheet,
-    tableau_reorder_shelves,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -165,7 +163,7 @@ def _snapshot(path: Path) -> bytes:
 def _hidden(label: str) -> str:
     return (
         f"^'{label}' is hidden, and a sheet can't use a hidden field. "
-        r"Unhide it first with tableau_set_field_properties \(hidden=false\).$"
+        r"Unhide it first with modify_field \(hidden=false\).$"
     )
 
 
@@ -174,25 +172,25 @@ _SHEET_1 = {"worksheet_name": "Sheet 1"}
 # (tool, input model, fields, caption in the message)
 _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
     (
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        {"worksheet_name": "New", "rows": ["Secret"], "cols": ["Region"]},
+        {"worksheet_name": "New", "rows": ["Secret"], "columns": ["Region"]},
         "Secret",
     ),
     (
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
-        {**_SHEET_1, "add_cols": ["Hidden Region"]},
+        modify_shelves,
+        ModifyShelvesInput,
+        {**_SHEET_1, "add_columns": ["Hidden Region"]},
         "Hidden Region",
     ),
     (
-        tableau_reorder_shelves,
-        ReorderShelvesInput,
+        modify_shelves,
+        ModifyShelvesInput,
         {**_SHEET_1, "rows": ["Amount", "Secret"]},
         "Secret",
     ),
     (
-        tableau_create_combo_chart,
+        create_combo_chart,
         CreateComboChartInput,
         {
             "worksheet_name": "New",
@@ -203,13 +201,13 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
         "Secret",
     ),
     (
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        {**_SHEET_1, "encoding_type": "color", "field_name": "Hidden Region"},
+        {**_SHEET_1, "mark_property": "color", "field_name": "Hidden Region"},
         "Hidden Region",
     ),
     (
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         {
             **_SHEET_1,
@@ -222,7 +220,7 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
         "Secret",
     ),
     (
-        tableau_add_relative_date_filter,
+        add_relative_date_filter,
         AddRelativeDateFilterInput,
         {
             **_SHEET_1,
@@ -234,13 +232,13 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
         "Hidden Date",
     ),
     (
-        tableau_add_sort,
+        add_sort,
         AddSortInput,
         {**_SHEET_1, "field_name": "Hidden Region"},
         "Hidden Region",
     ),
     (
-        tableau_add_sort,
+        add_sort,
         AddSortInput,
         {
             **_SHEET_1,
@@ -251,13 +249,13 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
         "Secret",
     ),
     (
-        tableau_add_reference_line,
+        add_reference_line,
         AddReferenceLineInput,
         {**_SHEET_1, "axis_field": "Secret"},
         "Secret",
     ),
     (
-        tableau_set_tooltip,
+        modify_tooltip,
         SetTooltipInput,
         {**_SHEET_1, "tooltip_lines": [{"segments": [{"text": "<Secret>"}]}]},
         "Secret",
@@ -265,8 +263,8 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
 ]
 _REFUSED_IDS = [
     "create-worksheet",
-    "modify-worksheet",
-    "reorder-shelves",
+    "modify-shelves-add",
+    "modify-shelves-replace",
     "combo-chart",
     "encoding",
     "worksheet-filter",
@@ -291,19 +289,19 @@ def test_hidden_field_on_a_sheet_is_refused(
 ) -> None:
     before = _snapshot(path)
     with pytest.raises(ToolFailure, match=_hidden(label)):
-        run_tool(tool, model, filepath=str(path), **fields)
+        run_tool(tool, model, file_path=str(path), **fields)
     assert _snapshot(path) == before
 
 
 # Tools that read a hidden field without writing it into a sheet
 _ALLOWED: list[tuple[Any, Any, dict[str, Any]]] = [
     (
-        tableau_add_set,
+        add_set,
         AddSetInput,
         {"set_name": "Some", "field_name": "Hidden Region", "members": ["East"]},
     ),
     (
-        tableau_add_group,
+        add_group,
         AddGroupInput,
         {
             "group_name": "Areas",
@@ -311,19 +309,19 @@ _ALLOWED: list[tuple[Any, Any, dict[str, Any]]] = [
             "groups": {"North": ["East"]},
         },
     ),
-    (tableau_add_bin, AddBinInput, {"field_name": "Secret", "bin_size": 10}),
+    (add_bin, AddBinInput, {"field_name": "Secret", "bin_size": 10}),
     (
-        tableau_add_calculated_field,
+        add_calculated_field,
         AddCalculatedFieldInput,
         {"field_name": "Twice Secret", "formula": "[Secret] * 2"},
     ),
     (
-        tableau_add_datasource_filter,
+        add_data_source_filter,
         AddDatasourceFilterInput,
         {"field_name": "Hidden Region", "include_values": ["East"]},
     ),
     (
-        tableau_add_action,
+        add_action,
         AddActionInput,
         {
             "dashboard_name": "Dash",
@@ -354,7 +352,7 @@ def test_hidden_field_outside_a_sheet_is_taken(
     fields: dict[str, Any],
 ) -> None:
     before = _snapshot(path)
-    run_tool(tool, model, filepath=str(path), **fields)
+    run_tool(tool, model, file_path=str(path), **fields)
     assert _snapshot(path) != before
 
 
@@ -381,9 +379,9 @@ def _stays_visible(label: str, sheets: str) -> str:
 
 def _hide(run_tool: RunTool, path: Path, field: str, hidden: bool = True) -> str:
     return run_tool(
-        tableau_set_field_properties,
+        modify_field,
         SetFieldPropertiesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=field,
         hidden=hidden,
     )
@@ -403,7 +401,7 @@ _USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
     (
         [
             (
-                tableau_add_worksheet_filter,
+                add_worksheet_filter,
                 AddWorksheetFilterInput,
                 {**_SHEET_1, "field_name": "Category", "values": ["A"]},
             )
@@ -414,7 +412,7 @@ _USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
     (
         [
             (
-                tableau_add_sort,
+                add_sort,
                 AddSortInput,
                 {
                     "worksheet_name": "Sheet 2",
@@ -430,11 +428,11 @@ _USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
     (
         [
             (
-                tableau_add_encoding,
+                add_mark_property,
                 AddEncodingInput,
                 {
                     "worksheet_name": "Sheet 2",
-                    "encoding_type": "color",
+                    "mark_property": "color",
                     "field_name": "Category",
                 },
             )
@@ -445,9 +443,9 @@ _USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
     (
         [
             (
-                tableau_create_worksheet,
+                create_worksheet,
                 CreateWorksheetInput,
-                {"worksheet_name": "Grid", "measure_filter": ["Price"]},
+                {"worksheet_name": "Grid", "measure_values": ["Price"]},
             )
         ],
         "Price",
@@ -466,7 +464,7 @@ def test_hiding_a_field_a_sheet_uses_is_refused(
     sheets: str,
 ) -> None:
     for tool, model, fields in setup:
-        run_tool(tool, model, filepath=str(wide_path), **fields)
+        run_tool(tool, model, file_path=str(wide_path), **fields)
     before = _snapshot(wide_path)
     with pytest.raises(ToolFailure, match=_stays_visible(field, sheets)):
         _hide(run_tool, wide_path, field)
@@ -478,11 +476,11 @@ def test_refusal_names_ten_sheets_then_counts_the_rest(
 ) -> None:
     for number in range(3, 13):
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
-            filepath=str(wide_path),
+            file_path=str(wide_path),
             worksheet_name=f"Sheet {number}",
-            cols=["Region"],
+            columns=["Region"],
         )
     names = ", ".join(f"'Sheet {number}'" for number in range(1, 11))
     with pytest.raises(
@@ -496,13 +494,13 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
     (
         [
             (
-                tableau_add_calculated_field,
+                add_calculated_field,
                 AddCalculatedFieldInput,
                 {"field_name": "Double Cost", "formula": "[Cost] * 2"},
             ),
             (
-                tableau_modify_worksheet,
-                ModifyWorksheetInput,
+                modify_shelves,
+                ModifyShelvesInput,
                 {**_SHEET_1, "add_rows": ["Double Cost"]},
             ),
         ],
@@ -511,7 +509,7 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
     (
         [
             (
-                tableau_add_group,
+                add_group,
                 AddGroupInput,
                 {
                     "group_name": "Kinds",
@@ -520,8 +518,8 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
                 },
             ),
             (
-                tableau_modify_worksheet,
-                ModifyWorksheetInput,
+                modify_shelves,
+                ModifyShelvesInput,
                 {**_SHEET_1, "add_rows": ["Kinds"]},
             ),
         ],
@@ -530,13 +528,13 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
     (
         [
             (
-                tableau_add_set,
+                add_set,
                 AddSetInput,
                 {"set_name": "Some", "field_name": "Category", "members": ["A"]},
             ),
             (
-                tableau_modify_worksheet,
-                ModifyWorksheetInput,
+                modify_shelves,
+                ModifyShelvesInput,
                 {**_SHEET_1, "add_rows": ["Some"]},
             ),
         ],
@@ -555,7 +553,7 @@ def test_field_no_sheet_uses_directly_is_hidden(
     field: str,
 ) -> None:
     for tool, model, fields in setup:
-        run_tool(tool, model, filepath=str(wide_path), **fields)
+        run_tool(tool, model, file_path=str(wide_path), **fields)
     assert _hide(run_tool, wide_path, field) == (
         f"Changed field '{field}': hidden no → yes."
     )
@@ -567,7 +565,7 @@ def test_grouped_field_copied_into_a_sheet_is_hidden(
 ) -> None:
     """The copy of a group's field in a sheet's dependencies is no direct use."""
     for tool, model, fields in _INDIRECT[1][0]:
-        run_tool(tool, model, filepath=str(wide_path), **fields)
+        run_tool(tool, model, file_path=str(wide_path), **fields)
     deps = _parse_workbook(str(wide_path)).find(
         ".//worksheet[@name='Sheet 1']/table/view/datasource-dependencies"
     )

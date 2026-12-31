@@ -5,7 +5,7 @@ from typing import Any
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 
 from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import (
@@ -21,7 +21,7 @@ from tableau_local_mcp.action_xml import (
 )
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_refs import _resolve_sheet_field
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit, _quoted
 from tableau_local_mcp.workbook_io import (
@@ -31,11 +31,11 @@ from tableau_local_mcp.workbook_io import (
 )
 
 
-class AddActionInput(BaseModel):
+class AddActionInput(ToolInput):
     """Input for adding a dashboard action."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Dashboard to add the action to", min_length=1
     )
@@ -56,8 +56,8 @@ class AddActionInput(BaseModel):
         description="List of target worksheet names affected by the action (required for filter/highlight)",
     )
     activation: str = Field(
-        default="on-select",
-        description="When the action triggers: 'on-select', 'on-hover', or 'on-menu'",
+        default="select",
+        description="When the action triggers: 'select', 'hover', or 'menu'",
     )
     url: str | None = Field(
         default=None,
@@ -101,7 +101,7 @@ class AddActionInput(BaseModel):
         Raises:
             ValueError: If it is not.
         """
-        allowed = {"on-select", "on-hover", "on-menu"}
+        allowed = {"select", "hover", "menu"}
         if v not in allowed:
             raise ValueError(f"activation must be one of: {', '.join(sorted(allowed))}")
         return v
@@ -301,7 +301,6 @@ def _highlight_captions(
 
 
 @mcp.tool(
-    name="tableau_add_action",
     annotations=tool_labels(
         read_only=False,
         destructive=False,
@@ -309,7 +308,7 @@ def _highlight_captions(
         title="Add a Dashboard Action",
     ),
 )
-async def tableau_add_action(params: AddActionInput) -> str:
+async def add_action(params: AddActionInput) -> str:
     """Add a filter, highlight, or URL action to a dashboard.
 
     A URL is written unchanged, placeholders such as ``<Category>`` included.
@@ -322,18 +321,18 @@ async def tableau_add_action(params: AddActionInput) -> str:
     are checked before the workbook changes.
 
     Args:
-        params: Contains filepath, dashboard_name, action_name, action_type,
+        params: Contains file_path, dashboard_name, action_name, action_type,
             source/target worksheets, activation mode, and optional field
             mappings or URL template.
 
     Returns:
-        str: One line naming the action; tableau_remove_action takes that name.
+        str: One line naming the action; remove_action takes that name.
 
     Raises:
         ToolFailure: If an input is unknown, unused or missing, or the name is
             used; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     _check_unused_inputs(params)
 
@@ -405,24 +404,23 @@ async def tableau_add_action(params: AddActionInput) -> str:
             exclude,
             captions or None,
         )
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Added action '{action.get('caption', params.action_name)}'.", *notes
     )
 
 
-class RemoveActionInput(BaseModel):
+class RemoveActionInput(ToolInput):
     """Input for removing an action."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
     action_name: str = Field(
         ..., description="Name (caption) of the action to remove", min_length=1
     )
 
 
 @mcp.tool(
-    name="tableau_remove_action",
     annotations=ToolAnnotations(
         title="Remove a Dashboard Action",
         readOnlyHint=False,
@@ -431,7 +429,7 @@ class RemoveActionInput(BaseModel):
         openWorldHint=False,
     ),
 )
-async def tableau_remove_action(params: RemoveActionInput) -> str:
+async def remove_action(params: RemoveActionInput) -> str:
     """Remove one of the workbook's actions by its name, ignoring case.
 
     Covers filter, highlight, URL, go-to-sheet, change-parameter and change-set-values
@@ -439,7 +437,7 @@ async def tableau_remove_action(params: RemoveActionInput) -> str:
     datasource are not touched.
 
     Args:
-        params: Contains filepath and action_name.
+        params: Contains file_path and action_name.
 
     Returns:
         str: One line naming the removed action as the workbook spells it.
@@ -447,7 +445,7 @@ async def tableau_remove_action(params: RemoveActionInput) -> str:
     Raises:
         ToolFailure: If no action has the name; the message lists the names.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     actions = _workbook_actions(root)
@@ -456,7 +454,7 @@ async def tableau_remove_action(params: RemoveActionInput) -> str:
         if caption.lower() == params.action_name.lower():
             if (parent := action.getparent()) is not None:
                 parent.remove(action)
-            _store_workbook(params.filepath, tree)
+            _store_workbook(params.file_path, tree)
             return _reply(f"Removed action '{caption}'.")
 
     available = [a.get("caption", a.get("name", "?")) for a in actions]
@@ -521,15 +519,14 @@ def _action_line(desc: dict[str, Any], clearing: str) -> str:
     return "; ".join(part for part in parts if part)
 
 
-class ListActionsInput(BaseModel):
+class ListActionsInput(ToolInput):
     """Input for listing all workbook actions."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
 
 
 @mcp.tool(
-    name="tableau_list_actions",
     annotations=ToolAnnotations(
         title="List All Dashboard Actions",
         readOnlyHint=True,
@@ -538,12 +535,12 @@ class ListActionsInput(BaseModel):
         openWorldHint=False,
     ),
     description=(
-        "List the workbook's actions, one line each: name (as tableau_remove_action"
+        "List the workbook's actions, one line each: name (as remove_action"
         " takes it), type, activation, sources → targets, what it sets, field"
         " mappings or a highlight's fields, URL and clearing."
     ),
 )
-async def tableau_list_actions(params: ListActionsInput) -> str:
+async def list_actions(params: ListActionsInput) -> str:
     """List the workbook's actions, one line each.
 
     Lists the filter, highlight, URL, go-to-sheet, change-parameter and
@@ -553,16 +550,16 @@ async def tableau_list_actions(params: ListActionsInput) -> str:
     ``<name> <value>``), ``fields <source> → <target>`` (a highlight's fields
     as ``fields <a>, <b>``), ``url <url>`` and
     ``clearing <text>``, each part left out when empty. The name is the one
-    ``tableau_remove_action`` takes; an action without one reads ``Action <i>``.
+    ``remove_action`` takes; an action without one reads ``Action <i>``.
 
     Args:
-        params: Contains filepath to the workbook.
+        params: Contains file_path to the workbook.
 
     Returns:
         str: A count line, then one line per action, ending in ``N of M shown``
         when the stopping point is reached.
     """
-    root = _parse_workbook(params.filepath).getroot()
+    root = _parse_workbook(params.file_path).getroot()
 
     all_actions = _workbook_actions(root)
     if not all_actions:

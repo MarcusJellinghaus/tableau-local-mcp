@@ -1,4 +1,4 @@
-"""Tests for tableau_set_field_properties: a field's name and its properties."""
+"""Tests for modify_field: a field's name and its properties."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -173,9 +173,9 @@ _WEB_DASH = (
 
 def _set(run_tool: Callable[..., str], path: Path, field: str, **args: Any) -> str:
     return run_tool(
-        fp.tableau_set_field_properties,
+        fp.modify_field,
         fp.SetFieldPropertiesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=field,
         **args,
     )
@@ -226,10 +226,10 @@ def _sales_column(path: Path, name: str) -> etree._Element:
         ),
         pytest.param(
             "Region",
-            {"geo_role": "state"},
+            {"geographic_role": "state"},
             "column[@name='[Region]'][@semantic-role='[State].[Name]']",
             "Changed field 'Region': geographic role (not set) → state.",
-            id="geo_role",
+            id="geographic_role",
         ),
         pytest.param(
             "Region",
@@ -240,7 +240,7 @@ def _sales_column(path: Path, name: str) -> etree._Element:
         ),
     ],
 )
-def test_set_field_properties_one_property(
+def test_modify_field_one_property(
     write_twb: Callable[[str], Path],
     run_tool: Callable[..., str],
     field: str,
@@ -257,7 +257,7 @@ def test_set_field_properties_one_property(
     assert sales.xpath(xpath)
 
 
-def test_set_field_properties_several_at_once(
+def test_modify_field_several_at_once(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_props_twb())
@@ -282,7 +282,7 @@ def test_set_field_properties_several_at_once(
     assert col.get("aggregation") == "Sum"
 
 
-def test_set_field_properties_refusal_changes_nothing(
+def test_modify_field_refusal_changes_nothing(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_props_twb())
@@ -294,7 +294,7 @@ def test_set_field_properties_refusal_changes_nothing(
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
 
-def test_set_field_properties_needs_a_property(
+def test_modify_field_needs_a_property(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_props_twb())
@@ -303,7 +303,7 @@ def test_set_field_properties_needs_a_property(
         ToolFailure,
         match=(
             "^Give at least one property to change: new_name, description, hidden,"
-            " aggregation, role, geo_role.$"
+            " aggregation, role, geographic_role.$"
         ),
     ):
         _set(run_tool, path, "Region")
@@ -315,24 +315,24 @@ def test_set_field_properties_needs_a_property(
         {"hiden": True},
         {"aggregation": "mode"},
         {"role": "attribute"},
-        {"geo_role": "Planet"},
+        {"geographic_role": "Planet"},
     ],
 )
-def test_set_field_properties_refuses_unknown_input_and_value(
+def test_modify_field_refuses_unknown_input_and_value(
     args: dict[str, Any],
 ) -> None:
     with pytest.raises(ValidationError):
         fp.SetFieldPropertiesInput.model_validate(
-            {"filepath": "wb.twb", "field_name": "Region", **args}
+            {"file_path": "wb.twb", "field_name": "Region", **args}
         )
 
 
-def test_set_field_properties_values_in_other_case(
+def test_modify_field_values_in_other_case(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_props_twb())
 
-    reply = _set(run_tool, path, "region", geo_role="State", role="Dimension")
+    reply = _set(run_tool, path, "region", geographic_role="State", role="Dimension")
 
     assert reply == (
         "Changed field 'Region': role dimension (unchanged),"
@@ -341,7 +341,7 @@ def test_set_field_properties_values_in_other_case(
     assert _sales_column(path, "[Region]").get("semantic-role") == "[State].[Name]"
 
 
-def test_set_field_properties_aggregation_sum_accepted(
+def test_modify_field_aggregation_sum_accepted(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_props_twb())
@@ -351,7 +351,7 @@ def test_set_field_properties_aggregation_sum_accepted(
     assert reply == "Changed field 'Amount': aggregation sum (unchanged)."
 
 
-def test_set_field_properties_description_steps(
+def test_modify_field_description_steps(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_props_twb())
@@ -369,19 +369,19 @@ def test_set_field_properties_description_steps(
     assert _sales_column(path, "[Region]").find("desc") is None
 
 
-def test_set_field_properties_geo_role_none(
+def test_modify_field_geographic_role_none(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_props_twb())
-    _set(run_tool, path, "Region", geo_role="city")
+    _set(run_tool, path, "Region", geographic_role="city")
 
-    reply = _set(run_tool, path, "Region", geo_role="none")
+    reply = _set(run_tool, path, "Region", geographic_role="none")
 
     assert reply == "Changed field 'Region': geographic role city → (not set)."
     assert _sales_column(path, "[Region]").get("semantic-role") is None
 
 
-def test_set_field_properties_rename_updates_actions(
+def test_modify_field_rename_updates_actions(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_props_twb(actions=_MARK + _OPEN))
@@ -400,12 +400,12 @@ def test_set_field_properties_rename_updates_actions(
     assert link.get("expression") == "https://x/?r=<Area>"
 
 
-def test_set_field_properties_rename_names_kept_and_untouched(
+def test_modify_field_rename_names_kept_and_untouched(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_props_twb(other=_OTHER_DS, actions=_OPEN, dashboards=_WEB_DASH))
 
-    reply = _set(run_tool, path, "Region", datasource_name="Sales", new_name="Area")
+    reply = _set(run_tool, path, "Region", data_source_name="Sales", new_name="Area")
 
     assert reply == (
         "Changed field 'Region': name 'Region' → 'Area'. Also updated: 1 sheet copy."
@@ -414,7 +414,7 @@ def test_set_field_properties_rename_names_kept_and_untouched(
     )
 
 
-def test_set_field_properties_rename_raw_connection_column(
+def test_modify_field_rename_raw_connection_column(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_props_twb())
@@ -442,7 +442,7 @@ def test_set_field_properties_rename_raw_connection_column(
     ("field", "name"),
     [("Region (group)", "[Region (group)]"), ("Amount (bin)", "[Amount (bin)]")],
 )
-def test_set_field_properties_rename_group_and_bin(
+def test_modify_field_rename_group_and_bin(
     write_twb: Callable[[str], Path],
     run_tool: Callable[..., str],
     field: str,
@@ -462,16 +462,16 @@ def test_set_field_properties_rename_group_and_bin(
         (
             "Top Regions",
             "'Top Regions' is a set. This tool changes fields, calculated fields,"
-            " groups and bins; change a set with tableau_modify_set.",
+            " groups and bins; change a set with modify_set.",
         ),
         (
             "threshold",
             "'threshold' is a parameter. This tool changes fields, calculated fields,"
-            " groups and bins; change a parameter with tableau_modify_parameter.",
+            " groups and bins; change a parameter with modify_parameter.",
         ),
     ],
 )
-def test_set_field_properties_refuses_set_and_parameter(
+def test_modify_field_refuses_set_and_parameter(
     write_twb: Callable[[str], Path],
     run_tool: Callable[..., str],
     field: str,

@@ -244,10 +244,10 @@ def zone_findings(root: etree._Element, fields: Fields) -> list[Finding]:
         # A device layout repeats the ids of the dashboard's own zones.
         for collection in dashboard.iter("zones"):
             zones = list(collection.iter("zone"))
-            messages += _duplicates("zone id", (z.get("id") for z in zones))
+            messages += _duplicates("item id", (z.get("id") for z in zones))
             for zone in zones:
                 name, kind = zone.get("name"), zone.get("type-v2")
-                at = f"zone {zone.get('id')}"
+                at = f"item {zone.get('id')}"
                 if name and name not in sheets and kind in _SHEET_ZONES:
                     messages.append(f"{at} shows unknown sheet {name!r}")
                 elif kind in {"filter", "paramctrl", "color", "size", "shape"}:
@@ -265,7 +265,7 @@ def zone_findings(root: etree._Element, fields: Fields) -> list[Finding]:
                     messages.append(
                         f"{at} ({kind}): sheet {name!r} isn't on the dashboard, so"
                         " Tableau doesn't show it; place the sheet on the dashboard"
-                        " or remove the zone"
+                        " or remove the item"
                     )
                 if collection is own_zones and collection.get("is-pixels") != "true":
                     problem = _position_problem(zone)

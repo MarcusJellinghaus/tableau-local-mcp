@@ -17,7 +17,7 @@ from tableau_local_mcp import state
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools import (
     calc_fields,
-    dashboard_objects,
+    dashboard_items,
     dashboards,
     encodings,
     filters_worksheet,
@@ -29,15 +29,15 @@ from tableau_local_mcp.tools import (
 from tableau_local_mcp.workbook_io import _check_path
 
 _RENAME_SHEET_1: Call = (
-    worksheets_manage.tableau_rename_worksheet,
-    worksheets_manage.RenameWorksheetInput,
-    {"old_name": "Sheet 1", "new_name": "Main"},
+    worksheets_manage.modify_worksheet,
+    worksheets_manage.ModifyWorksheetInput,
+    {"worksheet_name": "Sheet 1", "new_name": "Main"},
 )
 
 _RENAME_DASH: Call = (
-    dashboards.tableau_rename_dashboard,
-    dashboards.RenameDashboardInput,
-    {"old_name": "Dash", "new_name": "Board"},
+    dashboards.modify_dashboard,
+    dashboards.ModifyDashboardInput,
+    {"dashboard_name": "Dash", "new_name": "Board"},
 )
 
 _OVERVIEW_WORKSHEET: dict[str, Any] = {"worksheet_name": "Overview", "rows": ["Region"]}
@@ -45,14 +45,14 @@ _OVERVIEW_WORKSHEET: dict[str, Any] = {"worksheet_name": "Overview", "rows": ["R
 SUCCEEDS: list[Case] = [
     Case(
         "filter-card-remove_filter",
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         {"worksheet_name": "Sheet 1", "field_name": "Region"},
         # The checker can't see a filter zone without its filter
         xpath="/workbook[not(//zone[@type-v2='filter'])]",
         setup=(
             (
-                filters_worksheet.tableau_add_worksheet_filter,
+                filters_worksheet.add_worksheet_filter,
                 filters_worksheet.AddWorksheetFilterInput,
                 {
                     "worksheet_name": "Sheet 1",
@@ -61,10 +61,11 @@ SUCCEEDS: list[Case] = [
                 },
             ),
             (
-                dashboard_objects.tableau_add_dashboard_filter,
-                dashboard_objects.AddDashboardFilterInput,
+                dashboard_items.add_dashboard_item,
+                dashboard_items.AddDashboardItemInput,
                 {
                     "dashboard_name": "Dash",
+                    "item_type": "filter",
                     "worksheet_name": "Sheet 1",
                     "field_name": "Region",
                 },
@@ -72,29 +73,29 @@ SUCCEEDS: list[Case] = [
         ),
     ),
     Case(
-        "rename_worksheet-remove_worksheet",
-        worksheets_manage.tableau_remove_worksheet,
+        "modify_worksheet_rename-remove_worksheet",
+        worksheets_manage.remove_worksheet,
         worksheets_manage.RemoveWorksheetInput,
         {"worksheet_name": "Main"},
         setup=(_RENAME_SHEET_1,),
     ),
     Case(
-        "rename_worksheet-remove_worksheet-action",
-        worksheets_manage.tableau_remove_worksheet,
+        "modify_worksheet_rename-remove_worksheet-action",
+        worksheets_manage.remove_worksheet,
         worksheets_manage.RemoveWorksheetInput,
         {"worksheet_name": "Main"},
         setup=(_SHEET_2_ON_DASH, _FILTER_ACTION, _RENAME_SHEET_1),
     ),
     Case(
-        "rename_dashboard-remove_dashboard",
-        dashboards.tableau_remove_dashboard,
+        "modify_dashboard_rename-remove_dashboard",
+        dashboards.remove_dashboard,
         dashboards.RemoveDashboardInput,
         {"dashboard_name": "Board"},
         setup=(_RENAME_DASH,),
     ),
     Case(
-        "rename_dashboard-remove_dashboard-action",
-        dashboards.tableau_remove_dashboard,
+        "modify_dashboard_rename-remove_dashboard-action",
+        dashboards.remove_dashboard,
         dashboards.RemoveDashboardInput,
         {"dashboard_name": "Board"},
         setup=(_SHEET_2_ON_DASH, _FILTER_ACTION, _RENAME_DASH),
@@ -107,12 +108,12 @@ REFUSED: list[tuple[Case, str]] = [
     (
         Case(
             "create_worksheet-create_dashboard_same_name",
-            dashboards.tableau_create_dashboard,
+            dashboards.create_dashboard,
             dashboards.CreateDashboardInput,
             {"dashboard_name": "overview"},
             setup=(
                 (
-                    worksheets_create.tableau_create_worksheet,
+                    worksheets_create.create_worksheet,
                     worksheets_create.CreateWorksheetInput,
                     _OVERVIEW_WORKSHEET,
                 ),
@@ -123,12 +124,12 @@ REFUSED: list[tuple[Case, str]] = [
     (
         Case(
             "create_dashboard-create_worksheet_same_name",
-            worksheets_create.tableau_create_worksheet,
+            worksheets_create.create_worksheet,
             worksheets_create.CreateWorksheetInput,
             _OVERVIEW_WORKSHEET,
             setup=(
                 (
-                    dashboards.tableau_create_dashboard,
+                    dashboards.create_dashboard,
                     dashboards.CreateDashboardInput,
                     {"dashboard_name": "Overview"},
                 ),
@@ -139,21 +140,21 @@ REFUSED: list[tuple[Case, str]] = [
     (
         Case(
             "calculated_field-on_color-remove",
-            calc_fields.tableau_remove_calculated_field,
+            calc_fields.remove_calculated_field,
             calc_fields.RemoveCalculatedFieldInput,
             {"field_name": "Double"},
             setup=(
                 (
-                    calc_fields.tableau_add_calculated_field,
+                    calc_fields.add_calculated_field,
                     calc_fields.AddCalculatedFieldInput,
                     {"field_name": "Double", "formula": "[Amount] * 2"},
                 ),
                 (
-                    encodings.tableau_add_encoding,
+                    encodings.add_mark_property,
                     encodings.AddEncodingInput,
                     {
                         "worksheet_name": "Sheet 2",
-                        "encoding_type": "color",
+                        "mark_property": "color",
                         "field_name": "Double",
                     },
                 ),
@@ -164,21 +165,21 @@ REFUSED: list[tuple[Case, str]] = [
     (
         Case(
             "parameter-in_formula-remove",
-            parameters.tableau_remove_parameter,
+            parameters.remove_parameter,
             parameters.RemoveParameterInput,
-            {"param_name": "Limit"},
+            {"parameter_name": "Limit"},
             setup=(
                 (
-                    parameters.tableau_add_parameter,
+                    parameters.add_parameter,
                     parameters.AddParameterInput,
                     {
-                        "param_name": "Limit",
-                        "datatype": "integer",
+                        "parameter_name": "Limit",
+                        "data_type": "integer",
                         "current_value": "5",
                     },
                 ),
                 (
-                    calc_fields.tableau_add_calculated_field,
+                    calc_fields.add_calculated_field,
                     calc_fields.AddCalculatedFieldInput,
                     # BASE_TWB has [Parameter 1], so Limit becomes [Parameter 2]
                     {
@@ -193,18 +194,18 @@ REFUSED: list[tuple[Case, str]] = [
     (
         Case(
             "set-in_formula-remove",
-            sets.tableau_remove_set,
+            sets.remove_set,
             sets.RemoveSetInput,
             {"set_name": "S"},
-            # A set is used only through a formula: add_encoding and modify_worksheet refuse a set
+            # A set is used only through a formula: add_mark_property and modify_shelves refuse a set
             setup=(
                 (
-                    sets.tableau_add_set,
+                    sets.add_set,
                     sets.AddSetInput,
                     {"set_name": "S", "field_name": "Region", "members": ["East"]},
                 ),
                 (
-                    calc_fields.tableau_add_calculated_field,
+                    calc_fields.add_calculated_field,
                     calc_fields.AddCalculatedFieldInput,
                     {"field_name": "In S", "formula": "IF [S] THEN 1 ELSE 0 END"},
                 ),
@@ -230,8 +231,8 @@ def test_pair_leaves_no_findings(
     BASE_TWB has no findings, so any finding comes from the calls.
     """
     path = tmp_path / "pair.twb"
-    filepath = start_case(case, path)
-    args = {**filepath, **case.args}
+    file_path = start_case(case, path)
+    args = {**file_path, **case.args}
     if refusal is not None:
         with pytest.raises(ToolFailure, match=f"^{re.escape(refusal)}"):
             run_call(case.tool, case.model, args)

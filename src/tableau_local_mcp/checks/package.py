@@ -135,7 +135,7 @@ def data_file_findings(root: etree._Element, entries: list[str]) -> list[Finding
                     owner,
                     f"reads the packed file {p} without an extract; Tableau Public "
                     "refuses such a workbook. Create it again with "
-                    "tableau_create_workbook.",
+                    "create_workbook.",
                 )
                 for p in _relative_paths(paths)
                 if p.casefold() in packed

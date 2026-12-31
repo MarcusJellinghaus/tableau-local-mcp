@@ -20,9 +20,9 @@ from tableau_local_mcp.tools.hyper import (
     HyperFileInput,
     HyperQueryInput,
     HyperTableInput,
-    tableau_describe_hyper_table,
-    tableau_list_hyper_tables,
-    tableau_query_hyper,
+    describe_extract_table,
+    list_extract_tables,
+    query_extract,
 )
 
 A = "Data/Extracts/a.hyper"
@@ -43,7 +43,7 @@ TABLE_LINE = re.compile(r'^"(?P<schema>[^"]+)"\."(?P<table>[^"]+)": ')
 
 
 def _list(run_tool: Callable[..., str], path: Path) -> str:
-    return run_tool(tableau_list_hyper_tables, HyperFileInput, filepath=str(path))
+    return run_tool(list_extract_tables, HyperFileInput, file_path=str(path))
 
 
 def test_list_one_line_per_table(
@@ -52,22 +52,22 @@ def test_list_one_line_per_table(
     reply = _list(run_tool, credit_limit_hyper)
 
     assert reply == (
-        '"public"."t": 1 columns, 50 rows\nColumns: tableau_describe_hyper_table'
+        '"public"."t": 1 columns, 50 rows\nColumns: describe_extract_table'
     )
 
 
 def test_listed_name_is_accepted_by_describe(
     credit_limit_hyper: Path, run_tool: Callable[..., str]
 ) -> None:
-    """The schema and table of a line can be passed to tableau_describe_hyper_table."""
+    """The schema and table of a line can be passed to describe_extract_table."""
     line = _list(run_tool, credit_limit_hyper).splitlines()[0]
     match = TABLE_LINE.match(line)
     assert match, line
 
     reply = run_tool(
-        tableau_describe_hyper_table,
+        describe_extract_table,
         HyperTableInput,
-        filepath=str(credit_limit_hyper),
+        file_path=str(credit_limit_hyper),
         schema_name=match["schema"],
         table_name=match["table"],
     )
@@ -95,7 +95,7 @@ def test_list_several_extracts_one_heading_each(
         '  "Extract"."Orders": 1 columns, 3 rows',
         f"Extract '{B}' (People):",
         "  no tables",
-        "Columns: tableau_describe_hyper_table",
+        "Columns: describe_extract_table",
     ]
 
 
@@ -104,12 +104,12 @@ def test_list_sql_hint_only_when_queries_enabled(
     monkeypatch: pytest.MonkeyPatch,
     run_tool: Callable[..., str],
 ) -> None:
-    assert "tableau_query_hyper" not in _list(run_tool, credit_limit_hyper)
+    assert "query_extract" not in _list(run_tool, credit_limit_hyper)
 
     monkeypatch.setattr(state.context, "allow_sql_queries", True)
 
     last = _list(run_tool, credit_limit_hyper).splitlines()[-1]
-    assert last == "Columns: tableau_describe_hyper_table; SQL: tableau_query_hyper"
+    assert last == "Columns: describe_extract_table; SQL: query_extract"
 
 
 def test_list_large_row_count_has_separators(
@@ -124,7 +124,7 @@ def test_list_large_row_count_has_separators(
 
 def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
     return run_tool(
-        tableau_describe_hyper_table, HyperTableInput, filepath=str(path), **fields
+        describe_extract_table, HyperTableInput, file_path=str(path), **fields
     )
 
 
@@ -212,19 +212,19 @@ def test_describe_sql_hint_only_when_queries_enabled(
     monkeypatch: pytest.MonkeyPatch,
     run_tool: Callable[..., str],
 ) -> None:
-    assert "tableau_query_hyper" not in _describe(
+    assert "query_extract" not in _describe(
         run_tool, credit_limit_hyper, schema_name="public"
     )
 
     monkeypatch.setattr(state.context, "allow_sql_queries", True)
 
     reply = _describe(run_tool, credit_limit_hyper, schema_name="public")
-    assert reply.splitlines()[-1] == 'SQL: tableau_query_hyper, FROM "public"."t"'
+    assert reply.splitlines()[-1] == 'SQL: query_extract, FROM "public"."t"'
 
 
 def _query(run_tool: Callable[..., str], path: Path, sql: str, **fields: int) -> str:
     return run_tool(
-        tableau_query_hyper, HyperQueryInput, filepath=str(path), sql=sql, **fields
+        query_extract, HyperQueryInput, file_path=str(path), sql=sql, **fields
     )
 
 

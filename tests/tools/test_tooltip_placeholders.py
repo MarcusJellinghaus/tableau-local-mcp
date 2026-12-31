@@ -1,4 +1,4 @@
-"""tableau_set_tooltip: a dimension's placeholder uses the field's reference on Tooltip.
+"""modify_tooltip: a dimension's placeholder uses the field's reference on Tooltip.
 
 Tableau draws nothing for ``<[ds].[none:X:nk]>`` when X is on Tooltip only aggregated;
 the placeholder takes the field's ``attr:`` there, else its only ``usr:`` / ``min:`` /
@@ -13,8 +13,8 @@ import pytest
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
+from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -37,23 +37,23 @@ def _with_tooltips(*columns: str) -> str:
 
 def _add_tooltip(run_tool: RunTool, path: Path, field_name: str, sheet: str) -> None:
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
-        encoding_type="tooltip",
+        mark_property="tooltip",
         field_name=field_name,
     )
 
 
-def _set_tooltip(
+def _modify_tooltip(
     run_tool: RunTool, path: Path, text: str, sheet: str = "Sheet 2"
 ) -> list[str | None]:
     """Set a tooltip of one run; return the runs of the sheet."""
     run_tool(
-        tableau_set_tooltip,
+        modify_tooltip,
         SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         tooltip_lines=[{"segments": [{"text": text}]}],
     )
@@ -69,7 +69,7 @@ def test_placeholder_uses_attr_on_tooltip(
     path = write_twb(BASE_TWB)
     _add_tooltip(run_tool, path, "Region", "Sheet 2")
 
-    assert _set_tooltip(run_tool, path, text) == [f"<{_ATTR_REGION}>"]
+    assert _modify_tooltip(run_tool, path, text) == [f"<{_ATTR_REGION}>"]
 
 
 def test_field_on_rows_keeps_none(
@@ -78,7 +78,7 @@ def test_field_on_rows_keeps_none(
     path = write_twb(BASE_TWB)
     _add_tooltip(run_tool, path, "Region", "Sheet 1")
 
-    runs = _set_tooltip(run_tool, path, "<Region>", sheet="Sheet 1")
+    runs = _modify_tooltip(run_tool, path, "<Region>", sheet="Sheet 1")
 
     assert runs == [f"<{_NONE_REGION}>"]
 
@@ -88,7 +88,7 @@ def test_only_min_on_tooltip_is_used(
 ) -> None:
     path = write_twb(_with_tooltips(_MIN_REGION))
 
-    assert _set_tooltip(run_tool, path, "<Region>") == [f"<{_MIN_REGION}>"]
+    assert _modify_tooltip(run_tool, path, "<Region>") == [f"<{_MIN_REGION}>"]
 
 
 def test_min_and_max_without_attr_keep_none(
@@ -96,7 +96,7 @@ def test_min_and_max_without_attr_keep_none(
 ) -> None:
     path = write_twb(_with_tooltips(_MIN_REGION, _MAX_REGION))
 
-    assert _set_tooltip(run_tool, path, "<Region>") == [f"<{_NONE_REGION}>"]
+    assert _modify_tooltip(run_tool, path, "<Region>") == [f"<{_NONE_REGION}>"]
 
 
 def test_attr_wins_over_min(
@@ -104,7 +104,7 @@ def test_attr_wins_over_min(
 ) -> None:
     path = write_twb(_with_tooltips(_MIN_REGION, _ATTR_REGION))
 
-    assert _set_tooltip(run_tool, path, "<Region>") == [f"<{_ATTR_REGION}>"]
+    assert _modify_tooltip(run_tool, path, "<Region>") == [f"<{_ATTR_REGION}>"]
 
 
 def test_nothing_on_tooltip_keeps_none(
@@ -112,7 +112,7 @@ def test_nothing_on_tooltip_keeps_none(
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    assert _set_tooltip(run_tool, path, "<Region>") == [f"<{_NONE_REGION}>"]
+    assert _modify_tooltip(run_tool, path, "<Region>") == [f"<{_NONE_REGION}>"]
 
 
 def test_typed_suffix_finds_the_field_on_tooltip(
@@ -121,7 +121,7 @@ def test_typed_suffix_finds_the_field_on_tooltip(
     path = write_twb(BASE_TWB)
     _add_tooltip(run_tool, path, "Order Date", "Sheet 1")
 
-    runs = _set_tooltip(run_tool, path, "<none:Order Date:qk>", sheet="Sheet 1")
+    runs = _modify_tooltip(run_tool, path, "<none:Order Date:qk>", sheet="Sheet 1")
 
     assert runs == ["<[federated.sales].[attr:Order Date:ok]>"]
 
@@ -141,10 +141,10 @@ def test_measure_and_date_part_stay(
     _add_tooltip(run_tool, path, "Order Date", "Sheet 1")
     _add_tooltip(run_tool, path, "Amount", "Sheet 1")
 
-    assert _set_tooltip(run_tool, path, text, sheet="Sheet 1") == [run]
+    assert _modify_tooltip(run_tool, path, text, sheet="Sheet 1") == [run]
 
 
 def test_typed_attr_stays(write_twb: Callable[[str], Path], run_tool: RunTool) -> None:
     path = write_twb(_with_tooltips(_MIN_REGION))
 
-    assert _set_tooltip(run_tool, path, "<attr:Region:nk>") == [f"<{_ATTR_REGION}>"]
+    assert _modify_tooltip(run_tool, path, "<attr:Region:nk>") == [f"<{_ATTR_REGION}>"]

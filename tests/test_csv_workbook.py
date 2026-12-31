@@ -25,7 +25,6 @@ from tableau_local_mcp.csv_workbook import (
     _update_time,
 )
 from tableau_local_mcp.hyper_engine import _extract_bytes
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import describe_workbook, workbook
 from tableau_local_mcp.twb_writer import workbook_bytes
 
@@ -350,12 +349,12 @@ def test_built_package_passes_the_check_and_lists_its_fields(
 
     assert check_file(path) == []
     fields = run_tool(
-        workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
+        workbook.list_fields, workbook.ListFieldsInput, file_path=str(path)
     )
     overview = run_tool(
-        describe_workbook.tableau_describe_workbook,
+        describe_workbook.describe_workbook,
         describe_workbook.DescribeWorkbookInput,
-        filepath=str(path),
+        file_path=str(path),
     )
 
     assert fields == (
@@ -376,7 +375,7 @@ def test_special_names_come_back_unchanged(
 
     assert check_file(path) == []
     fields = run_tool(
-        workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
+        workbook.list_fields, workbook.ListFieldsInput, file_path=str(path)
     )
 
     # `Size [cm]` has a caption column, and fields with a role are listed first.

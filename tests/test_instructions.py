@@ -28,10 +28,10 @@ def test_instructions_are_sent() -> None:
     assert instructions is not None
     assert instructions.startswith(MISSION)
     for tool in (
-        "tableau_save_workbook",
-        "tableau_create_workbook",
-        "tableau_describe_workbook",
-        "tableau_list_hyper_tables",
+        "save_workbook",
+        "create_workbook",
+        "describe_workbook",
+        "list_extract_tables",
     ):
         assert tool in instructions
 
@@ -41,7 +41,6 @@ def test_no_description_mentions_saving() -> None:
     mentioning = [
         tool.name
         for tool in tools
-        if tool.name != "tableau_save_workbook"
-        and "tableau_save_workbook" in (tool.description or "")
+        if tool.name != "save_workbook" and "save_workbook" in (tool.description or "")
     ]
     assert not mentioning

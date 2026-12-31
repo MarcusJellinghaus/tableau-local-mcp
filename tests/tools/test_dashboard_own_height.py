@@ -9,19 +9,19 @@ from lxml import etree
 from tableau_local_mcp import state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
+from tableau_local_mcp.tools.dashboard_items import (
+    ModifyDashboardItemInput,
+    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
-from tableau_local_mcp.tools.parameters import AddParameterInput, tableau_add_parameter
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
+from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -46,11 +46,11 @@ def _sizing(zone: etree._Element) -> tuple[str | None, str | None]:
 
 def _legend(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type=kind,
+        mark_property=kind,
         field_name="Region",
     )
     encoding = _root(path).find(f".//worksheet[@name='Sheet 1']//encodings/{kind}")
@@ -60,11 +60,11 @@ def _legend(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:
 
 def _control(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:
     run_tool(
-        tableau_add_parameter,
+        add_parameter,
         AddParameterInput,
-        filepath=str(path),
-        param_name="Threshold",
-        datatype="integer",
+        file_path=str(path),
+        parameter_name="Threshold",
+        data_type="integer",
         current_value="5",
     )
     column = _root(path).find(
@@ -92,17 +92,17 @@ def test_zone_without_a_size_keeps_its_height_and_the_last_sheet_fills_the_rest(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
         layout="vertical",
@@ -118,11 +118,11 @@ def test_zone_without_a_size_keeps_its_height_and_the_last_sheet_fills_the_rest(
         )
     )
     run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
-        filepath=str(path),
+        modify_dashboard_item,
+        ModifyDashboardItemInput,
+        file_path=str(path),
         dashboard_name="C",
-        zone_name="Sheet 1",
+        item_name="Sheet 1",
         h=30000,
     )
     column = _column(path)

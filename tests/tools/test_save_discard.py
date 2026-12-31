@@ -1,4 +1,4 @@
-"""Tests of discard_edits on tableau_save_workbook: the edits go, the file stays as it is."""
+"""Tests of discard_edits on save_workbook: the edits go, the file stays as it is."""
 
 import asyncio
 import os
@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from tableau_local_mcp import state
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -17,9 +16,9 @@ NO_EDITS = "No unsaved edits."
 
 def _add_tax(path: Path) -> None:
     reply = asyncio.run(
-        calc_fields.tableau_add_calculated_field(
+        calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
-                filepath=str(path), field_name="Tax", formula="[Amount] * 0.19"
+                file_path=str(path), field_name="Tax", formula="[Amount] * 0.19"
             )
         )
     )
@@ -28,15 +27,15 @@ def _add_tax(path: Path) -> None:
 
 def _discard(path: Path, **fields: object) -> str:
     params = workbook.SaveWorkbookInput.model_validate(
-        {"filepath": str(path), "discard_edits": True, **fields}
+        {"file_path": str(path), "discard_edits": True, **fields}
     )
-    result: str = asyncio.run(workbook.tableau_save_workbook(params))
+    result: str = asyncio.run(workbook.save_workbook(params))
     return result
 
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.tableau_list_fields(DatasourceSelector(filepath=str(path)))
+        workbook.list_fields(workbook.ListFieldsInput(file_path=str(path)))
     )
     return result
 
@@ -106,12 +105,10 @@ def test_discard_after_the_file_was_removed(twb_path: Path) -> None:
 
 
 def test_discard_is_off_by_default(twb_path: Path) -> None:
-    assert workbook.SaveWorkbookInput(filepath=str(twb_path)).discard_edits is False
+    assert workbook.SaveWorkbookInput(file_path=str(twb_path)).discard_edits is False
     _add_tax(twb_path)
     reply = asyncio.run(
-        workbook.tableau_save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(twb_path))
-        )
+        workbook.save_workbook(workbook.SaveWorkbookInput(file_path=str(twb_path)))
     )
     assert reply.startswith("Workbook saved.")
     assert "Tax" in twb_path.read_text(encoding="utf-8")

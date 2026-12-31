@@ -11,43 +11,41 @@ from typing import Any
 from llm_test_setups import SAMPLE, _edit
 from lxml import etree
 
-from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.actions import AddActionInput, add_action
 from tableau_local_mcp.tools.annotations import (
     AddAnnotationInput,
-    tableau_add_annotation,
+    add_annotation,
 )
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    AddDashboardObjectInput,
-    tableau_add_dashboard_filter,
-    tableau_add_dashboard_object,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.field_organization import (
     AddAliasInput,
     OrganizeFoldersInput,
-    tableau_add_alias,
-    tableau_organize_folders,
+    add_alias,
+    modify_folder,
 )
 from tableau_local_mcp.tools.field_properties import (
     SetFieldPropertiesInput,
-    tableau_set_field_properties,
+    modify_field,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
-from tableau_local_mcp.tools.groups_bins import AddGroupInput, tableau_add_group
+from tableau_local_mcp.tools.groups_bins import AddGroupInput, add_group
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 
@@ -56,15 +54,15 @@ RunTool = Callable[..., str]
 # The nested layout of the prepared dashboard: two sheets side by side above a text,
 # below the room left for the title zone
 LAYOUT_TREE: dict[str, Any] = {
-    "type": "vert",
+    "type": "vertical_container",
     "y": 10000,
     "h": 90000,
     "children": [
         {
-            "type": "horz",
+            "type": "horizontal_container",
             "children": [
-                {"type": "worksheet", "name": "Regions"},
-                {"type": "worksheet", "name": "Products"},
+                {"type": "worksheet", "worksheet_name": "Regions"},
+                {"type": "worksheet", "worksheet_name": "Products"},
             ],
         },
         {"type": "text", "text": "Preliminary numbers"},
@@ -100,15 +98,15 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         The path of the prepared workbook, in memory only.
     """
     path = copy_sample(tmp_path)
-    filepath = str(path)
+    file_path = str(path)
     _ok(
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
-            filepath=filepath,
+            file_path=file_path,
             worksheet_name="Regions",
             rows=["Region"],
-            cols=["Amount"],
+            columns=["Amount"],
             mark_type="Bar",
             color="Product",
         ),
@@ -116,28 +114,28 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     )
     _ok(
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
-            filepath=filepath,
+            file_path=file_path,
             worksheet_name="Products",
             rows=["Product"],
-            cols=["Amount"],
+            columns=["Amount"],
         ),
         "Created worksheet",
     )
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=filepath,
+        file_path=file_path,
         worksheet_name="Regions",
         field_name="Region",
         mode="all",
     )
     _ok(
         run_tool(
-            tableau_create_dashboard,
+            create_dashboard,
             CreateDashboardInput,
-            filepath=filepath,
+            file_path=file_path,
             dashboard_name="Overview",
             width=1000,
             height=800,
@@ -147,28 +145,29 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         "Created dashboard",
     )
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
-        filepath=filepath,
+        modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
+        file_path=file_path,
         dashboard_name="Overview",
-        layout_tree=LAYOUT_TREE,
+        layout=LAYOUT_TREE,
     )
     _ok(
         run_tool(
-            tableau_add_dashboard_object,
-            AddDashboardObjectInput,
-            filepath=filepath,
+            add_dashboard_item,
+            AddDashboardItemInput,
+            file_path=file_path,
             dashboard_name="Overview",
-            object_type="title",
-            text_content="Sales 2025",
+            item_type="title",
+            text="Sales 2025",
         ),
-        "Added title zone",
+        "Added title item",
     )
     run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
-        filepath=filepath,
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=file_path,
         dashboard_name="Overview",
+        item_type="filter",
         worksheet_name="Regions",
         field_name="Region",
         x=80000,
@@ -177,9 +176,9 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         h=20000,
     )
     run_tool(
-        tableau_add_action,
+        add_action,
         AddActionInput,
-        filepath=filepath,
+        file_path=file_path,
         dashboard_name="Overview",
         action_name="Filter Products",
         action_type="filter",
@@ -235,12 +234,12 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         ("<extract count", f"{_PLACES}<extract count"),
         ("<datasources>", f"<datasources>{_PARAMETERS}"),
     )
-    filepath = str(path)
+    file_path = str(path)
     _ok(
         run_tool(
-            tableau_set_field_properties,
+            modify_field,
             SetFieldPropertiesInput,
-            filepath=filepath,
+            file_path=file_path,
             field_name="Order Date",
             hidden=True,
         ),
@@ -248,9 +247,9 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     )
     _ok(
         run_tool(
-            tableau_set_field_properties,
+            modify_field,
             SetFieldPropertiesInput,
-            filepath=filepath,
+            file_path=file_path,
             field_name="Region",
             description="Sales region of the order",
         ),
@@ -258,9 +257,9 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     )
     _ok(
         run_tool(
-            tableau_add_alias,
+            add_alias,
             AddAliasInput,
-            filepath=filepath,
+            file_path=file_path,
             field_name="Region",
             aliases={"West": "Western", "East": "Eastern"},
         ),
@@ -269,9 +268,9 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     organize_folder(run_tool, path, ["Region", "Order Date"])
     _ok(
         run_tool(
-            tableau_add_group,
+            add_group,
             AddGroupInput,
-            filepath=filepath,
+            file_path=file_path,
             group_name="Region Group",
             field_name="Region",
             groups={"Other": [], "East+": ["North", "East"]},
@@ -282,12 +281,12 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
 
 
 def organize_folder(run_tool: RunTool, path: Path, fields: list[str]) -> None:
-    """Set the fields of folder Geography with tableau_organize_folders."""
+    """Set the fields of folder Geography with modify_folder."""
     _ok(
         run_tool(
-            tableau_organize_folders,
+            modify_folder,
             OrganizeFoldersInput,
-            filepath=str(path),
+            file_path=str(path),
             folder_name="Geography",
             field_names=fields,
         ),
@@ -330,7 +329,7 @@ _STORY = (
 def build_annotation_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     """Build Sheet 1 with five annotations and a story point with one more.
 
-    Through tableau_add_annotation: area "Peak in March" on the Product
+    Through add_annotation: area "Peak in March" on the Product
     "Doohickey" (Sheet 1 has Product on Rows, Columns empty). Then, by XML edits in
     memory, after it: a point and a mark annotation with coordinates, an annotation
     of three runs ("Total <SUM(Amount)>", a line break, "so far"), one whose run has
@@ -343,9 +342,9 @@ def build_annotation_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     path = copy_sample(tmp_path)
     _ok(
         run_tool(
-            tableau_add_annotation,
+            add_annotation,
             AddAnnotationInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             text="Peak in March",
             rows_position=["Doohickey"],

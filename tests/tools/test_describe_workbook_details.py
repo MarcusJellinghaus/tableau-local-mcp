@@ -1,4 +1,4 @@
-"""tableau_describe_workbook with a name: worksheet details and dashboard zones."""
+"""describe_workbook with a name: worksheet details and dashboard zones."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -11,20 +11,20 @@ from two_datasources import TWO_DATASOURCES_TWB
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
     RemoveReferenceLineInput,
-    tableau_add_reference_line,
-    tableau_remove_reference_line,
+    add_reference_line,
+    remove_reference_line,
 )
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardObjectInput,
-    tableau_add_dashboard_object,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
-from tableau_local_mcp.tools.worksheets_modify import (
-    ReorderShelvesInput,
-    tableau_reorder_shelves,
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    modify_shelves,
 )
 
 IMAGE_URL = "https://example.com/logo.png"
@@ -107,7 +107,7 @@ _TWB = f"""<?xml version='1.0' encoding='utf-8'?>
 """
 
 _D_BLOCK = (
-    "D 1200×900, zones id kind name x,y w×h (100000 = full width/height):\n"
+    "D 1200×900, items id kind name x,y w×h (100000 = full width/height):\n"
     "3 worksheet Sheet 1 0,0 100000×100000\n"
     "actions:\n"
     "  click on Sheet 1 filters Sheet 1\n"
@@ -117,7 +117,7 @@ _D_BLOCK = (
 
 def _describe(run_tool: Callable[..., str], path: Path, name: str) -> str:
     return run_tool(
-        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
+        describe_workbook, DescribeWorkbookInput, file_path=str(path), sheet_name=name
     )
 
 
@@ -138,7 +138,7 @@ def test_overview_puts_the_actions_on_their_dashboard_line(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     reply = run_tool(
-        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(write_twb(_TWB))
+        describe_workbook, DescribeWorkbookInput, file_path=str(write_twb(_TWB))
     )
 
     assert reply == "\n".join(
@@ -168,7 +168,7 @@ def test_details_of_the_prepared_dashboard(
     reply = _describe(run_tool, path, "Overview")
 
     assert reply.splitlines() == [
-        "Overview 1000×800, zones id kind name x,y w×h (100000 = full width/height):",
+        "Overview 1000×800, items id kind name x,y w×h (100000 = full width/height):",
         "1 vert 0,10000 100000×90000",
         "  2 horz 0,10000 100000×83750 even",
         "    3 worksheet Regions 0,10000 50000×83750",
@@ -203,7 +203,7 @@ def test_a_sheet_and_a_dashboard_of_one_name_are_both_shown(
         "marks: automatic",
     ], reply
     assert zones.splitlines()[:2] == [
-        "Sheet 2 1200×900, zones id kind name x,y w×h (100000 = full width/height):",
+        "Sheet 2 1200×900, items id kind name x,y w×h (100000 = full width/height):",
         "3 worksheet Sheet 1 0,0 100000×100000",
     ], reply
     assert "Story" not in reply
@@ -263,9 +263,9 @@ def test_worksheet_details_give_short_form_and_reference_line_id(
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
-        tableau_add_reference_line,
+        add_reference_line,
         AddReferenceLineInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         axis_field="Amount",
     )
@@ -291,28 +291,28 @@ def test_details_of_a_blended_sheet_name_both_datasources(
     assert reply.splitlines()[0] == "Blend (datasources Sales, Plan)", reply
 
 
-def test_rows_value_works_in_reorder_shelves(
+def test_rows_value_works_in_modify_shelves(
     sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     before = _describe(run_tool, path, "Sheet 1")
 
     moved = run_tool(
-        tableau_reorder_shelves,
-        ReorderShelvesInput,
-        filepath=str(path),
+        modify_shelves,
+        ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Sheet 1",
         rows=[_value(before, "columns")],
-        cols=[_value(before, "rows")],
+        columns=[_value(before, "rows")],
     )
 
-    assert moved.startswith("Reordered shelves"), moved
+    assert moved.startswith("Modified shelves"), moved
     after = _describe(run_tool, path, "Sheet 1")
     assert _value(after, "rows") == _value(before, "columns"), after
     assert _value(after, "columns") == _value(before, "rows"), after
 
 
-def test_long_forms_work_in_reorder_shelves(
+def test_long_forms_work_in_modify_shelves(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     table_calc = f"[{_DS}].[pcto:sum:Amount:qk]"
@@ -328,13 +328,13 @@ def test_long_forms_work_in_reorder_shelves(
 
     for sheet, field in (("Sheet 1", sheet_rows), ("Blend", other)):
         moved = run_tool(
-            tableau_reorder_shelves,
-            ReorderShelvesInput,
-            filepath=str(path),
+            modify_shelves,
+            ModifyShelvesInput,
+            file_path=str(path),
             worksheet_name=sheet,
-            cols=[field],
+            columns=[field],
         )
-        assert moved.startswith("Reordered shelves"), moved
+        assert moved.startswith("Modified shelves"), moved
         after = _describe(run_tool, path, sheet)
         assert _value(after, "columns") == field, after
 
@@ -345,9 +345,9 @@ def test_reference_line_id_removes_the_line(
     path = sheet_workbook(["Region"], ["Amount"])
     for formula in ("average", "median"):
         run_tool(
-            tableau_add_reference_line,
+            add_reference_line,
             AddReferenceLineInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             axis_field="Amount",
             formula=formula,
@@ -356,11 +356,11 @@ def test_reference_line_id_removes_the_line(
     second = before.split("; ")[1].split(" ", 1)[0]
 
     removed = run_tool(
-        tableau_remove_reference_line,
+        remove_reference_line,
         RemoveReferenceLineInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        refline_id=second,
+        reference_line_id=second,
     )
 
     assert removed.startswith("Removed 1 reference line"), removed
@@ -371,13 +371,13 @@ def test_reference_line_id_removes_the_line(
 def test_image_and_web_zones_show_their_urls(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    for object_type, url in (("image", IMAGE_URL), ("web", WEB_URL)):
+    for item_type, url in (("image", IMAGE_URL), ("web", WEB_URL)):
         run_tool(
-            tableau_add_dashboard_object,
-            AddDashboardObjectInput,
-            filepath=str(dashboard_workbook),
+            add_dashboard_item,
+            AddDashboardItemInput,
+            file_path=str(dashboard_workbook),
             dashboard_name="D",
-            object_type=object_type,
+            item_type=item_type,
             url=url,
         )
 

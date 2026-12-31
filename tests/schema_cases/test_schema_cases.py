@@ -75,12 +75,12 @@ def test_modifying_tool_writes_valid_xml(
     The checker also finds nothing the call added; findings the setup left are ignored.
     """
     path = tmp_path / "case.twb"
-    filepath = start_case(case, path)
+    file_path = start_case(case, path)
     tree_before = _parse_workbook(str(path))
     before = etree.tostring(tree_before)
     found_before = check_root(tree_before.getroot())
 
-    reply = run_call(case.tool, case.model, {**filepath, **case.args})
+    reply = run_call(case.tool, case.model, {**file_path, **case.args})
 
     tree = state.context.workbooks[_check_path(str(path))]
     assert etree.tostring(tree) != before, reply

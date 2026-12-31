@@ -17,23 +17,23 @@ from tableau_local_mcp.tools.actions import (
     AddActionInput,
     ListActionsInput,
     RemoveActionInput,
-    tableau_add_action,
-    tableau_list_actions,
-    tableau_remove_action,
+    add_action,
+    list_actions,
+    remove_action,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.tools.field_dependencies import (
     FieldDependenciesInput,
-    tableau_get_field_dependencies,
+    list_field_dependencies,
 )
 from tableau_local_mcp.tools.parameters import (
     AddParameterInput,
-    tableau_add_parameter,
+    add_parameter,
 )
-from tableau_local_mcp.tools.sets import AddSetInput, tableau_add_set
+from tableau_local_mcp.tools.sets import AddSetInput, add_set
 from tableau_local_mcp.workbook_io import _check_path
 from tableau_local_mcp.xml_order import (
     _ACTIONS_ORDER,
@@ -44,8 +44,8 @@ from tableau_local_mcp.xml_order import (
 
 
 def _list(path: Path) -> str:
-    params = ListActionsInput.model_validate({"filepath": str(path)})
-    reply: str = asyncio.run(tableau_list_actions(params))
+    params = ListActionsInput.model_validate({"file_path": str(path)})
+    reply: str = asyncio.run(list_actions(params))
     return reply
 
 
@@ -61,7 +61,7 @@ def _root(path: Path) -> etree._Element:
 
 def _add(path: Path, **kwargs: Any) -> None:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": "A",
         "action_type": "filter",
@@ -69,7 +69,7 @@ def _add(path: Path, **kwargs: Any) -> None:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
+    asyncio.run(add_action(AddActionInput.model_validate(fields)))
 
 
 def _datasource(path: Path, name: str) -> etree._Element:
@@ -122,17 +122,17 @@ def four_actions(action_workbook: Path) -> Path:
     path = action_workbook
     _add(path, action_name="Filt")
     asyncio.run(
-        tableau_add_parameter(
+        add_parameter(
             AddParameterInput.model_validate(
-                {"filepath": str(path), "param_name": "Rate", "current_value": "1"}
+                {"file_path": str(path), "parameter_name": "Rate", "current_value": "1"}
             )
         )
     )
     asyncio.run(
-        tableau_add_set(
+        add_set(
             AddSetInput.model_validate(
                 {
-                    "filepath": str(path),
+                    "file_path": str(path),
                     "set_name": "Top",
                     "field_name": "Region",
                     "members": ["East"],
@@ -215,9 +215,9 @@ def test_datasource_action_is_not_listed(four_actions: Path) -> None:
 
 def _remove(path: Path, name: str) -> str:
     params = RemoveActionInput.model_validate(
-        {"filepath": str(path), "action_name": name}
+        {"file_path": str(path), "action_name": name}
     )
-    reply: str = asyncio.run(tableau_remove_action(params))
+    reply: str = asyncio.run(remove_action(params))
     return reply
 
 
@@ -256,9 +256,9 @@ def test_remove_leaves_datasource_action(four_actions: Path) -> None:
 
 def _dependencies(path: Path, field: str) -> str:
     params = FieldDependenciesInput.model_validate(
-        {"filepath": str(path), "field_name": field}
+        {"file_path": str(path), "field_name": field}
     )
-    reply: str = asyncio.run(tableau_get_field_dependencies(params))
+    reply: str = asyncio.run(list_field_dependencies(params))
     return reply
 
 
@@ -330,7 +330,7 @@ def test_targets_are_dashboard_sheets_minus_exclude(
 
 
 def test_on_menu_is_shown_as_menu(action_workbook: Path) -> None:
-    _add(action_workbook, activation="on-menu")
+    _add(action_workbook, activation="menu")
     reply = _list(action_workbook)
     assert _parts(reply, "A")[0] == "Filter, On Menu"
     assert "explicit" not in reply
@@ -362,10 +362,10 @@ def test_filter_mapping_is_shown(action_workbook: Path) -> None:
 
 def test_describe_unknown_name_is_an_error(action_workbook: Path) -> None:
     params = DescribeWorkbookInput.model_validate(
-        {"filepath": str(action_workbook), "name": "Nope"}
+        {"file_path": str(action_workbook), "sheet_name": "Nope"}
     )
     with pytest.raises(ToolFailure, match="'Nope' is no worksheet, dashboard"):
-        asyncio.run(tableau_describe_workbook(params))
+        asyncio.run(describe_workbook(params))
 
 
 @pytest.mark.parametrize(

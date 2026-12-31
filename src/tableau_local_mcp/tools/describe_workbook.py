@@ -4,7 +4,7 @@ from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import _dashboard_sheets, _workbook_actions
@@ -28,7 +28,7 @@ from tableau_local_mcp.describe.sheets import _sheet_settings
 from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.field_uses import _sheet_datasource
 from tableau_local_mcp.filter_groups import _shared_sheets, _view_filters
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count
 from tableau_local_mcp.reply_stop import _fit, _fits, _quoted, _stop_line
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -389,15 +389,15 @@ def _details(
         if phrases:
             block += "\nactions:\n" + "\n".join(f"  {p}" for p in phrases)
         blocks.append(block)
-    return _fit(blocks, sep="\n\n", hint="name")
+    return _fit(blocks, sep="\n\n", hint="sheet_name")
 
 
-class DescribeWorkbookInput(BaseModel):
+class DescribeWorkbookInput(ToolInput):
     """Input for describing a workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
-    name: str | None = Field(
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
+    sheet_name: str | None = Field(
         default=None,
         description=(
             "A worksheet, dashboard or story to show in detail. If omitted, an overview."
@@ -406,21 +406,20 @@ class DescribeWorkbookInput(BaseModel):
 
 
 @mcp.tool(
-    name="tableau_describe_workbook",
     annotations=tool_labels(read_only=True, destructive=False, idempotent=True),
 )
-async def tableau_describe_workbook(params: DescribeWorkbookInput) -> str:
+async def describe_workbook(params: DescribeWorkbookInput) -> str:
     """Describe a .twb or .twbx workbook: an overview, or the details of one sheet.
 
-    Without name: the Tableau release, each datasource with its connections and
+    Without sheet_name: the Tableau release, each datasource with its connections and
     extract, one line per dashboard or story (title, size, sheets, filter cards,
-    actions), one line per worksheet (fields, mark, encodings, filters; hidden, and
+    actions), one line per worksheet (fields, mark, mark properties, filters; hidden, and
     its datasource when there are several), and the number of fields, calculated
-    fields and parameters. With name: a worksheet's details, fields in short form
+    fields and parameters. With sheet_name: a worksheet's details, fields in short form
     (``sum:Amount:qk``) that other tools take, manual sort orders, reference line
     ids and labels, axis titles and fixed ranges, legends, compute using, shared
-    filters; a dashboard's zones as ``id kind name x,y w×h`` (the ids work in
-    tableau_set_dashboard_layout and tableau_modify_dashboard) and its actions. A
+    filters; a dashboard's items as ``id kind name x,y w×h`` (the ids work in
+    modify_dashboard_item and remove_dashboard_item) and its actions. A
     worksheet and a dashboard of one name are both shown. Secrets of connections
     are never shown.
 
@@ -431,18 +430,18 @@ async def tableau_describe_workbook(params: DescribeWorkbookInput) -> str:
         ToolFailure: If no worksheet, dashboard or story has the name; the message
             lists them.
     """
-    root = _parse_workbook(params.filepath).getroot()
-    if not params.name:
+    root = _parse_workbook(params.file_path).getroot()
+    if not params.sheet_name:
         return _overview(root)
     worksheets = root.findall("./worksheets/worksheet")
     dashboards = root.findall("./dashboards/dashboard")
-    sel_ws = _match(worksheets, params.name)
-    sel_db = _match(dashboards, params.name)
+    sel_ws = _match(worksheets, params.sheet_name)
+    sel_db = _match(dashboards, params.sheet_name)
     if not sel_ws and not sel_db:
         ws_names = _listed([w.get("name", "?") for w in worksheets]) or "none"
         db_names = _listed([d.get("name", "?") for d in dashboards]) or "none"
         raise ToolFailure(
-            f"'{params.name}' is no worksheet, dashboard or story."
+            f"'{params.sheet_name}' is no worksheet, dashboard or story."
             f" Worksheets: {ws_names}; dashboards: {db_names}"
         )
     return _details(root, sel_ws, sel_db)

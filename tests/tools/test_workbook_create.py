@@ -1,4 +1,4 @@
-"""Tests of tableau_create_workbook: a new .twbx from a CSV file, written at once."""
+"""Tests of create_workbook: a new .twbx from a CSV file, written at once."""
 
 import asyncio
 import builtins
@@ -14,7 +14,6 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import hyper_engine
 from tableau_local_mcp.checks.run import check_file
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import (
     describe_workbook,
     hyper,
@@ -23,19 +22,19 @@ from tableau_local_mcp.tools import (
 )
 from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
-    tableau_add_calculated_field,
+    add_calculated_field,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.workbook_create import (
     CreateWorkbookInput,
-    tableau_create_workbook,
+    create_workbook,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -46,20 +45,20 @@ SALES = (
 )
 
 
-def _create(run_tool: Callable[..., str], filepath: str, csv_path: str) -> str:
+def _create(run_tool: Callable[..., str], file_path: str, csv_path: str) -> str:
     return run_tool(
-        tableau_create_workbook,
+        create_workbook,
         CreateWorkbookInput,
-        filepath=filepath,
+        file_path=file_path,
         csv_path=csv_path,
     )
 
 
-def _refused(filepath: str, csv_path: str) -> str:
+def _refused(file_path: str, csv_path: str) -> str:
     """Run the tool, expect a refusal and return its message."""
-    params = CreateWorkbookInput(filepath=filepath, csv_path=csv_path)
+    params = CreateWorkbookInput(file_path=file_path, csv_path=csv_path)
     with pytest.raises(ToolFailure) as info:
-        asyncio.run(tableau_create_workbook(params))
+        asyncio.run(create_workbook(params))
     return str(info.value)
 
 
@@ -79,44 +78,44 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
         assert archive.read("Data/sales.csv") == SALES
 
     created = run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Amount by Region",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     assert "Created worksheet" in created, created
     run_tool(
-        tableau_add_calculated_field,
+        add_calculated_field,
         AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Double",
         formula="[Amount] * 2",
     )
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Overview",
         worksheets=[{"worksheet_name": "Amount by Region"}],
     )
     saved = run_tool(
-        workbook.tableau_save_workbook,
+        workbook.save_workbook,
         workbook.SaveWorkbookInput,
-        filepath=str(path),
+        file_path=str(path),
         create_backup=False,
     )
     assert saved.startswith("Workbook saved"), saved
 
     assert check_file(path) == []
     overview = run_tool(
-        describe_workbook.tableau_describe_workbook,
+        describe_workbook.describe_workbook,
         describe_workbook.DescribeWorkbookInput,
-        filepath=str(path),
+        file_path=str(path),
     )
     fields = run_tool(
-        workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
+        workbook.list_fields, workbook.ListFieldsInput, file_path=str(path)
     )
     groups = overview.split("\n\n")
     assert groups[1].startswith("Dashboard Overview, "), overview
@@ -183,9 +182,9 @@ def test_new_file_replaces_a_stale_cached_tree(
     (tmp_path / "new.csv").write_bytes(b"City,Size\nBonn,3\n")
     _create(run_tool, "x.twbx", "old.csv")
     run_tool(
-        tableau_add_calculated_field,
+        add_calculated_field,
         AddCalculatedFieldInput,
-        filepath="x.twbx",
+        file_path="x.twbx",
         field_name="Double",
         formula="[Amount] * 2",
     )
@@ -238,18 +237,18 @@ def test_extract_round_trip(tmp_path: Path, run_tool: Callable[..., str]) -> Non
 
     assert check_file(path) == []
     tables = run_tool(
-        hyper.tableau_list_hyper_tables, hyper.HyperFileInput, filepath="data.twbx"
+        hyper.list_extract_tables, hyper.HyperFileInput, file_path="data.twbx"
     )
     described = run_tool(
-        hyper.tableau_describe_hyper_table,
+        hyper.describe_extract_table,
         hyper.HyperTableInput,
-        filepath="data.twbx",
+        file_path="data.twbx",
     )
     values = run_tool(
-        hyper.tableau_describe_hyper_table,
+        hyper.describe_extract_table,
         hyper.HyperTableInput,
-        filepath="data.twbx",
-        field="Größe €",
+        file_path="data.twbx",
+        field_name="Größe €",
     )
 
     assert tables.startswith('"Extract"."Extract": 4 columns, 4 rows\n'), tables
@@ -298,9 +297,9 @@ def test_inner_names_in_every_place(
     _create(run_tool, "data.twbx", "data.csv")
 
     described = run_tool(
-        hyper.tableau_describe_hyper_table,
+        hyper.describe_extract_table,
         hyper.HyperTableInput,
-        filepath="data.twbx",
+        file_path="data.twbx",
     )
     assert described.splitlines()[1] == f"{inner}: DOUBLE, nullable", described
     ds = _twb(path).find("datasources/datasource")
@@ -343,17 +342,17 @@ def test_sheet_refers_to_the_inner_name(
     _create(run_tool, "data.twbx", "data.csv")
 
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Size by Region",
         rows=["Size [cm]"],
-        cols=["Region"],
+        columns=["Region"],
     )
     saved = run_tool(
-        workbook.tableau_save_workbook,
+        workbook.save_workbook,
         workbook.SaveWorkbookInput,
-        filepath=str(path),
+        file_path=str(path),
         create_backup=False,
     )
     assert saved.startswith("Workbook saved"), saved
@@ -376,7 +375,7 @@ def test_header_only_csv_gives_an_empty_extract(
 
     assert check_file(path) == []
     tables = run_tool(
-        hyper.tableau_list_hyper_tables, hyper.HyperFileInput, filepath="empty.twbx"
+        hyper.list_extract_tables, hyper.HyperFileInput, file_path="empty.twbx"
     )
     assert tables.startswith('"Extract"."Extract": 2 columns, 0 rows\n'), tables
 

@@ -59,13 +59,13 @@ from tableau_local_mcp.field_uses import _Use
 _NO_TOOL = "no tool can change it"
 _ADD_NEW = (
     "Add a new one under another name, change the formulas with "
-    "tableau_modify_calculated_field, then remove the old one."
+    "modify_calculated_field, then remove the old one."
 )
 _FIXED_VALUE = (
     "Replace it in the formulas with a fixed value through "
-    "tableau_modify_calculated_field, or remove the fields that use it."
+    "modify_calculated_field, or remove the fields that use it."
 )
-_LEGEND_SENTENCE = "Remove a legend with tableau_modify_dashboard and remove_zone_id."
+_LEGEND_SENTENCE = "Remove a legend with remove_dashboard_item."
 
 # Net on the colour of Sheet 1, and a colour legend of Sheet 1 that shows it
 net_on_color = edits(
@@ -113,7 +113,7 @@ def test_calculated_field_on_rows_is_refused() -> None:
     assert text.startswith(
         "Can't remove 'Net': first remove it from sheet 'Sheet 1' (rows)."
     )
-    assert "To change only the formula, use tableau_modify_calculated_field." in text
+    assert "To change only the formula, use modify_calculated_field." in text
     assert _NO_TOOL not in text
 
 
@@ -136,7 +136,7 @@ def test_calculated_field_on_every_sheet_gets_no_remove_the_sheet_note() -> None
     text = _refusal(net_on_rows, without_sheet_2)
     assert text.splitlines() == [
         "Can't remove 'Net': first remove it from sheet 'Sheet 1' (rows).",
-        "To change only the formula, use tableau_modify_calculated_field.",
+        "To change only the formula, use modify_calculated_field.",
     ]
 
 
@@ -150,7 +150,7 @@ def test_set_on_the_only_sheet_gets_no_remove_the_sheet_note() -> None:
     )
     assert text.splitlines() == [
         "Can't remove 'Region Set': first remove it from sheet 'Sheet 1' (rows).",
-        "To change the set in place, use tableau_modify_set.",
+        "To change the set in place, use modify_set.",
     ]
 
 
@@ -176,7 +176,7 @@ def test_set_used_by_a_formula_names_modify_set_unless_condition(
     assert text.startswith(
         "Can't remove 'Region Set': first remove it from formula 'In Set'."
     )
-    assert ("tableau_modify_set" in text) is named
+    assert ("modify_set" in text) is named
     assert _ADD_NEW not in text
 
 
@@ -386,7 +386,7 @@ def test_workbook_action_is_changeable_unless_a_datasource_action_shares_its_cap
     alone = _refusal(with_net, action)
     assert alone.splitlines() == [
         "Can't remove 'Net': first remove it from action 'H' (highlight action).",
-        "To change only the formula, use tableau_modify_calculated_field.",
+        "To change only the formula, use modify_calculated_field.",
     ]
     shared = _refusal(with_net, action, datasource_actions(highlight("H", "Net")))
     assert shared.splitlines()[1] == (
@@ -400,7 +400,7 @@ def test_more_than_ten_names_are_cut() -> None:
     assert head.count("sheet 'S") == 10
     assert "sheet 'S10' (rows) and 2 more sheets." in head
     assert "sheet 'S11'" not in text
-    assert "See every use with tableau_get_field_dependencies." in text
+    assert "See every use with list_field_dependencies." in text
 
 
 def test_hundred_uses_stay_short() -> None:

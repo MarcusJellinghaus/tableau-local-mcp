@@ -4,6 +4,7 @@ import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.formula_text import (
+    _calls_table_calc,
     _chain_names,
     _escape_name,
     _is_name_chain,
@@ -196,3 +197,42 @@ def test_unbracket(name: str, expected: str) -> None:
 @pytest.mark.parametrize("name", ["Amount", "Size [cm]", "[x]", "a]]b"])
 def test_unbracket_reverses_escape_name(name: str) -> None:
     assert _unbracket(_escape_name(name)) == name
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "RUNNING_SUM(SUM([A]))",
+        "window_avg(SUM([A]), -2, 0)",
+        "RANK_DENSE(SUM([A]))",
+        "INDEX()",
+        "1 + LOOKUP (SUM([A]), -1)",
+    ],
+)
+def test_calls_table_calc(formula: str) -> None:
+    assert _calls_table_calc(formula)
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "SUM([A])",
+        "'RUNNING_SUM(SUM([A]))'",
+        "[A] // RUNNING_SUM([A])",
+        "/* INDEX() */ [A]",
+        "[Rank (A)] * 2",
+        "[Index]",
+        "[A",
+    ],
+    ids=[
+        "aggregate",
+        "string",
+        "line_comment",
+        "block_comment",
+        "reference",
+        "field_named_like_a_function",
+        "unreadable",
+    ],
+)
+def test_calls_no_table_calc(formula: str) -> None:
+    assert not _calls_table_calc(formula)

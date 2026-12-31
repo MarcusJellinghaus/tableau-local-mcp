@@ -23,7 +23,6 @@ from pydantic import BaseModel
 import tableau_local_mcp.tools
 from tableau_local_mcp import app, server, state  # noqa: F401
 from tableau_local_mcp.hyper_engine import _resolve_hyper_path
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, hyper, workbook
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -31,20 +30,24 @@ Tool = Callable[[Any], Coroutine[Any, Any, str]]
 
 # Real inputs for tools that answer before touching the path.
 EXTRA_ARGS: dict[str, dict[str, Any]] = {
-    "tableau_set_axis": {"worksheet_name": "Sheet 1", "title": "T"},
-    "tableau_set_worksheet_format": {"worksheet_name": "Sheet 1", "font_size": "10"},
-    "tableau_set_worksheet_title": {"worksheet_name": "Sheet 1", "title_text": "T"},
-    "tableau_query_hyper": {"sql": "SELECT 1"},
-    "tableau_add_encoding": {"encoding_type": "color"},
-    "tableau_remove_encoding": {"encoding_type": "color"},
-    "tableau_modify_set": {"set_name": "S", "add_members": ["East"]},
-    "tableau_set_color_palette": {"mark_color": "#FF0000"},
-    "tableau_add_calculated_field": {"formula": "1"},
-    "tableau_modify_calculated_field": {"new_formula": "1"},
-    "tableau_add_table_calculation": {"formula": "1"},
-    "tableau_add_group": {"groups": {}},
-    "tableau_add_bin": {"bin_size": 10},
-    "tableau_create_workbook": {"csv_path": "missing.csv"},
+    "add_totals": {"worksheet_name": "Sheet 1", "row_grand_totals": True},
+    "modify_axis": {"worksheet_name": "Sheet 1", "title": "T"},
+    "modify_worksheet_format": {"worksheet_name": "Sheet 1", "font_size": "10"},
+    "modify_worksheet": {"worksheet_name": "Sheet 1", "title": "T"},
+    "modify_dashboard": {"dashboard_name": "Dash", "title": "T"},
+    "modify_shelves": {"worksheet_name": "Sheet 1", "swap": True},
+    "query_extract": {"sql": "SELECT 1"},
+    "add_mark_property": {"mark_property": "color"},
+    "remove_mark_property": {"mark_property": "color"},
+    "modify_legend": {"mark_property": "color"},
+    "modify_tooltip": {"tooltip_lines": [{"segments": [{"text": "T"}]}]},
+    "modify_set": {"set_name": "S", "add_members": ["East"]},
+    "modify_color_palette": {"mark_color": "#FF0000"},
+    "add_calculated_field": {"formula": "1"},
+    "modify_calculated_field": {"formula": "1"},
+    "add_group": {"groups": {}},
+    "add_bin": {"bin_size": 10},
+    "create_workbook": {"csv_path": "missing.csv"},
 }
 
 
@@ -74,21 +77,21 @@ def _assert_refused(reply: str, path: str, reason: str) -> None:
 
 def _list_fields(path: str) -> str:
     reply: str = asyncio.run(
-        workbook.tableau_list_fields(DatasourceSelector(filepath=path))
+        workbook.list_fields(workbook.ListFieldsInput(file_path=path))
     )
     return reply
 
 
 def _save(path: str) -> str:
     reply: str = asyncio.run(
-        workbook.tableau_save_workbook(workbook.SaveWorkbookInput(filepath=path))
+        workbook.save_workbook(workbook.SaveWorkbookInput(file_path=path))
     )
     return reply
 
 
 def _query(path: str) -> str:
     reply: str = asyncio.run(
-        hyper.tableau_query_hyper(hyper.HyperQueryInput(filepath=path, sql="SELECT 1"))
+        hyper.query_extract(hyper.HyperQueryInput(file_path=path, sql="SELECT 1"))
     )
     return reply
 
@@ -97,7 +100,7 @@ def _query(path: str) -> str:
 TOOLS = [
     pytest.param(_list_fields, "twb", id="list_fields"),
     pytest.param(_save, "twb", id="save_workbook"),
-    pytest.param(_query, "hyper", id="query_hyper"),
+    pytest.param(_query, "hyper", id="query_extract"),
 ]
 
 
@@ -151,9 +154,9 @@ def test_windows_letter_case(tmp_path: Path) -> None:
 
     assert "Amount" in _list_fields(path)
     asyncio.run(
-        calc_fields.tableau_add_calculated_field(
+        calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
-                filepath=path, field_name="Double", formula="[Amount] * 2"
+                file_path=path, field_name="Double", formula="[Amount] * 2"
             )
         )
     )
@@ -173,49 +176,50 @@ def test_no_project_folder(twb_path: Path) -> None:
         _list_fields(str(twb_path))
 
 
-def _filepath_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:
-    """(module name, tool name, tool, params model) of every tool whose input has `filepath`."""
+def _file_path_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:
+    """(module name, tool name, tool, params model) of every tool whose input has `file_path`."""
+    hyper.enable_query_tool()
+    registered = {tool.name for tool in asyncio.run(app.mcp.list_tools())}
     found = []
     for info in pkgutil.iter_modules(tableau_local_mcp.tools.__path__):
         module = importlib.import_module(f"tableau_local_mcp.tools.{info.name}")
         for name, fn in inspect.getmembers(module, inspect.iscoroutinefunction):
-            if not name.startswith("tableau_") or fn.__module__ != module.__name__:
+            if name not in registered or fn.__module__ != module.__name__:
                 continue
             model = get_type_hints(fn).get("params")
             if (
                 isinstance(model, type)
                 and issubclass(model, BaseModel)
-                and "filepath" in model.model_fields
+                and "file_path" in model.model_fields
             ):
                 found.append((info.name, name, fn, model))
     return found
 
 
-def test_all_tools_with_a_filepath_refuse_outside_paths(
+def test_all_tools_with_a_file_path_refuse_outside_paths(
     outside_twb: Path, session_credit_hyper: Path
 ) -> None:
-    hyper.enable_query_tool()
-    tools = _filepath_tools()
+    tools = _file_path_tools()
     registered = asyncio.run(app.mcp.list_tools())
     assert len(tools) == sum(
-        '"filepath"' in json.dumps(tool.inputSchema) for tool in registered
+        '"file_path"' in json.dumps(tool.inputSchema) for tool in registered
     )
     project_dir = re.escape(str(state.context.project_dir))
 
     for module_name, name, fn, model in tools:
         outside = session_credit_hyper if module_name == "hyper" else outside_twb
         params = model.model_construct(
-            filepath=str(outside), **EXTRA_ARGS.get(name, {})
+            file_path=str(outside), **EXTRA_ARGS.get(name, {})
         )
         with pytest.raises(ToolFailure, match=project_dir):
             asyncio.run(fn(params))
 
 
-def test_no_input_model_validates_filepath() -> None:
+def test_no_input_model_validates_file_path() -> None:
     """The file type is checked once, in `_check_path`, not by a validator of the input."""
-    for _, name, _, model in _filepath_tools():
+    for _, name, _, model in _file_path_tools():
         for decorator in model.__pydantic_decorators__.field_validators.values():
-            assert "filepath" not in decorator.info.fields, name
+            assert "file_path" not in decorator.info.fields, name
 
 
 BACKUP = "demo.twbx.20261224_190500.bak"
@@ -224,16 +228,15 @@ BACKUP = "demo.twbx.20261224_190500.bak"
 @pytest.mark.parametrize(
     "case", ["existing_csv", "missing_csv", "outside_csv", "upper_twbx", "backup"]
 )
-def test_all_tools_with_a_filepath_check_the_file_type(
+def test_all_tools_with_a_file_path_check_the_file_type(
     tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, case: str
 ) -> None:
     """Path first, then type, then existence: in every tool, with one message per case."""
-    hyper.enable_query_tool()
     (tmp_path / "demo.csv").write_text("a,b", encoding="utf-8")
     (tmp_path / BACKUP).write_bytes(b"backup")
     outside_csv = tmp_path_factory.mktemp("outside") / "outside.csv"
     outside_csv.write_text("a,b", encoding="utf-8")
-    filepath = {
+    file_path = {
         "existing_csv": "demo.csv",
         "missing_csv": "missing.csv",
         "outside_csv": str(outside_csv),
@@ -241,20 +244,20 @@ def test_all_tools_with_a_filepath_check_the_file_type(
         "backup": BACKUP,
     }[case]
 
-    for module_name, name, fn, model in _filepath_tools():
+    for module_name, name, fn, model in _file_path_tools():
         if module_name == "hyper":
             noun, types = "an extract", ".hyper or .twbx"
-        elif name == "tableau_create_workbook":
+        elif name == "create_workbook":
             noun, types = "a workbook", ".twbx"
         else:
             noun, types = "a workbook", ".twb or .twbx"
-        params = model.model_construct(filepath=filepath, **EXTRA_ARGS.get(name, {}))
+        params = model.model_construct(file_path=file_path, **EXTRA_ARGS.get(name, {}))
         with pytest.raises(ToolFailure) as info:
             asyncio.run(fn(params))
         message = str(info.value)
 
         if case in ("existing_csv", "missing_csv"):
-            expected = f"'{filepath}' is not {noun}: a {types} file is needed"
+            expected = f"'{file_path}' is not {noun}: a {types} file is needed"
             assert message == expected, name
         elif case == "outside_csv":
             assert "refused" in message, name

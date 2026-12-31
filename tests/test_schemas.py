@@ -20,7 +20,7 @@ SchemaErrors = Callable[[Path], list[str]]
 def workbook_with_sheet(
     request: pytest.FixtureRequest, sheet_workbook: Callable[..., Path]
 ) -> Path:
-    """A workbook of each schema version, with a worksheet from tableau_create_worksheet."""
+    """A workbook of each schema version, with a worksheet from create_worksheet."""
     return sheet_workbook(["Amount"], ["Region"], request.param)
 
 
@@ -56,9 +56,9 @@ def test_alias_is_valid(
 ) -> None:
     for aliases in calls:
         run_tool(
-            fo.tableau_add_alias,
+            fo.add_alias,
             fo.AddAliasInput,
-            filepath=str(workbook_with_sheet),
+            file_path=str(workbook_with_sheet),
             field_name="Region",
             aliases=aliases,
         )
@@ -72,29 +72,29 @@ def test_folder_move_is_valid(
 ) -> None:
     for folder, fields in (("F", ["Region", "Amount"]), ("G", ["Region"])):
         run_tool(
-            fo.tableau_organize_folders,
+            fo.modify_folder,
             fo.OrganizeFoldersInput,
-            filepath=str(workbook_with_sheet),
+            file_path=str(workbook_with_sheet),
             folder_name=folder,
             field_names=fields,
         )
     assert schema_errors(workbook_with_sheet) == []
 
 
-@pytest.mark.parametrize("addressing", ["Region", "Region,Amount"])
+@pytest.mark.parametrize("compute_using", [["Region"], ["Region", "Amount"]])
 def test_table_calculation_is_valid(
     workbook_with_sheet: Path,
     schema_errors: SchemaErrors,
     run_tool: Callable[..., str],
-    addressing: str,
+    compute_using: list[str],
 ) -> None:
     run_tool(
-        fo.tableau_add_table_calculation,
-        fo.AddTableCalculationInput,
-        filepath=str(workbook_with_sheet),
+        cf.add_calculated_field,
+        cf.AddCalculatedFieldInput,
+        file_path=str(workbook_with_sheet),
         field_name="Running",
         formula="RUNNING_SUM(SUM([Amount]))",
-        addressing=addressing,
+        compute_using=compute_using,
     )
     assert schema_errors(workbook_with_sheet) == []
 
@@ -105,9 +105,9 @@ def test_calculated_field_is_valid(
     run_tool: Callable[..., str],
 ) -> None:
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(workbook_with_sheet),
+        file_path=str(workbook_with_sheet),
         field_name="Double",
         formula="[Amount] * 2",
     )
@@ -127,9 +127,9 @@ def test_datasource_filter_is_valid(
 ) -> None:
     field = "Region" if "include_values" in criteria else "Amount"
     run_tool(
-        fd.tableau_add_datasource_filter,
+        fd.add_data_source_filter,
         fd.AddDatasourceFilterInput,
-        filepath=str(workbook_with_sheet),
+        file_path=str(workbook_with_sheet),
         field_name=field,
         **criteria,
     )
@@ -142,9 +142,9 @@ def test_worksheet_filter_is_valid(
     run_tool: Callable[..., str],
 ) -> None:
     run_tool(
-        fw.tableau_add_worksheet_filter,
+        fw.add_worksheet_filter,
         fw.AddWorksheetFilterInput,
-        filepath=str(workbook_with_sheet),
+        file_path=str(workbook_with_sheet),
         worksheet_name="Sheet 1",
         field_name="Region",
         values=["East"],
@@ -171,9 +171,9 @@ def test_relative_date_filter_is_valid(
     range_n: int | None,
 ) -> None:
     run_tool(
-        fw.tableau_add_relative_date_filter,
+        fw.add_relative_date_filter,
         fw.AddRelativeDateFilterInput,
-        filepath=str(workbook_with_sheet),
+        file_path=str(workbook_with_sheet),
         worksheet_name="Sheet 1",
         field_name="Order Date",
         period_type="months",
@@ -199,9 +199,9 @@ def test_sort_is_valid(
     sort: dict[str, object],
 ) -> None:
     run_tool(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(workbook_with_sheet),
+        file_path=str(workbook_with_sheet),
         worksheet_name="Sheet 1",
         field_name="Region",
         **sort,

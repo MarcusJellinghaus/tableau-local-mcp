@@ -1,11 +1,11 @@
 ---
 name: tableau-tester
-description: Carries out one Tableau task with nothing but the tableau-local MCP server, like a normal user session. Launched for the LLM test sessions in tests/LLM_TEST_PLAN.md.
+description: Carries out one Tableau task with nothing but the tableau MCP server, like a normal user session. Launched for the LLM test sessions in tests/LLM_TEST_PLAN.md.
 omitClaudeMd: true
 tools:
-  - mcp__tableau-local__*
+  - mcp__tableau__*
 mcpServers:
-  - tableau-local:
+  - tableau:
       type: stdio
       # Relative to the repo root: ${VAR} is not expanded in agent files.
       command: .venv\Scripts\tableau-local-mcp.exe

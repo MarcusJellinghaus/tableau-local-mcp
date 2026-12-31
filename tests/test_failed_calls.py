@@ -15,8 +15,7 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools import (
     actions,
     calc_fields,
-    dashboard_layout,
-    dashboard_objects,
+    dashboard_items,
     dashboard_tree,
     dashboards,
     encodings,
@@ -27,10 +26,10 @@ from tableau_local_mcp.tools import (
     sets,
     sorts,
     themes,
+    worksheet_shelves,
     worksheets_combo,
     worksheets_create,
     worksheets_manage,
-    worksheets_modify,
 )
 from tableau_local_mcp.twb_writer import workbook_bytes
 from tableau_local_mcp.workbook_io import (
@@ -43,14 +42,15 @@ Tool = Callable[[Any], Coroutine[Any, Any, str]]
 Call = tuple[Tool, type[BaseModel], dict[str, Any]]
 
 
-def test_apply_theme_header_font_only_is_a_change(rich_twb_path: Path) -> None:
+def test_modify_workbook_format_header_font_only_is_a_change(
+    rich_twb_path: Path,
+) -> None:
     """A header font alone is a theme change: it is stored in the cache."""
     asyncio.run(
-        themes.tableau_apply_theme(
+        themes.modify_workbook_format(
             themes.ApplyThemeInput(
-                filepath=str(rich_twb_path),
-                theme_name="T",
-                header_font_family="Georgia",
+                file_path=str(rich_twb_path),
+                header_font_name="Georgia",
             )
         )
     )
@@ -93,7 +93,7 @@ def test_edit_copy_keeps_root_siblings(rich_twb_path: Path) -> None:
 class _DashboardRef(BaseModel):
     """A dashboard in a workbook."""
 
-    filepath: str
+    file_path: str
     dashboard_name: str
 
 
@@ -103,7 +103,7 @@ async def _drop_dashboard_size(params: _DashboardRef) -> str:
     Returns:
         "Removed size."
     """
-    root = state.context.workbooks[_check_path(params.filepath)].getroot()
+    root = state.context.workbooks[_check_path(params.file_path)].getroot()
     dashboard = root.find(f".//dashboard[@name='{params.dashboard_name}']")
     assert dashboard is not None
     size = dashboard.find("size")
@@ -113,39 +113,39 @@ async def _drop_dashboard_size(params: _DashboardRef) -> str:
 
 
 DASHBOARD: Call = (
-    dashboards.tableau_create_dashboard,
+    dashboards.create_dashboard,
     dashboards.CreateDashboardInput,
     {"dashboard_name": "D", "worksheets": [{"worksheet_name": "Sheet 1"}]},
 )
 REGION_FILTER: Call = (
-    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.add_worksheet_filter,
     filters_worksheet.AddWorksheetFilterInput,
     {
         "worksheet_name": "Sheet 1",
         "field_name": "Region",
         "values": ["East"],
-        "datasource_name": "Sales",
+        "data_source_name": "Sales",
     },
 )
 REGION_SORT: Call = (
-    sorts.tableau_add_sort,
+    sorts.add_sort,
     sorts.AddSortInput,
     {
         "worksheet_name": "Sheet 1",
         "field_name": "Region",
         "direction": "ASC",
-        "datasource_name": "Sales",
+        "data_source_name": "Sales",
     },
 )
 
 CASES = [
     pytest.param(
         [],
-        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.create_combo_chart,
         worksheets_combo.CreateComboChartInput,
         {
             "worksheet_name": "Combo",
-            "datasource_name": "Sales",
+            "data_source_name": "Sales",
             "dimensions": ["Nope"],
             "measure_1": "Amount",
             "measure_2": "Amount",
@@ -155,15 +155,15 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD],
-        dashboard_objects.tableau_add_dashboard_object,
-        dashboard_objects.AddDashboardObjectInput,
-        {"dashboard_name": "D", "object_type": "bogus"},
+        dashboard_items.add_dashboard_item,
+        dashboard_items.AddDashboardItemInput,
+        {"dashboard_name": "D", "item_type": "bogus"},
         None,
-        id="dashboard_object",
+        id="dashboard_item",
     ),
     pytest.param(
         [DASHBOARD],
-        actions.tableau_add_action,
+        actions.add_action,
         actions.AddActionInput,
         {
             "dashboard_name": "D",
@@ -176,15 +176,18 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD],
-        dashboard_tree.tableau_build_layout_tree,
-        dashboard_tree.BuildLayoutTreeInput,
-        {"dashboard_name": "D", "layout_tree": {"type": "vert", "children": ["x"]}},
+        dashboard_tree.modify_dashboard_layout,
+        dashboard_tree.ModifyDashboardLayoutInput,
+        {
+            "dashboard_name": "D",
+            "layout": {"type": "vertical_container", "children": ["x"]},
+        },
         None,
-        id="layout_tree",
+        id="layout",
     ),
     pytest.param(
         [REGION_FILTER],
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {**REGION_FILTER[2], "mode": "bogus"},
         None,
@@ -192,7 +195,7 @@ CASES = [
     ),
     pytest.param(
         [REGION_FILTER],
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {**REGION_FILTER[2], "filter_type": "bogus"},
         None,
@@ -200,7 +203,7 @@ CASES = [
     ),
     pytest.param(
         [REGION_FILTER, REGION_SORT],
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         {**REGION_SORT[2], "direction": "sideways"},
         None,
@@ -208,18 +211,18 @@ CASES = [
     ),
     pytest.param(
         [],
-        field_organization.tableau_add_alias,
+        field_organization.add_alias,
         field_organization.AddAliasInput,
-        {"datasource_name": "Sales", "field_name": "Region", "aliases": {"East": 1}},
+        {"data_source_name": "Sales", "field_name": "Region", "aliases": {"East": 1}},
         None,
         id="alias",
     ),
     pytest.param(
         [],
-        groups_bins.tableau_add_group,
+        groups_bins.add_group,
         groups_bins.AddGroupInput,
         {
-            "datasource_name": "Sales",
+            "data_source_name": "Sales",
             "group_name": "G",
             "field_name": "Region",
             "groups": {"North": 1},
@@ -230,113 +233,137 @@ CASES = [
     pytest.param(
         [
             (
-                worksheets_create.tableau_create_worksheet,
+                worksheets_create.create_worksheet,
                 worksheets_create.CreateWorksheetInput,
                 {
                     "worksheet_name": "WS",
-                    "datasource_name": "Sales",
+                    "data_source_name": "Sales",
                     "rows": ["Region"],
-                    "cols": ["Amount"],
+                    "columns": ["Amount"],
                 },
             )
         ],
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {
             "worksheet_name": "WS",
-            "datasource_name": "Sales",
-            "mark_type": "Bar",
-            "title": "New title",
-            "clear_rows": True,
+            "data_source_name": "Sales",
+            "columns": [],
             "add_rows": ["Nope"],
         },
         None,
-        id="modify_worksheet",
+        id="modify_shelves",
+    ),
+    pytest.param(
+        [
+            (
+                worksheets_create.create_worksheet,
+                worksheets_create.CreateWorksheetInput,
+                {
+                    "worksheet_name": "WS",
+                    "data_source_name": "Sales",
+                    "rows": ["Region"],
+                },
+            )
+        ],
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        {"worksheet_name": "WS", "rows": ["Region"]},
+        "No change: the shelves of 'WS' already look like this.",
+        id="modify_shelves-no_change",
     ),
     pytest.param(
         [DASHBOARD],
-        dashboards.tableau_modify_dashboard,
-        dashboards.ModifyDashboardInput,
-        {"dashboard_name": "D", "new_width": 640, "add_worksheet": "Nope"},
+        dashboard_items.remove_dashboard_item,
+        dashboard_items.RemoveDashboardItemInput,
+        {"dashboard_name": "D", "item_id": "Nope"},
         None,
-        id="modify_dashboard",
+        id="remove_dashboard_item",
     ),
     pytest.param(
         [],
-        sets.tableau_add_set,
+        sets.add_set,
         sets.AddSetInput,
-        {"datasource_name": "Sales", "set_name": "S", "field_name": "Region"},
+        {"data_source_name": "Sales", "set_name": "S", "field_name": "Region"},
         None,
         id="set_empty",
     ),
     pytest.param(
         [
             (
-                sets.tableau_add_set,
+                sets.add_set,
                 sets.AddSetInput,
                 {"set_name": "S", "field_name": "Region", "members": ["East"]},
             )
         ],
-        sets.tableau_modify_set,
+        sets.modify_set,
         sets.ModifySetInput,
-        {"datasource_name": "Sales", "set_name": "S", "remove_members": ["Nope"]},
+        {"data_source_name": "Sales", "set_name": "S", "remove_members": ["Nope"]},
         None,
         id="modify_set_missing_member",
     ),
     pytest.param(
         [],
-        encodings.tableau_add_encoding,
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 1",
-            "encoding_type": "bogus",
+            "mark_property": "bogus",
             "field_name": "Region",
-            "datasource_name": "Sales",
+            "data_source_name": "Sales",
         },
         None,
         id="encoding",
     ),
     pytest.param(
         [DASHBOARD, (_drop_dashboard_size, _DashboardRef, {"dashboard_name": "D"})],
-        dashboard_layout.tableau_set_dashboard_size,
-        dashboard_layout.SetDashboardDeviceInput,
+        dashboards.modify_dashboard,
+        dashboards.ModifyDashboardInput,
         {"dashboard_name": "D", "size_type": "bogus"},
         None,
         id="dashboard_size",
     ),
     pytest.param(
         [],
-        worksheets_manage.tableau_set_worksheet_size,
-        worksheets_manage.SetWorksheetSizeInput,
+        worksheets_manage.modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "fit": "bogus"},
         None,
         id="worksheet_size",
     ),
     pytest.param(
         [],
-        groups_bins.tableau_add_bin,
+        worksheets_manage.modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
+        {"worksheet_name": "sheet 1", "new_name": "Sheet 1"},
+        "No change: worksheet 'Sheet 1' already looks like this.",
+        id="modify_worksheet-no_change",
+    ),
+    pytest.param(
+        [],
+        groups_bins.add_bin,
         groups_bins.AddBinInput,
-        {"datasource_name": "Sales", "field_name": "Amount", "bin_size": float("inf")},
+        {"data_source_name": "Sales", "field_name": "Amount", "bin_size": float("inf")},
         None,
         id="bin",
     ),
     pytest.param(
         [
             (
-                themes.tableau_apply_theme,
+                themes.modify_workbook_format,
                 themes.ApplyThemeInput,
-                {"theme_name": "T", "background_color": "#000000"},
+                {"background_color": "#000000"},
             )
         ],
-        themes.tableau_apply_theme,
+        themes.modify_workbook_format,
         themes.ApplyThemeInput,
-        {"theme_name": "T"},
+        {},
         None,
         id="theme_no_settings",
     ),
     pytest.param(
         [],
-        formatting.tableau_set_axis,
+        formatting.modify_axis,
         formatting.SetAxisInput,
         {"worksheet_name": "Sheet 1"},
         None,
@@ -344,7 +371,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        formatting.tableau_set_worksheet_format,
+        formatting.modify_worksheet_format,
         formatting.SetWorksheetFormatInput,
         {"worksheet_name": "Sheet 1"},
         None,
@@ -352,23 +379,23 @@ CASES = [
     ),
     pytest.param(
         [],
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {
-            "datasource_name": "Sales",
+            "data_source_name": "Sales",
             "field_name": "Word",
             # A regex "\b" escaped only once in JSON arrives as a backspace.
             "formula": "REGEXP_MATCH([Region], '\b')",
-            "datatype": "boolean",
+            "data_type": "boolean",
         },
         None,
         id="control_char",
     ),
     pytest.param(
         [],
-        calc_fields.tableau_modify_calculated_field,
+        calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
-        {"datasource_name": "Sales", "field_name": "Region", "new_formula": "1"},
+        {"data_source_name": "Sales", "field_name": "Region", "formula": "1"},
         None,
         id="modify_calc_not_calculated",
     ),
@@ -376,7 +403,7 @@ CASES = [
 
 
 def _run(tool: Tool, model: type[BaseModel], args: dict[str, Any], path: str) -> str:
-    return asyncio.run(tool(model(filepath=path, **args)))
+    return asyncio.run(tool(model(file_path=path, **args)))
 
 
 @pytest.mark.parametrize(("setup", "tool", "model", "args", "expected"), CASES)
@@ -411,4 +438,4 @@ def test_modifying_tools_do_not_use_the_cached_tree(
         assert "_parse_workbook(" not in inspect.getsource(fn), (
             f"{name} edits the cache"
         )
-    assert len(modifying_tools) >= 61
+    assert len(modifying_tools) >= 52

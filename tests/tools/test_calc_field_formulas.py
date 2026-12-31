@@ -1,4 +1,4 @@
-"""tableau_add_calculated_field resolves its formula and gives each new field its own name."""
+"""add_calculated_field resolves its formula and gives each new field its own name."""
 
 import asyncio
 from collections.abc import Callable
@@ -12,7 +12,6 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.checks.package import package_changes
 from tableau_local_mcp.checks.run import check_file
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import groups_bins, workbook
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -61,9 +60,9 @@ Run = Callable[..., str]
 
 def _add(run_tool: Run, path: Path, name: str, formula: str, **more: Any) -> str:
     return run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=name,
         formula=formula,
         **more,
@@ -99,8 +98,8 @@ def _refused(run_tool: Run, path: Path, name: str, formula: str) -> str:
 
 def _save(path: Path) -> None:
     reply = asyncio.run(
-        workbook.tableau_save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+        workbook.save_workbook(
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=False)
         )
     )
     assert reply.startswith("Workbook saved"), reply
@@ -116,7 +115,7 @@ def test_formula_using_a_new_field_gets_its_internal_name(
         path,
         "Large order",
         'IF [Amount incl. VAT] > 1000 THEN "large" ELSE "small" END',
-        datatype="string",
+        data_type="string",
     )
 
     assert "([Calculation_Amount_incl__VAT])" in first, first
@@ -180,7 +179,7 @@ def test_names_that_sanitize_alike_get_different_internal_names(
 
 _OTHER_END = "Use a different name."
 _CALCULATED_END = (
-    "Use a different name or change its formula with tableau_modify_calculated_field."
+    "Use a different name or change its formula with modify_calculated_field."
 )
 
 
@@ -221,7 +220,7 @@ def test_field_name_in_a_string_and_a_comment_stays_unchanged(
         "// [Revenue] is not a field\n"
         "IF [amount] > 1 THEN '[Revenue]' ELSE \"[Region]\" END /* [x] */"
     )
-    _add(run_tool, path, "Label", formula, datatype="string")
+    _add(run_tool, path, "Label", formula, data_type="string")
 
     assert _formula(path, "Label") == (
         "// [Revenue] is not a field\n"
@@ -238,7 +237,7 @@ def test_parameter_and_field_of_a_second_datasource(
         path,
         "Gap",
         "[Targets].[Goal] - [Amount] * [Parameters].[Rate] + [Targets].[Target]",
-        datasource_name="demo",
+        data_source_name="demo",
     )
 
     expected = (
@@ -254,7 +253,7 @@ def test_bare_parameter_name_is_refused(
     path = sample((_DEMO, _PARAMETERS + _DEMO))
     before = _xml(path)
     with pytest.raises(ToolFailure) as exc:
-        _add(run_tool, path, "Tax", "[Amount] * [Rate]", datasource_name="demo")
+        _add(run_tool, path, "Tax", "[Amount] * [Rate]", data_source_name="demo")
     assert str(exc.value) == "[Rate] is a parameter: write [Parameters].[Rate]."
     assert _xml(path) == before
 
@@ -274,10 +273,10 @@ def test_datasource_without_physical_fields_writes_unknown_references_with_warni
 
 def _listed(run_tool: Run, path: Path, name: str) -> str:
     return run_tool(
-        cf.tableau_list_calculated_fields,
-        DatasourceSelector,
-        filepath=str(path),
-        name=name,
+        workbook.list_fields,
+        workbook.ListFieldsInput,
+        file_path=str(path),
+        field_name=name,
     )
 
 
@@ -291,17 +290,17 @@ def test_listed_formula_uses_captions_and_works_as_input(
         path,
         "Large order",
         'IF [Amount incl. VAT] > 1000 THEN "large" ELSE "small" END',
-        datatype="string",
+        data_type="string",
     )
 
     shown = 'IF [Amount incl. VAT] > 1000 THEN "large" ELSE "small" END'
     listed = _listed(run_tool, path, "Large order")
     assert listed.splitlines()[1:] == [
-        "Large order: internal [Calculation_Large_order], string",
+        "Large order: internal [Calculation_Large_order], calculated dimension, string",
         f"formula: {shown}",
     ], listed
 
-    _add(run_tool, path, "Large order again", shown, datatype="string")
+    _add(run_tool, path, "Large order again", shown, data_type="string")
     assert _formula(path, "Large order again") == _formula(path, "Large order")
 
 
@@ -311,9 +310,9 @@ def test_listed_bin_formula_uses_the_caption(
     path = sample()
     _add(run_tool, path, "Amount incl. VAT", "[Amount] * 1.19")
     run_tool(
-        groups_bins.tableau_add_bin,
+        groups_bins.add_bin,
         groups_bins.AddBinInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Amount incl. VAT",
         bin_size=100,
     )
@@ -321,7 +320,8 @@ def test_listed_bin_formula_uses_the_caption(
 
     listed = _listed(run_tool, path, "(bin)")
     assert listed.splitlines()[1:] == [
-        "Amount incl. VAT (bin): internal [Amount incl. VAT (bin)], integer, "
-        "bin of Amount incl. VAT, size 100"
+        "Amount incl. VAT (bin): internal [Amount incl. VAT (bin)], calculated "
+        "dimension, integer",
+        "bin of Amount incl. VAT, size 100",
     ], listed
     assert "[Calculation_Amount_incl__VAT]" not in listed

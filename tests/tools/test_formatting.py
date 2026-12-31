@@ -14,9 +14,9 @@ from tableau_local_mcp.tools.formatting import (
     FormatFieldInput,
     SetAxisInput,
     SetWorksheetFormatInput,
-    tableau_format_field,
-    tableau_set_axis,
-    tableau_set_worksheet_format,
+    modify_axis,
+    modify_field_format,
+    modify_worksheet_format,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -29,11 +29,11 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
     return sheet_workbook(["Amount"], ["Region"])
 
 
-def _set_axis(path: Path, **kwargs: Any) -> str:
+def _modify_axis(path: Path, **kwargs: Any) -> str:
     params = SetAxisInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **kwargs}
     )
-    reply: str = asyncio.run(tableau_set_axis(params))
+    reply: str = asyncio.run(modify_axis(params))
     return reply
 
 
@@ -60,7 +60,7 @@ def _encodings(path: Path) -> list[etree._Element]:
 def test_min_and_max_write_a_valid_space_encoding(
     workbook: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
-    _set_axis(workbook, field_name="Amount", fixed_range_min=0, fixed_range_max=100)
+    _modify_axis(workbook, field_name="Amount", fixed_range_min=0, fixed_range_max=100)
     assert schema_errors(workbook) == []
     [encoding] = _encodings(workbook)
     assert dict(encoding.items()) == {
@@ -77,7 +77,7 @@ def test_min_and_max_write_a_valid_space_encoding(
 
 
 def test_min_only_is_fixedmin(workbook: Path) -> None:
-    _set_axis(workbook, field_name="Amount", fixed_range_min=5)
+    _modify_axis(workbook, field_name="Amount", fixed_range_min=5)
     [encoding] = _encodings(workbook)
     assert encoding.get("range-type") == "fixedmin"
     assert encoding.get("min") == "5.0"
@@ -85,7 +85,7 @@ def test_min_only_is_fixedmin(workbook: Path) -> None:
 
 
 def test_max_only_is_fixedmax(workbook: Path) -> None:
-    _set_axis(workbook, field_name="Amount", fixed_range_max=5)
+    _modify_axis(workbook, field_name="Amount", fixed_range_max=5)
     [encoding] = _encodings(workbook)
     assert encoding.get("range-type") == "fixedmax"
     assert encoding.get("max") == "5.0"
@@ -93,8 +93,8 @@ def test_max_only_is_fixedmax(workbook: Path) -> None:
 
 
 def test_second_call_keeps_the_existing_min(workbook: Path) -> None:
-    _set_axis(workbook, field_name="Amount", fixed_range_min=0, fixed_range_max=100)
-    _set_axis(workbook, field_name="Amount", fixed_range_max=200)
+    _modify_axis(workbook, field_name="Amount", fixed_range_min=0, fixed_range_max=100)
+    _modify_axis(workbook, field_name="Amount", fixed_range_max=200)
     [encoding] = _encodings(workbook)
     assert encoding.get("min") == "0.0"
     assert encoding.get("max") == "200.0"
@@ -103,7 +103,7 @@ def test_second_call_keeps_the_existing_min(workbook: Path) -> None:
 
 def test_field_on_cols_gets_cols_scope(sheet_workbook: Callable[..., Path]) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
-    _set_axis(path, field_name="Amount", fixed_range_min=0, fixed_range_max=1)
+    _modify_axis(path, field_name="Amount", fixed_range_min=0, fixed_range_max=1)
     [encoding] = _encodings(path)
     assert encoding.get("scope") == "cols"
 
@@ -182,14 +182,14 @@ def test_errors_change_nothing(
         prepare(path)
     before = _dump(path)
     with pytest.raises(ToolFailure, match=message):
-        _set_axis(path, **{"title": "T", **kwargs})
+        _modify_axis(path, **{"title": "T", **kwargs})
     assert _dump(path) == before
 
 
 def test_title_with_field_goes_into_the_table_style(
     workbook: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
-    _set_axis(workbook, field_name="Amount", title="Revenue")
+    _modify_axis(workbook, field_name="Amount", title="Revenue")
     [fmt] = _axis_rule(workbook).findall("format")
     assert dict(fmt.items()) == {
         "attr": "title",
@@ -203,8 +203,8 @@ def test_title_with_field_goes_into_the_table_style(
 
 
 def test_title_without_and_with_field_are_two_formats(workbook: Path) -> None:
-    _set_axis(workbook, title="All")
-    _set_axis(workbook, field_name="Amount", title="Revenue")
+    _modify_axis(workbook, title="All")
+    _modify_axis(workbook, field_name="Amount", title="Revenue")
     formats = _axis_rule(workbook).findall("format")
     assert [(f.get("field"), f.get("value")) for f in formats] == [
         (None, "All"),
@@ -215,7 +215,7 @@ def test_title_without_and_with_field_are_two_formats(workbook: Path) -> None:
 def test_no_settings_change_nothing(workbook: Path) -> None:
     before = _dump(workbook)
     with pytest.raises(ToolFailure, match=r"^No axis changes specified\.$"):
-        _set_axis(workbook)
+        _modify_axis(workbook)
     assert _dump(workbook) == before
 
 
@@ -224,15 +224,15 @@ def test_named_tick_colour_is_an_error(workbook: Path) -> None:
     with pytest.raises(
         ToolFailure, match=r"^Color 'blue' must be #RRGGBB, such as '#FF0000'\.$"
     ):
-        _set_axis(workbook, title="T", tick_color="blue")
+        _modify_axis(workbook, title="T", tick_color="blue")
     assert _dump(workbook) == before
 
 
 def _set_format(path: Path, **kwargs: Any) -> str:
     params = SetWorksheetFormatInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **kwargs}
     )
-    reply: str = asyncio.run(tableau_set_worksheet_format(params))
+    reply: str = asyncio.run(modify_worksheet_format(params))
     return reply
 
 
@@ -252,9 +252,9 @@ def _set_format(path: Path, **kwargs: Any) -> str:
         ),
         pytest.param(
             None,
-            {"mark_transparency": 256},
-            "^Mark transparency 256 must be between 0 and 255",
-            id="transparency-above-255",
+            {"mark_opacity": 256},
+            "^Mark opacity 256 must be between 0 and 255",
+            id="opacity-above-255",
         ),
         pytest.param(None, {"row_band_color": "#EEE"}, "^Color '#EEE'", id="short-hex"),
         pytest.param(
@@ -305,7 +305,7 @@ def test_worksheet_format_writes_only_the_table_style(
         border_style="medium",
         header_font_size="11",
         header_font_color="#111111",
-        mark_transparency=200,
+        mark_opacity=200,
         mark_border_color="#000000",
         row_band_color="#EEEEEE",
     )
@@ -417,9 +417,9 @@ def test_unknown_field_is_an_error_and_adds_no_column(
         ToolFailure, match=r"^Field 'Missing' not found in datasource 'Sales'\.$"
     ):
         run_tool(
-            tableau_format_field,
+            modify_field_format,
             FormatFieldInput,
-            filepath=str(path),
+            file_path=str(path),
             field_name="Missing",
             format_string="#,##0",
         )
@@ -436,9 +436,9 @@ def test_format_lands_on_top_level_column_not_connection_column(
 ) -> None:
     path = write_twb(_TWB)
     run_tool(
-        tableau_format_field,
+        modify_field_format,
         FormatFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="amount",
         format_string="$#,##0",
     )

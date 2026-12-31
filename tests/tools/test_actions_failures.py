@@ -14,12 +14,12 @@ from tableau_local_mcp.dashboard_xml import _add_zone
 from tableau_local_mcp.tools.actions import (
     AddActionInput,
     RemoveActionInput,
-    tableau_add_action,
-    tableau_remove_action,
+    add_action,
+    remove_action,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -34,7 +34,7 @@ def _snapshot(path: Path) -> bytes:
 
 def _try_add(path: Path, **kwargs: Any) -> str:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": "A",
         "action_type": "filter",
@@ -42,7 +42,7 @@ def _try_add(path: Path, **kwargs: Any) -> str:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    reply: str = asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
+    reply: str = asyncio.run(add_action(AddActionInput.model_validate(fields)))
     return reply
 
 
@@ -155,10 +155,10 @@ def test_duplicate_action_name_is_an_error(action_workbook: Path) -> None:
 
 def test_remove_unknown_action_is_an_error(action_workbook: Path) -> None:
     params = RemoveActionInput.model_validate(
-        {"filepath": str(action_workbook), "action_name": "Nope"}
+        {"file_path": str(action_workbook), "action_name": "Nope"}
     )
     with pytest.raises(ToolFailure, match="^Action 'Nope' not found. Available: "):
-        asyncio.run(tableau_remove_action(params))
+        asyncio.run(remove_action(params))
 
 
 @pytest.mark.parametrize(
@@ -189,14 +189,14 @@ def test_targets_on_different_datasources_are_an_error(
     sales.addnext(other)
     params = CreateWorksheetInput.model_validate(
         {
-            "filepath": str(action_workbook),
+            "file_path": str(action_workbook),
             "worksheet_name": "Other",
             "rows": [],
-            "cols": ["Region"],
-            "datasource_name": "federated.other",
+            "columns": ["Region"],
+            "data_source_name": "federated.other",
         }
     )
-    reply = asyncio.run(tableau_create_worksheet(params))
+    reply = asyncio.run(create_worksheet(params))
     assert "Created worksheet" in reply, reply
     db = _root(action_workbook).find("./dashboards/dashboard[@name='Dash']")
     assert db is not None

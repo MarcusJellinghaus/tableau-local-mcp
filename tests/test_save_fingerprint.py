@@ -1,4 +1,4 @@
-"""tableau_save_workbook removes Tableau's fingerprint whenever it writes, and only then."""
+"""save_workbook removes Tableau's fingerprint whenever it writes, and only then."""
 
 import asyncio
 import os
@@ -12,7 +12,6 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.fingerprints import fingerprint_names
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.workbook_io import _check_path, _parse_file, find_fingerprints
 
@@ -21,9 +20,9 @@ _NOTE = "Tableau's fingerprint was removed."
 
 def _add_field(path: Path) -> None:
     asyncio.run(
-        calc_fields.tableau_add_calculated_field(
+        calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
-                filepath=str(path), field_name="Double Amount", formula="[Amount] * 2"
+                file_path=str(path), field_name="Double Amount", formula="[Amount] * 2"
             )
         )
     )
@@ -31,8 +30,8 @@ def _add_field(path: Path) -> None:
 
 def _save(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.tableau_save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+        workbook.save_workbook(
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=False)
         )
     )
     return result
@@ -59,7 +58,7 @@ def test_save_without_edits_writes_nothing(damage: Damage) -> None:
     path = damage(*fingerprint())
     before = path.read_bytes()
     mtime_ns = path.stat().st_mtime_ns
-    asyncio.run(workbook.tableau_list_fields(DatasourceSelector(filepath=str(path))))
+    asyncio.run(workbook.list_fields(workbook.ListFieldsInput(file_path=str(path))))
 
     reply = _save(path)
 

@@ -3,7 +3,7 @@
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.describe.sheets import _FilterValues, _read_filter
@@ -11,18 +11,18 @@ from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.field_uses import _sheet_datasource
 from tableau_local_mcp.filter_groups import _view_filters
 from tableau_local_mcp.formula_text import _split_chain
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.reply_stop import _fit, _wrap
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.worksheet_view import _readable_ref, _short_ref
 from tableau_local_mcp.xml_helpers import _ds_label
 
 
-class ListFiltersInput(BaseModel):
+class ListFiltersInput(ToolInput):
     """Input for listing all filters in a workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
     worksheet_name: str | None = Field(
         default=None,
         description="Optional: filter results to a specific worksheet.",
@@ -112,7 +112,6 @@ def _sheet_details(
 
 
 @mcp.tool(
-    name="tableau_list_filters",
     annotations=ToolAnnotations(
         title="List All Filters",
         readOnlyHint=True,
@@ -121,7 +120,7 @@ def _sheet_details(
         openWorldHint=False,
     ),
 )
-async def tableau_list_filters(params: ListFiltersInput) -> str:
+async def list_filters(params: ListFiltersInput) -> str:
     """List the worksheet and datasource filters of a workbook.
 
     Without worksheet_name: one line per filter, its owner, field, class and the
@@ -129,7 +128,7 @@ async def tableau_list_filters(params: ListFiltersInput) -> str:
     filters and those of the datasources it uses, with every value.
 
     Args:
-        params: Contains filepath and optional worksheet_name to narrow scope.
+        params: Contains file_path and optional worksheet_name to narrow scope.
 
     Returns:
         str: One line per filter, or the named sheet's filters in full.
@@ -137,7 +136,7 @@ async def tableau_list_filters(params: ListFiltersInput) -> str:
     Raises:
         ToolFailure: If the named worksheet is not found; the message says why.
     """
-    root = _parse_workbook(params.filepath).getroot()
+    root = _parse_workbook(params.file_path).getroot()
 
     ds_items = [
         (ds.get("name", ""), _ds_label(ds), filt)

@@ -2,11 +2,11 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.palette_xml import (
     _color_field,
     _palette_encoding,
@@ -18,14 +18,11 @@ from tableau_local_mcp.xml_helpers import _is_continuous
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
 
 
-class ApplyThemeInput(BaseModel):
-    """Input for tableau_apply_theme."""
+class ApplyThemeInput(ToolInput):
+    """Input for modify_workbook_format."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
-    theme_name: str = Field(
-        ..., description="Human-readable label for the theme (e.g. 'FinTech Dark')"
-    )
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
     worksheet_names: list[str] | None = Field(
         default=None,
         description="Worksheets to style. If omitted, applies to ALL worksheets.",
@@ -43,7 +40,7 @@ class ApplyThemeInput(BaseModel):
             "sheet title areas."
         ),
     )
-    text_color: str | None = Field(
+    font_color: str | None = Field(
         default=None,
         description="Text colour of cells and labels; headers and titles too without header_font_color.",
     )
@@ -57,11 +54,11 @@ class ApplyThemeInput(BaseModel):
     )
 
     # -- Fonts --
-    font_family: str | None = Field(
+    font_name: str | None = Field(
         default=None,
         description="Global font family (e.g. 'Tableau Bold', 'Inter').",
     )
-    header_font_family: str | None = Field(
+    header_font_name: str | None = Field(
         default=None,
         description="Header-specific font family override.",
     )
@@ -133,7 +130,6 @@ def _remove_format(style: etree._Element, element: str, attr: str) -> None:
 
 
 @mcp.tool(
-    name="tableau_apply_theme",
     annotations=tool_labels(
         read_only=False,
         destructive=True,
@@ -141,14 +137,16 @@ def _remove_format(style: etree._Element, element: str, attr: str) -> None:
         title="Apply Corporate Theme",
     ),
 )
-async def tableau_apply_theme(params: ApplyThemeInput) -> str:
+async def modify_workbook_format(params: ApplyThemeInput) -> str:
     """Apply colours and fonts to worksheets and, with dashboard_name, a dashboard.
 
-    Without row_band_color, rows are banded in the background colour: no visible bands.
+    Only the settings given are replaced; all others stay. Without row_band_color,
+    background_color also bands the rows in it: no visible bands. Without
+    background_color, dashboard_background_color also colours the sheet title areas.
 
     Returns:
         One line: the number of styled worksheets, the sheets mark_palette skipped
-        for lack of a color encoding, and the untargeted sheets whose palette changes
+        for lack of a field on Color, and the untargeted sheets whose palette changes
         too, as they share a targeted sheet's non-continuous colour field.
 
     Raises:
@@ -156,7 +154,7 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             colour is not valid, or mark_palette has no sheet to go on; the message
             says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     # ── Helper: upsert a <format> inside a <style-rule> ──────────
@@ -166,31 +164,32 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
         value: str,
         **extra: str,
     ) -> None:
-        """Set a <format> tag, matching by attr + any extra qualifiers.
+        """Set a <format> tag, matching by attr and exactly the extra qualifiers.
 
-        Without a ``scope`` qualifier only an unscoped format matches, so a scoped
-        one (one direction's grid lines, say) is never overwritten.
+        A narrower format (one field's, the totals', one direction's grid lines) is
+        a setting of its own and is never overwritten.
         """
-        query = f"format[@attr='{attr}']"
-        for k, v in extra.items():
-            query += f"[@{k}='{v}']"
+        props: dict[str, str] = {"attr": attr, **extra}
         fmt = next(
             (
                 f
-                for f in rule.findall(query)
-                if "scope" in extra or f.get("scope") is None
+                for f in rule.findall("format")
+                if {k: v for k, v in f.items() if k != "value"} == props
             ),
             None,
         )
         if fmt is None:
-            props: dict[str, str] = {"attr": attr, "value": value}
-            props.update(extra)
-            etree.SubElement(rule, "format", props)
+            etree.SubElement(rule, "format", {**props, "value": value})
         else:
             fmt.set("value", value)
 
     # ── Validate everything before the tree is touched ──────────
     all_ws = root.findall(".//worksheet")
+    if params.worksheet_names == []:
+        raise ToolFailure(
+            "worksheet_names is empty. Name the worksheets, or leave it out to "
+            "style all."
+        )
     if params.worksheet_names:
         known = {ws.get("name") for ws in all_ws}
         unknown = [n for n in params.worksheet_names if n not in known]
@@ -213,11 +212,11 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
 
     settings = (
         params.background_color,
-        params.text_color,
+        params.font_color,
         params.header_font_color,
         params.dashboard_background_color,
-        params.font_family,
-        params.header_font_family,
+        params.font_name,
+        params.header_font_name,
         params.border_color,
         params.row_band_color,
         params.mark_color,
@@ -228,7 +227,7 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
 
     colors = (
         params.background_color,
-        params.text_color,
+        params.font_color,
         params.header_font_color,
         params.dashboard_background_color,
         params.border_color,
@@ -255,27 +254,11 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             and not params.hide_gridlines
         ):
             raise ToolFailure(
-                "No targeted worksheet has a color encoding for mark_palette."
+                "No targeted worksheet has a field on Color for mark_palette."
             )
 
-    # ── PASS 1: Purge old color formats ──────────────────────────
-    # band-size goes with band-color: left in place, a second identical call would
-    # write the table's background after it and change the XML.
-    purge_attrs = {"background-color", "band-color", "band-size", "color"}
-    for ws in target_ws:
-        table = ws.find("table")
-        if table is None:
-            continue
-        style = table.find("style")
-        if style is None:
-            continue
-        for rule in style.findall("style-rule"):
-            for fmt in list(rule.findall("format")):
-                if fmt.get("attr") in purge_attrs:
-                    rule.remove(fmt)
-
-    # ── PASS 2: Inject new styles ────────────────────────────────
-    title_color = params.header_font_color or params.text_color
+    # ── Sheet styles: only the formats of the settings given ─────
+    title_color = params.header_font_color or params.font_color
     for ws in target_ws:
         table = ws.find("table")
         if table is None:
@@ -305,22 +288,22 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                     _set_fmt(rule, "background-color", bg, **{"data-class": "total"})
 
         # 2b) Text colour
-        if params.text_color:
+        if params.font_color:
             for el in ("cell", "pane", "label", "legend"):
-                _set_fmt(_get_rule(el), "color", params.text_color)
+                _set_fmt(_get_rule(el), "color", params.font_color)
 
         # 2c) Header text colour & font
         if title_color:
             for el in ("header", "title"):
                 _set_fmt(_get_rule(el), "color", title_color)
-        hf = params.header_font_family or params.font_family
+        hf = params.header_font_name or params.font_name
         if hf:
             for el in ("header", "title"):
                 _set_fmt(_get_rule(el), "font-family", hf)
 
         # 2d) Global font family
-        if params.font_family:
-            _set_fmt(_get_rule("worksheet"), "font-family", params.font_family)
+        if params.font_name:
+            _set_fmt(_get_rule("worksheet"), "font-family", params.font_name)
 
         # 2e) Hide gridlines
         if params.hide_gridlines:
@@ -376,14 +359,12 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             _remove_format(ds, "dashboard", "background-color")
             if title_color:
                 _set_fmt(_style_rule(ds, "dash-title"), "color", title_color)
-            else:
-                _remove_format(ds, "dash-title", "color")
         _set_fmt(_style_rule(ds, "dash-subtitle"), "background-color", title_bg)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     sheets = _count(len(target_ws), "worksheet") or "no worksheets"
     skipped = (
-        f"Sheets without a color encoding: {', '.join(no_color_sheets)}."
+        f"Sheets without a field on Color: {', '.join(no_color_sheets)}."
         if no_color_sheets
         else ""
     )

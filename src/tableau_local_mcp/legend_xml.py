@@ -39,7 +39,7 @@ def _legend_column(ws: etree._Element, legend_type: str) -> str:
         if column:
             return column
     raise ToolFailure(
-        f"Worksheet '{ws.get('name', '')}' has no {legend_type} encoding."
+        f"Worksheet '{ws.get('name', '')}' has no field on {legend_type}."
     )
 
 

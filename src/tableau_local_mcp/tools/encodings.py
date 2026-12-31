@@ -2,7 +2,7 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _board_zones_note, _remove_board_zones
@@ -10,7 +10,7 @@ from tableau_local_mcp.field_lookup import _add_dependencies, _field_info
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.legend_xml import _LEGEND_TYPES, _legend_column, _legend_type
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _reply
 from tableau_local_mcp.tooltip_refs import (
     _none_refs,
@@ -119,30 +119,29 @@ def _drop_legends(
     return labels, notes
 
 
-class AddEncodingInput(BaseModel):
+class AddEncodingInput(ToolInput):
     """Input for placing a field on an encoding shelf of a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    encoding_type: str = Field(
+    mark_property: str = Field(
         ...,
         description="color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
     )
     field_name: str = Field(
         ...,
-        description="Field to place on the encoding shelf (e.g., 'Profit', 'Category')",
+        description="Field to place on the mark property (e.g., 'Profit', 'Category')",
     )
     aggregation: str | None = Field(
         default=None,
         description="Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted. On Tooltip a dimension takes min or max, else ATTR; a measure can't take 'none'.",
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-detects from worksheet)"
     )
 
 
 @mcp.tool(
-    name="tableau_add_encoding",
     description=(
         "Put a field on a marks-card shelf of a worksheet: Color, Size, Angle (a pie's "
         "slices; needs a measure), Label, Detail, Tooltip, Shape. Detail and Tooltip hold "
@@ -150,30 +149,30 @@ class AddEncodingInput(BaseModel):
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_add_encoding(params: AddEncodingInput) -> str:
-    """Place a field on an encoding shelf of a worksheet.
+async def add_mark_property(params: AddEncodingInput) -> str:
+    """Place a field on a mark property of a worksheet.
 
     A dimension written aggregated on Tooltip replaces the field's ``none:`` there, in
     every pane, and its placeholders in the custom tooltip text, unless that ``none:``
     is on another shelf of the sheet.
 
     Returns:
-        One line: added or replaced, the encoding and the resolved field in short form
+        One line: added or replaced, the mark property and the resolved field in short form
         (``sum:Amount:qk``), plus the boards that lost the replaced field's legend
         and the datasource the tool picked among several; or a "No change" line when
         the field already is on the shelf.
 
     Raises:
-        ToolFailure: If the encoding type, aggregation, worksheet or field is not
+        ToolFailure: If the mark property, aggregation, worksheet or field is not
             valid, the angle field is not aggregated, or the field is a bin, a date
             part, a set, a group or a measure without aggregation on Tooltip, where
             Tableau draws no chart; the message says why.
     """
-    enc_type = params.encoding_type.lower()
+    enc_type = params.mark_property.lower()
     tag = _ENCODING_TAGS.get(enc_type)
     if tag is None:
         raise ToolFailure(
-            f"Invalid encoding type '{params.encoding_type}'. "
+            f"Invalid mark_property '{params.mark_property}'. "
             f"Use: {', '.join(_ENCODING_TAGS)}"
         )
     agg = params.aggregation.lower() if params.aggregation else None
@@ -182,7 +181,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
             f"Unknown aggregation '{params.aggregation}'. Use: {', '.join(_AGG_PREFIX)}"
         )
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
@@ -191,7 +190,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     if table is None or view is None:
         raise ToolFailure("No table element in worksheet.")
 
-    ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+    ds, ds_name = _find_ws_datasource(root, ws, params.data_source_name)
 
     info = _resolve_sheet_field(
         root,
@@ -270,7 +269,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     labels, repairs = _drop_legends(root, ws, tag, old_refs)
     notes = _add_dependencies(view, ds, [info])
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
 
     verb = "Replaced" if replaced else "Added"
     return _reply(
@@ -279,46 +278,45 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
         *tip_notes,
         _also("removed", [_board_zones_note(labels, "legend")]),
         *repairs,
-        _datasource_note(root, params.datasource_name, ds),
+        _datasource_note(root, params.data_source_name, ds),
     )
 
 
-class RemoveEncodingInput(BaseModel):
+class RemoveEncodingInput(ToolInput):
     """Input for clearing an encoding shelf of a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    encoding_type: str = Field(
+    mark_property: str = Field(
         ...,
         description="color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
     )
 
 
 @mcp.tool(
-    name="tableau_remove_encoding",
     description="Clear a marks-card shelf of a worksheet (Color, Size, Angle, Label, Detail, Tooltip, Shape).",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
-    """Clear an encoding shelf of a worksheet.
+async def remove_mark_property(params: RemoveEncodingInput) -> str:
+    """Clear a mark property of a worksheet.
 
     Returns:
-        One line naming the cleared encoding and the worksheet, plus the boards
+        One line naming the cleared mark property and the worksheet, plus the boards
         that lost its legend.
 
     Raises:
-        ToolFailure: If the encoding type or worksheet is not valid, or the shelf
+        ToolFailure: If the mark property or worksheet is not valid, or the shelf
             is empty; the message says why.
     """
-    enc_type = params.encoding_type.lower()
+    enc_type = params.mark_property.lower()
     tag = _ENCODING_TAGS.get(enc_type)
     if tag is None:
         raise ToolFailure(
-            f"Invalid encoding type '{params.encoding_type}'. "
+            f"Invalid mark_property '{params.mark_property}'. "
             f"Use: {', '.join(_ENCODING_TAGS)}"
         )
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
@@ -342,12 +340,12 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
 
     if not removed:
         raise ToolFailure(
-            f"No '{params.encoding_type}' encoding found on worksheet "
+            f"No field on mark property '{params.mark_property}' of worksheet "
             f"'{params.worksheet_name}'."
         )
 
     labels, repairs = _drop_legends(root, ws, tag, old_refs)
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed {enc_type} from '{params.worksheet_name}'.",
         _also("removed", [_board_zones_note(labels, "legend")]),
@@ -355,30 +353,27 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
     )
 
 
-class SetLegendInput(BaseModel):
+class SetLegendInput(ToolInput):
     """Input for showing or hiding a worksheet legend."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    legend_type: str = Field(
-        default="color", description="Legend type: 'color', 'size', 'shape'"
-    )
+    mark_property: str = Field(..., description="Legend type: 'color', 'size', 'shape'")
     visible: bool = Field(default=True, description="True to show, False to hide")
 
 
 @mcp.tool(
-    name="tableau_set_legend",
     description=(
-        "Show or hide the legend card of a worksheet's color, size or shape encoding,"
-        " on the sheet only; for a dashboard use tableau_add_dashboard_filter with"
-        " legend_type."
+        "Show or hide the legend card of a worksheet's color, size or shape mark property,"
+        " on the sheet only; for a dashboard use add_dashboard_item with"
+        " item_type 'legend'."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_set_legend(params: SetLegendInput) -> str:
-    """Show or hide the legend card of an encoding in the worksheet's window.
+async def modify_legend(params: SetLegendInput) -> str:
+    """Show or hide the legend card of a mark property in the worksheet's window.
 
-    An unknown legend type or worksheet, or a sheet without that encoding, fails
+    An unknown legend type or worksheet, or a sheet without a field there, fails
     with the ``ToolFailure`` of ``_legend_type``, ``_find_worksheet`` or
     ``_legend_column``; the message says why.
 
@@ -386,9 +381,9 @@ async def tableau_set_legend(params: SetLegendInput) -> str:
         One line naming the worksheet, or a "No change" line when the legend already is
         as asked.
     """
-    legend_type = _legend_type(params.legend_type)
+    legend_type = _legend_type(params.mark_property)
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
@@ -416,5 +411,5 @@ async def tableau_set_legend(params: SetLegendInput) -> str:
             )
         _remove_cards(matches)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Set legend on '{params.worksheet_name}'.")

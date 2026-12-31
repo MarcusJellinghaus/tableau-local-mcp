@@ -28,9 +28,9 @@ _BIN = (
     "decimals='0' formula='[Amount]' peg='0' size='10' /></column>"
 )
 
-_SET_TOOL = (sets.tableau_add_set, sets.AddSetInput)
-_GROUP_TOOL = (groups_bins.tableau_add_group, groups_bins.AddGroupInput)
-_BIN_TOOL = (groups_bins.tableau_add_bin, groups_bins.AddBinInput)
+_SET_TOOL = (sets.add_set, sets.AddSetInput)
+_GROUP_TOOL = (groups_bins.add_group, groups_bins.AddGroupInput)
+_BIN_TOOL = (groups_bins.add_bin, groups_bins.AddBinInput)
 
 
 def _set_args(name: str) -> dict[str, Any]:
@@ -101,8 +101,8 @@ def test_used_name_is_refused_and_changes_nothing(
         run_tool(
             tool,
             model,
-            filepath=str(path),
-            datasource_name="Sales",
+            file_path=str(path),
+            data_source_name="Sales",
             **_ARGS[kind](name),
         )
 
@@ -118,7 +118,7 @@ def test_set_named_like_a_field_leaves_a_single_field_of_that_name(
     path = write_twb(BASE_TWB)
 
     with pytest.raises(ToolFailure):
-        run_tool(*_SET_TOOL, filepath=str(path), **_set_args("Region"))
+        run_tool(*_SET_TOOL, file_path=str(path), **_set_args("Region"))
 
     sales = _cached(path).getroot().find(".//datasource[@name='federated.sales']")
     assert sales is not None
@@ -134,11 +134,11 @@ def test_existing_set_name_points_to_modify_set(
     path = write_twb(with_sales(set_group("S", union_filter('"West"'))))
 
     with pytest.raises(ToolFailure) as info:
-        run_tool(*_SET_TOOL, filepath=str(path), **_set_args(given))
+        run_tool(*_SET_TOOL, file_path=str(path), **_set_args(given))
 
     assert str(info.value) == (
         f"A set named '{named}' already exists in 'Sales'. "
-        "To change it, use tableau_modify_set."
+        "To change it, use modify_set."
     )
 
 
@@ -152,7 +152,7 @@ def test_name_with_brackets_is_escaped_and_passes_the_schema(
     path = write_twb(BASE_TWB)
     tool, model = _TOOLS[kind]
 
-    run_tool(tool, model, filepath=str(path), **_ARGS[kind]("Size [cm]"))
+    run_tool(tool, model, file_path=str(path), **_ARGS[kind]("Size [cm]"))
 
     found = _cached(path).getroot().findall(".//datasource/*[@caption='Size [cm]']")
     assert [e.get("name") for e in found] == ["[Size [cm]]]"]

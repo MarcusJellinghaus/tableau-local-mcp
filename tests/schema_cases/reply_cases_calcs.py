@@ -33,7 +33,7 @@ def _formula_with_parameter(reply: str) -> Call:
     match = re.search(r"\((\[[^\]]+\])\)", reply)
     assert match, reply
     return (
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {"field_name": "Scaled", "formula": f"[Amount] * [Parameters].{match[1]}"},
     )
@@ -44,9 +44,9 @@ def _encode_named(reply: str) -> Call:
     match = re.search(r"'([^']+)'", reply)
     assert match, reply
     return (
-        encodings.tableau_add_encoding,
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {"worksheet_name": "Sheet 1", "encoding_type": "color", "field_name": match[1]},
+        {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": match[1]},
     )
 
 
@@ -55,14 +55,14 @@ def _modify_named_set(reply: str) -> Call:
     match = re.search(r"'([^']+)'", reply)
     assert match, reply
     return (
-        sets.tableau_modify_set,
+        sets.modify_set,
         sets.ModifySetInput,
         {"set_name": match[1], "add_members": ["North"]},
     )
 
 
 _MANUAL_SET: Call = (
-    sets.tableau_add_set,
+    sets.add_set,
     sets.AddSetInput,
     {"set_name": "S", "field_name": "Region", "members": ["East", "West"]},
 )
@@ -70,7 +70,7 @@ _MANUAL_SET: Call = (
 REPLY_CASES_CALCS = [
     ReplyCase(
         "add_calculated_field-internal_name",
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {"field_name": "Double", "formula": "[Amount] * 2"},
         expect=("Added calculated field 'Double' ([Calculation_Double]).",),
@@ -79,10 +79,10 @@ REPLY_CASES_CALCS = [
     ),
     ReplyCase(
         "add_calculated_field-warning",
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {
-            "datasource_name": "Published",
+            "data_source_name": "Published",
             "field_name": "Twice",
             "formula": "[Profit] * [Sales]",
         },
@@ -95,13 +95,29 @@ REPLY_CASES_CALCS = [
         absent=("\n", "**"),
     ),
     ReplyCase(
+        "add_calculated_field-compute_using_warning",
+        calc_fields.add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
+        {
+            "field_name": "Double",
+            "formula": "[Amount] * 2",
+            "compute_using": ["Region"],
+        },
+        expect=(
+            "Added calculated field 'Double' ([Calculation_Double]). Warning: "
+            "compute_using has no effect unless the formula, or a field it uses, is "
+            "a table calculation.",
+        ),
+        absent=("\n", "saved"),
+    ),
+    ReplyCase(
         "modify_calculated_field-old_formula_and_type",
-        calc_fields.tableau_modify_calculated_field,
+        calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
         {
             "field_name": "Profit Ratio",
-            "new_formula": "INT(SUM([Amount]))",
-            "new_datatype": "integer",
+            "formula": "INT(SUM([Amount]))",
+            "data_type": "integer",
         },
         expect=(
             "Changed calculated field 'Profit Ratio'. Old formula: SUM([Amount]). "
@@ -111,34 +127,46 @@ REPLY_CASES_CALCS = [
     ),
     ReplyCase(
         "modify_calculated_field-same_type",
-        calc_fields.tableau_modify_calculated_field,
+        calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
-        {"field_name": "Profit Ratio", "new_formula": "AVG([Amount])"},
+        {"field_name": "Profit Ratio", "formula": "AVG([Amount])"},
         expect=(
             "Changed calculated field 'Profit Ratio'. Old formula: SUM([Amount]).",
         ),
         absent=("Type", "AVG("),
     ),
     ReplyCase(
+        "modify_calculated_field-compute_using_alone",
+        calc_fields.modify_calculated_field,
+        calc_fields.ModifyCalculatedFieldInput,
+        {"field_name": "Profit Ratio", "compute_using": ["Region"]},
+        expect=(
+            "Changed calculated field 'Profit Ratio'. Compute using set: Region. "
+            "Warning: compute_using has no effect unless the formula, or a field it "
+            "uses, is a table calculation.",
+        ),
+        absent=("Old formula", "saved"),
+    ),
+    ReplyCase(
         "add_parameter-internal_name",
-        parameters.tableau_add_parameter,
+        parameters.add_parameter,
         parameters.AddParameterInput,
-        {"param_name": "Limit", "datatype": "integer", "current_value": "5"},
+        {"parameter_name": "Limit", "data_type": "integer", "current_value": "5"},
         expect=("Added parameter 'Limit' ([Parameter 2]).",),
         absent=("integer", "range", "saved"),
         then=_formula_with_parameter,
     ),
     ReplyCase(
         "modify_parameter-name_only",
-        parameters.tableau_modify_parameter,
+        parameters.modify_parameter,
         parameters.ModifyParameterInput,
-        {"param_name": "threshold", "new_value": "42"},
+        {"parameter_name": "threshold", "current_value": "42"},
         expect=("Modified parameter 'Threshold'.",),
         absent=("42", "saved"),
     ),
     ReplyCase(
         "add_bin-generated_name",
-        groups_bins.tableau_add_bin,
+        groups_bins.add_bin,
         groups_bins.AddBinInput,
         {"field_name": "amount", "bin_size": 100},
         expect=("Added bin 'Amount (bin)'.",),
@@ -147,7 +175,7 @@ REPLY_CASES_CALCS = [
     ),
     ReplyCase(
         "add_group-name",
-        groups_bins.tableau_add_group,
+        groups_bins.add_group,
         groups_bins.AddGroupInput,
         {"group_name": "G", "field_name": "Region", "groups": {"N": ["North"]}},
         expect=("Added group 'G'.",),
@@ -156,7 +184,7 @@ REPLY_CASES_CALCS = [
     ),
     ReplyCase(
         "add_set-name",
-        sets.tableau_add_set,
+        sets.add_set,
         sets.AddSetInput,
         {"set_name": "S", "field_name": "Region", "members": ["East", "West"]},
         expect=("Added set 'S'.",),
@@ -165,7 +193,7 @@ REPLY_CASES_CALCS = [
     ),
     ReplyCase(
         "modify_set-added_and_removed",
-        sets.tableau_modify_set,
+        sets.modify_set,
         sets.ModifySetInput,
         {"set_name": "s", "add_members": ["North"], "remove_members": ["East"]},
         setup=(_MANUAL_SET,),
@@ -174,7 +202,7 @@ REPLY_CASES_CALCS = [
     ),
     ReplyCase(
         "modify_set-already_held",
-        sets.tableau_modify_set,
+        sets.modify_set,
         sets.ModifySetInput,
         {"set_name": "S", "add_members": ["North", "East"]},
         setup=(_MANUAL_SET,),
@@ -182,7 +210,7 @@ REPLY_CASES_CALCS = [
     ),
     ReplyCase(
         "modify_set-no_change",
-        sets.tableau_modify_set,
+        sets.modify_set,
         sets.ModifySetInput,
         {"set_name": "S", "add_members": ["East"]},
         setup=(_MANUAL_SET,),
@@ -191,20 +219,20 @@ REPLY_CASES_CALCS = [
     ),
     ReplyCase(
         "modify_set-same_members",
-        sets.tableau_modify_set,
+        sets.modify_set,
         sets.ModifySetInput,
-        {"set_name": "S", "new_members": ["West", "East"]},
+        {"set_name": "S", "members": ["West", "East"]},
         setup=(_MANUAL_SET,),
         expect=("No change: set 'S' already has these members.",),
     ),
     ReplyCase(
         "modify_set-top_n_no_change",
-        sets.tableau_modify_set,
+        sets.modify_set,
         sets.ModifySetInput,
-        {"set_name": "Top", "new_top_n": 5},
+        {"set_name": "Top", "top_n": 5},
         setup=(
             (
-                sets.tableau_add_set,
+                sets.add_set,
                 sets.AddSetInput,
                 {
                     "set_name": "Top",

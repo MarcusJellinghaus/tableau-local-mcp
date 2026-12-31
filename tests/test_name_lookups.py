@@ -14,7 +14,6 @@ from tableau_local_mcp.tools import (
     dashboards,
     worksheets_create,
     worksheets_manage,
-    worksheets_modify,
 )
 
 WORKBOOK = """<?xml version='1.0' encoding='utf-8'?>
@@ -48,35 +47,35 @@ def workbook_path(tmp_path: Path) -> Path:
     "tool, model, args, missing",
     [
         pytest.param(
-            worksheets_create.tableau_duplicate_worksheet,
+            worksheets_create.duplicate_worksheet,
             worksheets_create.DuplicateWorksheetInput,
-            {"source_worksheet": "Nope", "new_name": "Copy"},
+            {"worksheet_name": "Nope", "new_name": "Copy"},
             "Nope",
             id="duplicate",
         ),
         pytest.param(
-            worksheets_modify.tableau_modify_worksheet,
-            worksheets_modify.ModifyWorksheetInput,
-            {"worksheet_name": "Nope"},
+            worksheets_manage.modify_worksheet,
+            worksheets_manage.ModifyWorksheetInput,
+            {"worksheet_name": "Nope", "mark_type": "Bar"},
             "Nope",
             id="modify",
         ),
         pytest.param(
-            worksheets_manage.tableau_remove_worksheet,
+            worksheets_manage.remove_worksheet,
             worksheets_manage.RemoveWorksheetInput,
             {"worksheet_name": "Nope"},
             "Nope",
             id="remove",
         ),
         pytest.param(
-            dashboards.tableau_create_dashboard,
+            dashboards.create_dashboard,
             dashboards.CreateDashboardInput,
             {"dashboard_name": "New", "worksheets": [{"worksheet_name": "Nope"}]},
             "Nope",
             id="dashboard",
         ),
         pytest.param(
-            dashboards.tableau_create_dashboard,
+            dashboards.create_dashboard,
             dashboards.CreateDashboardInput,
             {"dashboard_name": "New", "worksheets": [{"worksheet_name": "?"}]},
             "?",
@@ -87,7 +86,7 @@ def workbook_path(tmp_path: Path) -> Path:
 def test_not_found_lists_nameless_worksheet(
     workbook_path: Path, tool: Any, model: Any, args: dict[str, Any], missing: str
 ) -> None:
-    params = model(filepath=str(workbook_path), **args)
+    params = model(file_path=str(workbook_path), **args)
     not_found = re.escape(f"Worksheet '{missing}' not found.")
 
     with pytest.raises(ToolFailure, match=f"^{not_found}") as caught:
@@ -99,29 +98,29 @@ def test_not_found_lists_nameless_worksheet(
     "tool, model, args, expected, fails",
     [
         pytest.param(
-            annotations.tableau_add_totals,
+            annotations.add_totals,
             annotations.AddTotalsInput,
-            {"worksheet_name": "O'Brien", "row_totals": True},
-            "Grand totals on 'O'Brien': rows on, columns off.",
+            {"worksheet_name": "O'Brien", "row_grand_totals": True},
+            "Grand totals on 'O'Brien': rows on.",
             False,
             id="totals",
         ),
         pytest.param(
-            annotations.tableau_add_totals,
+            annotations.add_totals,
             annotations.AddTotalsInput,
-            {"worksheet_name": "Nobody's"},
+            {"worksheet_name": "Nobody's", "row_grand_totals": True},
             "Worksheet 'Nobody's' not found.",
             True,
             id="totals-unknown",
         ),
         pytest.param(
-            dashboard_tree.tableau_build_layout_tree,
-            dashboard_tree.BuildLayoutTreeInput,
+            dashboard_tree.modify_dashboard_layout,
+            dashboard_tree.ModifyDashboardLayoutInput,
             {
                 "dashboard_name": "Bob's View",
-                "layout_tree": {
-                    "type": "vert",
-                    "children": [{"type": "worksheet", "name": "Sheet 1"}],
+                "layout": {
+                    "type": "vertical_container",
+                    "children": [{"type": "worksheet", "worksheet_name": "Sheet 1"}],
                 },
             },
             "Built layout of 'Bob's View'.",
@@ -129,9 +128,9 @@ def test_not_found_lists_nameless_worksheet(
             id="layout",
         ),
         pytest.param(
-            dashboard_tree.tableau_build_layout_tree,
-            dashboard_tree.BuildLayoutTreeInput,
-            {"dashboard_name": "Nobody's", "layout_tree": {"type": "vert"}},
+            dashboard_tree.modify_dashboard_layout,
+            dashboard_tree.ModifyDashboardLayoutInput,
+            {"dashboard_name": "Nobody's", "layout": {"type": "vertical_container"}},
             "Dashboard 'Nobody's' not found.",
             True,
             id="layout-unknown",
@@ -146,7 +145,7 @@ def test_name_with_apostrophe(
     expected: str,
     fails: bool,
 ) -> None:
-    params = model(filepath=str(workbook_path), **args)
+    params = model(file_path=str(workbook_path), **args)
 
     if fails:
         with pytest.raises(ToolFailure, match=f"^{re.escape(expected)}"):

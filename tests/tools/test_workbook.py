@@ -13,7 +13,6 @@ from schema_cases.schema_case import COPIES_TWB
 
 from tableau_local_mcp.checks.package import package_changes
 from tableau_local_mcp.checks.run import check_file
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, formatting
 from tableau_local_mcp.tools import workbook as wb
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -75,15 +74,13 @@ def test_edit_and_save_under_an_upper_case_extension(
     shutil.copy(_SAMPLE, original)
 
     run_tool(
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
-        filepath="UPPER.TWBX",
+        file_path="UPPER.TWBX",
         field_name="Double",
         formula="[Amount] * 2",
     )
-    reply = run_tool(
-        wb.tableau_save_workbook, wb.SaveWorkbookInput, filepath="UPPER.TWBX"
-    )
+    reply = run_tool(wb.save_workbook, wb.SaveWorkbookInput, file_path="UPPER.TWBX")
 
     assert reply.startswith("Workbook saved"), reply
     assert check_file(path) == []
@@ -92,24 +89,24 @@ def test_edit_and_save_under_an_upper_case_extension(
 
 def _amount_details(run_tool: Callable[..., str], path: Path) -> str:
     reply = run_tool(
-        wb.tableau_list_fields,
-        DatasourceSelector,
-        filepath=str(path),
-        datasource_name="Sales",
-        name="Amount",
+        wb.list_fields,
+        wb.ListFieldsInput,
+        file_path=str(path),
+        data_source_name="Sales",
+        field_name="Amount",
     )
     return next(line for line in reply.splitlines() if line.startswith("Amount:"))
 
 
-def test_list_fields_shows_the_format_written_by_format_field(
+def test_list_fields_shows_the_format_written_by_modify_field_format(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWB)
     run_tool(
-        formatting.tableau_format_field,
+        formatting.modify_field_format,
         formatting.FormatFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name="Amount",
         format_string="$#,##0",
     )
@@ -145,10 +142,10 @@ def test_list_fields_skips_copies_and_keeps_connection_columns(
     path = write_twb(COPIES_TWB)
 
     reply = run_tool(
-        wb.tableau_list_fields,
-        DatasourceSelector,
-        filepath=str(path),
-        datasource_name="Sales",
+        wb.list_fields,
+        wb.ListFieldsInput,
+        file_path=str(path),
+        data_source_name="Sales",
     )
 
     assert reply.splitlines() == [
@@ -181,11 +178,11 @@ def test_modify_connection_refuses_several_named_connections(
 
     with pytest.raises(ToolFailure, match="several connections: Orders, excel.2"):
         run_tool(
-            wb.tableau_modify_connection,
+            wb.modify_connection,
             wb.ModifyConnectionInput,
-            filepath=str(path),
-            datasource_name="Sales",
-            filename="c.csv",
+            file_path=str(path),
+            data_source_name="Sales",
+            file_name="c.csv",
         )
 
     assert etree.tostring(_parse_workbook(str(path))) == before
@@ -211,11 +208,11 @@ def test_modify_connection_refusal_hides_secret_caption(
         ToolFailure, match="several connections: textscan.1, excel.2"
     ) as failure:
         run_tool(
-            wb.tableau_modify_connection,
+            wb.modify_connection,
             wb.ModifyConnectionInput,
-            filepath=str(path),
-            datasource_name="Sales",
-            filename="c.csv",
+            file_path=str(path),
+            data_source_name="Sales",
+            file_name="c.csv",
         )
 
     assert "marker" not in str(failure.value), failure.value
@@ -230,10 +227,10 @@ def test_modify_connection_without_changes_is_a_failure(
 
     with pytest.raises(ToolFailure, match="No changes specified"):
         run_tool(
-            wb.tableau_modify_connection,
+            wb.modify_connection,
             wb.ModifyConnectionInput,
-            filepath=str(path),
-            datasource_name="Sales",
+            file_path=str(path),
+            data_source_name="Sales",
         )
 
     assert etree.tostring(_parse_workbook(str(path))) == before
@@ -242,12 +239,12 @@ def test_modify_connection_without_changes_is_a_failure(
 @pytest.mark.parametrize(
     ("tool", "model", "fields"),
     [
-        (wb.tableau_list_fields, DatasourceSelector, {}),
-        (wb.tableau_modify_connection, wb.ModifyConnectionInput, {"server": "s"}),
+        (wb.list_fields, wb.ListFieldsInput, {}),
+        (wb.modify_connection, wb.ModifyConnectionInput, {"server": "s"}),
         (
-            wb.tableau_set_datasource_caption,
+            wb.modify_data_source,
             wb.SetDatasourceCaptionInput,
-            {"new_caption": "X"},
+            {"new_name": "X"},
         ),
     ],
 )
@@ -261,7 +258,7 @@ def test_unknown_datasource_is_a_failure(
     path = write_twb(_TWB)
 
     with pytest.raises(ToolFailure, match="'Nope' not found"):
-        run_tool(tool, model, filepath=str(path), datasource_name="Nope", **fields)
+        run_tool(tool, model, file_path=str(path), data_source_name="Nope", **fields)
 
 
 def _modify(
@@ -274,10 +271,10 @@ def _modify(
     assert connection in twb
     path = write_twb(twb)
     return run_tool(
-        wb.tableau_modify_connection,
+        wb.modify_connection,
         wb.ModifyConnectionInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         **changes,
     )
 
@@ -290,7 +287,7 @@ def test_modify_connection_reply_hides_user_name_and_folders(
         run_tool,
         _SECRET_CONNECTION,
         username="marker2",
-        filename="D:\\marker2\\b.csv",
+        file_name="D:\\marker2\\b.csv",
     )
 
     assert reply == (
@@ -304,7 +301,7 @@ def test_modify_connection_path_that_cuts_to_nothing_is_only_named(
 ) -> None:
     connection = "<connection class='textscan' filename='C:\\Users\\folder\\' />"
 
-    reply = _modify(write_twb, run_tool, connection, filename="b.csv")
+    reply = _modify(write_twb, run_tool, connection, file_name="b.csv")
 
     assert reply == "Modified connection of 'Sales': filename changed.", reply
 
@@ -330,10 +327,10 @@ def test_modify_connection_reply_hides_embedded_secrets(
     path = write_twb(twb)
 
     reply = run_tool(
-        wb.tableau_modify_connection,
+        wb.modify_connection,
         wb.ModifyConnectionInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         server="postgresql://u:marker@host",
     )
 

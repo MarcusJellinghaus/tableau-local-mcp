@@ -1,4 +1,4 @@
-"""Tests for the direction ``tableau_add_sort`` stores on a manual order."""
+"""Tests for the direction ``add_sort`` stores on a manual order."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -47,9 +47,9 @@ def _sort_elem(path: Path) -> etree._Element:
 
 def _add(run_tool: Callable[..., str], path: Path, **fields: object) -> None:
     run_tool(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         **fields,

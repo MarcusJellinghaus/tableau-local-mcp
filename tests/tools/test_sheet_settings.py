@@ -1,4 +1,4 @@
-"""tableau_describe_workbook with a name: the settings of a worksheet."""
+"""describe_workbook with a name: the settings of a worksheet."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -10,27 +10,27 @@ from tableau_local_mcp import state
 from tableau_local_mcp.reply_stop import LINE_CHARS
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
-    tableau_add_reference_line,
+    add_reference_line,
+)
+from tableau_local_mcp.tools.calc_fields import (
+    AddCalculatedFieldInput,
+    add_calculated_field,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
     SetLegendInput,
-    tableau_add_encoding,
-    tableau_set_legend,
+    add_mark_property,
+    modify_legend,
 )
-from tableau_local_mcp.tools.field_organization import (
-    AddTableCalculationInput,
-    tableau_add_table_calculation,
-)
-from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
-from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
+from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
+from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -41,19 +41,19 @@ def _lines(
     run_tool: Callable[..., str], path: Path, sheet: str = "Sheet 1"
 ) -> list[str]:
     reply = run_tool(
-        tableau_describe_workbook,
+        describe_workbook,
         DescribeWorkbookInput,
-        filepath=str(path),
-        name=sheet,
+        file_path=str(path),
+        sheet_name=sheet,
     )
     return reply.split("\n")
 
 
 def _sort(run_tool: Callable[..., str], path: Path, **fields: object) -> None:
     reply = run_tool(
-        tableau_add_sort,
+        add_sort,
         AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         **fields,
@@ -91,9 +91,9 @@ def test_reference_line_shows_its_label_text(
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
-        tableau_add_reference_line,
+        add_reference_line,
         AddReferenceLineInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         axis_field="Amount",
         label_text="Target",
@@ -142,9 +142,9 @@ def test_long_manual_order_wraps(
 
 def _axis(run_tool: Callable[..., str], path: Path, **fields: object) -> None:
     reply = run_tool(
-        tableau_set_axis,
+        modify_axis,
         SetAxisInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         **fields,
     )
@@ -193,11 +193,11 @@ def test_axis_without_title_or_range_keeps_the_details(
 
 def _legend(run_tool: Callable[..., str], path: Path, visible: bool) -> None:
     reply = run_tool(
-        tableau_set_legend,
+        modify_legend,
         SetLegendInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        legend_type="color",
+        mark_property="color",
         visible=visible,
     )
     assert reply.startswith(("Set legend", "No change")), reply
@@ -208,11 +208,11 @@ def test_legend_hidden_then_shown_is_read_back(
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type="color",
+        mark_property="color",
         field_name="Region",
     )
     assert added.startswith("Added"), added
@@ -227,32 +227,32 @@ def test_legend_hidden_then_shown_is_read_back(
 
 
 @pytest.mark.parametrize(
-    ("addressing", "using"),
-    [("Region", "Region"), ("Region, Order Date", "Region, Order Date")],
+    ("compute_using", "using"),
+    [(["Region"], "Region"), (["Region", "Order Date"], "Region, Order Date")],
 )
 def test_table_calculation_on_a_sheet_shows_its_compute_using(
     sheet_workbook: Callable[..., Path],
     run_tool: Callable[..., str],
-    addressing: str,
+    compute_using: list[str],
     using: str,
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
-        tableau_add_table_calculation,
-        AddTableCalculationInput,
-        filepath=str(path),
+        add_calculated_field,
+        AddCalculatedFieldInput,
+        file_path=str(path),
         field_name="Running Total",
         formula="RUNNING_SUM(SUM([Amount]))",
-        addressing=addressing,
+        compute_using=compute_using,
     )
     internal = added.split("(", 1)[1].split(")", 1)[0].strip("[]")
     created = run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Region"],
-        cols=["Running Total"],
+        columns=["Running Total"],
     )
     assert "Created worksheet" in created, created
 
@@ -266,21 +266,21 @@ def test_compute_using_set_on_the_sheet_wins_over_the_field_default(
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
-        tableau_add_table_calculation,
-        AddTableCalculationInput,
-        filepath=str(path),
+        add_calculated_field,
+        AddCalculatedFieldInput,
+        file_path=str(path),
         field_name="Running Total",
         formula="RUNNING_SUM(SUM([Amount]))",
-        addressing="Region",
+        compute_using=["Region"],
     )
     internal = added.split("(", 1)[1].split(")", 1)[0].strip("[]")
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Region"],
-        cols=["Running Total"],
+        columns=["Running Total"],
     )
     # As Tableau writes Compute Using edited on the sheet: on the field's instance
     root = state.context.workbooks[_check_path(str(path))].getroot()

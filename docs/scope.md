@@ -22,7 +22,7 @@ Creating a workbook from a CSV file writes its first extract; refreshing extract
 
 ## Naming convention
 
-These rules apply to new tools and parameters. Until #245, a new tool keeps the prefix `tableau_`, and an input that already exists elsewhere keeps today's name (`filepath`, `datasource_name`). Verbs and new words follow the convention at once.
+These rules apply to all tools and parameters.
 
 A tool is called `<verb>_<thing>`, without a prefix: clients already add the server name.
 
@@ -61,5 +61,5 @@ Users ask in Tableau's words, and XML names can mislead: a set is stored as `gro
 
 ## SQL queries
 
-`tableau_query_hyper` stays, but off by default: it goes beyond this scope and is
+`query_extract` stays, but off by default: it goes beyond this scope and is
 for users who switch it on themselves with `--allow-sql-queries`.

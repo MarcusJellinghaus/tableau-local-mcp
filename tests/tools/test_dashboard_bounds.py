@@ -11,29 +11,21 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardDeviceInput,
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
-    tableau_set_dashboard_size,
-)
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardContainerInput,
-    AddDashboardFilterInput,
-    AddDashboardObjectInput,
-    tableau_add_dashboard_container,
-    tableau_add_dashboard_filter,
-    tableau_add_dashboard_object,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    ModifyDashboardItemInput,
+    add_dashboard_item,
+    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
+    modify_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -57,9 +49,9 @@ def _no_setup(path: Path, run_tool: RunTool) -> None:
 
 def _region_filter(path: Path, run_tool: RunTool) -> None:
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         filter_type="categorical",
@@ -69,25 +61,32 @@ def _region_filter(path: Path, run_tool: RunTool) -> None:
 
 ZONE_TOOLS = [
     pytest.param(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
-        {"object_type": "blank"},
+        add_dashboard_item,
+        AddDashboardItemInput,
+        {"item_type": "blank"},
         _no_setup,
         id="object",
     ),
     pytest.param(
-        tableau_add_dashboard_container,
-        AddDashboardContainerInput,
-        {"container_type": "vertical"},
+        add_dashboard_item,
+        AddDashboardItemInput,
+        {"item_type": "vertical_container"},
         _no_setup,
         id="container",
     ),
     pytest.param(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
-        {"worksheet_name": "Sheet 1", "field_name": "Region"},
+        add_dashboard_item,
+        AddDashboardItemInput,
+        {"item_type": "filter", "worksheet_name": "Sheet 1", "field_name": "Region"},
         _region_filter,
         id="filter",
+    ),
+    pytest.param(
+        add_dashboard_item,
+        AddDashboardItemInput,
+        {"item_type": "worksheet", "worksheet_name": "Sheet 1"},
+        _no_setup,
+        id="worksheet",
     ),
 ]
 
@@ -102,7 +101,9 @@ def _add(
     extra: dict[str, Any],
     **box: int,
 ) -> str:
-    return run_tool(tool, model, filepath=str(path), dashboard_name="D", **extra, **box)
+    return run_tool(
+        tool, model, file_path=str(path), dashboard_name="D", **extra, **box
+    )
 
 
 @pytest.mark.parametrize(("tool", "model", "extra", "setup"), ZONE_TOOLS)
@@ -180,7 +181,7 @@ def test_zone_over_the_edge_gets_a_note(
     reply = _add(dashboard_workbook, run_tool, tool, model, extra, **box)
 
     zone_id = _newest_zone(dashboard_workbook).get("id")
-    assert f"Zone {zone_id} " in reply
+    assert f"Item {zone_id} " in reply
     assert note in reply
 
 
@@ -205,9 +206,9 @@ def floating_workbook(sheet_workbook: Callable[..., Path], run_tool: RunTool) ->
     """A 26.3 workbook with Sheet 1 floating on dashboard "D", outside any container."""
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         layout="custom",
@@ -217,11 +218,11 @@ def floating_workbook(sheet_workbook: Callable[..., Path], run_tool: RunTool) ->
 
 def _move(path: Path, run_tool: RunTool, **box: int) -> str:
     return run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
-        filepath=str(path),
+        modify_dashboard_item,
+        ModifyDashboardItemInput,
+        file_path=str(path),
         dashboard_name="D",
-        zone_name="Sheet 1",
+        item_name="Sheet 1",
         **box,
     )
 
@@ -282,9 +283,9 @@ def test_layout_inside_the_dashboard_gets_no_note(
 
 def _resize(path: Path, run_tool: RunTool, size_type: str, **sizes: int) -> str:
     return run_tool(
-        tableau_set_dashboard_size,
-        SetDashboardDeviceInput,
-        filepath=str(path),
+        modify_dashboard,
+        ModifyDashboardInput,
+        file_path=str(path),
         dashboard_name="D",
         size_type=size_type,
         **sizes,
@@ -357,14 +358,6 @@ def test_range_size_at_the_limits_is_written(
     assert attrs["maxwidth"] == attrs["maxheight"] == "2147483647"
 
 
-def test_automatic_size_ignores_the_width(
-    dashboard_workbook: Path, run_tool: RunTool
-) -> None:
-    _resize(dashboard_workbook, run_tool, "automatic", width=-1)
-
-    assert _size_attrs(dashboard_workbook)["sizing-mode"] == "automatic"
-
-
 def _create(path: Path, run_tool: RunTool, **fields: Any) -> str:
     """Create dashboard "New" with Sheet 1; ``sheet`` adds to its placement.
 
@@ -373,9 +366,9 @@ def _create(path: Path, run_tool: RunTool, **fields: Any) -> str:
     sheet: dict[str, Any] = {"worksheet_name": "Sheet 1", **fields.pop("sheet", {})}
     fields.setdefault("layout", "custom")
     return run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="New",
         worksheets=[sheet],
         **fields,
@@ -490,9 +483,9 @@ def test_create_vertical_layout_ignores_sheet_positions(
 
 def _modify(path: Path, run_tool: RunTool, **fields: Any) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         **fields,
     )
@@ -501,10 +494,10 @@ def _modify(path: Path, run_tool: RunTool, **fields: Any) -> str:
 @pytest.mark.parametrize(
     ("sizes", "name", "value"),
     [
-        ({"new_width": -1}, "new_width", -1),
-        ({"new_width": 0}, "new_width", 0),
-        ({"new_height": 0}, "new_height", 0),
-        ({"new_width": 2147483648}, "new_width", 2147483648),
+        ({"width": -1}, "width", -1),
+        ({"width": 0}, "width", 0),
+        ({"height": 0}, "height", 0),
+        ({"width": 2147483648}, "width", 2147483648),
     ],
 )
 def test_modify_size_out_of_range_is_refused(
@@ -523,72 +516,32 @@ def test_modify_size_out_of_range_is_refused(
     assert _xml(dashboard_workbook) == before
 
 
-@pytest.mark.parametrize(
-    ("name", "value", "low"),
-    [
-        ("add_ws_w", -5, 1),
-        ("add_ws_w", 0, 1),
-        ("add_ws_x", -1, 0),
-        ("add_ws_h", 100001, 1),
-    ],
-)
-def test_modify_added_worksheet_out_of_range_is_refused(
-    dashboard_workbook: Path, run_tool: RunTool, name: str, value: int, low: int
-) -> None:
-    before = _xml(dashboard_workbook)
-
-    message = f"{name} is {value}; it must be {low} to 100000."
-    with pytest.raises(ToolFailure, match=re.escape(message)):
-        _modify(dashboard_workbook, run_tool, add_worksheet="Sheet 1", **{name: value})
-
-    assert _xml(dashboard_workbook) == before
-
-
 def test_modify_size_at_the_limits_succeeds(
     dashboard_workbook: Path, run_tool: RunTool
 ) -> None:
-    _modify(dashboard_workbook, run_tool, new_width=1, new_height=2147483647)
+    _modify(dashboard_workbook, run_tool, width=1, height=2147483647)
 
     attrs = _size_attrs(dashboard_workbook)
     assert attrs["maxwidth"] == "1"
     assert attrs["maxheight"] == "2147483647"
 
 
-@pytest.mark.parametrize("box", [(0, 0, 1, 1), (100000, 100000, 100000, 100000)])
-def test_modify_added_worksheet_at_the_limits_is_written(
-    dashboard_workbook: Path, run_tool: RunTool, box: tuple[int, int, int, int]
-) -> None:
-    x, y, w, h = box
-
-    _modify(
-        dashboard_workbook,
-        run_tool,
-        add_worksheet="Sheet 1",
-        add_ws_x=x,
-        add_ws_y=y,
-        add_ws_w=w,
-        add_ws_h=h,
-    )
-
-    zone = _newest_zone(dashboard_workbook)
-    assert tuple(zone.get(k) for k in "xywh") == tuple(str(v) for v in box)
-
-
 @pytest.mark.parametrize(
     ("box", "note"),
-    [({"add_ws_x": 10000}, "right edge"), ({"add_ws_y": 60000}, "bottom edge")],
+    [({"x": 10000}, "right edge"), ({"y": 60000}, "bottom edge")],
 )
-def test_modify_added_worksheet_over_the_edge_gets_a_note(
+def test_worksheet_at_its_default_size_over_the_edge_gets_a_note(
     dashboard_workbook: Path, run_tool: RunTool, box: dict[str, int], note: str
 ) -> None:
-    reply = _modify(dashboard_workbook, run_tool, add_worksheet="Sheet 1", **box)
+    """A worksheet is 100000 wide and 50000 high unless w or h is given."""
+    reply = run_tool(
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(dashboard_workbook),
+        dashboard_name="D",
+        item_type="worksheet",
+        worksheet_name="Sheet 1",
+        **box,
+    )
 
     assert note in reply
-
-
-def test_modify_without_added_worksheet_ignores_its_values(
-    dashboard_workbook: Path, run_tool: RunTool
-) -> None:
-    reply = _modify(dashboard_workbook, run_tool, add_ws_w=-5, title="T")
-
-    assert "reaches over" not in reply

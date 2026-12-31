@@ -1,4 +1,4 @@
-"""tableau_build_layout_tree: the title and parameter nodes, the lost-title warning."""
+"""modify_dashboard_layout: the title and parameter nodes, the lost-title warning."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -12,16 +12,16 @@ from tableau_local_mcp import state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
+    modify_dashboard,
 )
-from tableau_local_mcp.tools.parameters import AddParameterInput, tableau_add_parameter
+from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -31,7 +31,7 @@ _LOST_TITLE = (
     "The old layout had a title; the new one has none, so the title isn't shown."
     " Add a {'type': 'title'} node to show it."
 )
-_SHEET = {"type": "worksheet", "name": "Sheet 1"}
+_SHEET = {"type": "worksheet", "worksheet_name": "Sheet 1"}
 _TITLE = {"type": "title"}
 
 
@@ -66,9 +66,9 @@ def _dashboard(
     """A workbook with Sheet 1 on dashboard "D" in the vertical layout."""
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         show_title=show_title,
@@ -78,11 +78,11 @@ def _dashboard(
 
 def _build(run_tool: RunTool, path: Path, tree: dict[str, Any]) -> str:
     return run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
-        filepath=str(path),
+        modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
+        file_path=str(path),
         dashboard_name="D",
-        layout_tree=tree,
+        layout=tree,
     )
 
 
@@ -93,15 +93,15 @@ def test_title_node_adds_one_title_zone_where_it_was_placed(
 ) -> None:
     path = _dashboard(sheet_workbook, run_tool, show_title=False)
     run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         title="<b>Hello</b>",
     )
     before = _layout_options(path)
 
-    _build(run_tool, path, {"type": "vert", "children": [_SHEET, _TITLE]})
+    _build(run_tool, path, {"type": "vertical_container", "children": [_SHEET, _TITLE]})
 
     [zone] = _title_zones(path)
     column = zone.getparent()
@@ -121,7 +121,7 @@ def test_title_node_without_stored_title_writes_no_layout_title(
     path = _dashboard(sheet_workbook, run_tool, show_title=False)
     assert _board(path).find("layout-options/title") is None
 
-    _build(run_tool, path, {"type": "vert", "children": [_TITLE, _SHEET]})
+    _build(run_tool, path, {"type": "vertical_container", "children": [_TITLE, _SHEET]})
 
     assert len(_title_zones(path)) == 1
     assert _board(path).find("layout-options/title") is None
@@ -137,7 +137,11 @@ def test_two_title_nodes_are_refused(
     with pytest.raises(
         ToolFailure, match=r"^A layout tree takes at most one title node\.$"
     ):
-        _build(run_tool, path, {"type": "vert", "children": [_TITLE, _SHEET, _TITLE]})
+        _build(
+            run_tool,
+            path,
+            {"type": "vertical_container", "children": [_TITLE, _SHEET, _TITLE]},
+        )
 
     assert etree.tostring(_root(path)) == before
 
@@ -150,7 +154,10 @@ def test_title_node_with_an_extra_key_is_refused(
         _build(
             run_tool,
             path,
-            {"type": "vert", "children": [{"type": "title", "text": "Hi"}, _SHEET]},
+            {
+                "type": "vertical_container",
+                "children": [{"type": "title", "text": "Hi"}, _SHEET],
+            },
         )
 
 
@@ -160,7 +167,7 @@ def test_rebuild_without_title_node_warns_when_the_old_layout_had_one(
     path = _dashboard(sheet_workbook, run_tool, show_title=True)
     assert _title_zones(path)
 
-    reply = _build(run_tool, path, {"type": "vert", "children": [_SHEET]})
+    reply = _build(run_tool, path, {"type": "vertical_container", "children": [_SHEET]})
 
     assert reply.endswith(_LOST_TITLE), reply
     assert not _title_zones(path)
@@ -170,7 +177,9 @@ def test_rebuild_with_title_node_has_no_warning(
     sheet_workbook: Callable[..., Path], run_tool: RunTool
 ) -> None:
     path = _dashboard(sheet_workbook, run_tool, show_title=True)
-    reply = _build(run_tool, path, {"type": "vert", "children": [_TITLE, _SHEET]})
+    reply = _build(
+        run_tool, path, {"type": "vertical_container", "children": [_TITLE, _SHEET]}
+    )
     assert _LOST_TITLE not in reply
     assert len(_title_zones(path)) == 1
 
@@ -180,18 +189,18 @@ def test_rebuild_of_a_dashboard_without_title_zone_has_no_warning(
 ) -> None:
     path = _dashboard(sheet_workbook, run_tool, show_title=False)
     assert not _title_zones(path)
-    reply = _build(run_tool, path, {"type": "vert", "children": [_SHEET]})
+    reply = _build(run_tool, path, {"type": "vertical_container", "children": [_SHEET]})
     assert _LOST_TITLE not in reply
 
 
 def _with_parameter(path: Path, run_tool: RunTool) -> str:
     """Add the parameter "Threshold" and return the param a control of it writes."""
     run_tool(
-        tableau_add_parameter,
+        add_parameter,
         AddParameterInput,
-        filepath=str(path),
-        param_name="Threshold",
-        datatype="integer",
+        file_path=str(path),
+        parameter_name="Threshold",
+        data_type="integer",
         current_value="5",
     )
     col = _root(path).find(
@@ -216,7 +225,10 @@ def test_parameter_node_by_caption_writes_a_minimal_control(
     _build(
         run_tool,
         path,
-        {"type": "vert", "children": [{"type": "parameter", "name": "threshold"}]},
+        {
+            "type": "vertical_container",
+            "children": [{"type": "parameter", "parameter_name": "threshold"}],
+        },
     )
 
     [zone] = _controls(path)
@@ -238,8 +250,8 @@ def test_parameter_node_in_a_column_keeps_its_height_and_the_chart_fills_the_res
         run_tool,
         path,
         {
-            "type": "vert",
-            "children": [{"type": "parameter", "name": "Threshold"}, _SHEET],
+            "type": "vertical_container",
+            "children": [{"type": "parameter", "parameter_name": "Threshold"}, _SHEET],
         },
     )
 
@@ -266,9 +278,13 @@ def test_the_same_parameter_twice_gives_two_zones(
 ) -> None:
     path = _dashboard(sheet_workbook, run_tool, show_title=False)
     param = _with_parameter(path, run_tool)
-    node = {"type": "parameter", "name": "Threshold"}
+    node = {"type": "parameter", "parameter_name": "Threshold"}
 
-    _build(run_tool, path, {"type": "horz", "children": [node, _SHEET, node]})
+    _build(
+        run_tool,
+        path,
+        {"type": "horizontal_container", "children": [node, _SHEET, node]},
+    )
 
     first, second = _controls(path)
     assert first.get("param") == second.get("param") == param
@@ -280,8 +296,8 @@ def test_the_same_parameter_twice_gives_two_zones(
     "node",
     [
         pytest.param({"type": "parameter"}, id="missing"),
-        pytest.param({"type": "parameter", "name": 5}, id="number"),
-        pytest.param({"type": "parameter", "name": ""}, id="empty"),
+        pytest.param({"type": "parameter", "parameter_name": 5}, id="number"),
+        pytest.param({"type": "parameter", "parameter_name": ""}, id="empty"),
     ],
 )
 def test_parameter_node_without_a_name_is_refused(
@@ -291,8 +307,12 @@ def test_parameter_node_without_a_name_is_refused(
     _with_parameter(path, run_tool)
     before = etree.tostring(_root(path))
 
-    with pytest.raises(ToolFailure, match=r"^A parameter node needs 'name'\.$"):
-        _build(run_tool, path, {"type": "vert", "children": [node, _SHEET]})
+    with pytest.raises(
+        ToolFailure, match=r"^A parameter node needs 'parameter_name'\.$"
+    ):
+        _build(
+            run_tool, path, {"type": "vertical_container", "children": [node, _SHEET]}
+        )
 
     assert etree.tostring(_root(path)) == before
 
@@ -310,7 +330,10 @@ def test_unknown_parameter_is_refused_with_the_available_ones(
         _build(
             run_tool,
             path,
-            {"type": "vert", "children": [{"type": "parameter", "name": "Nope"}]},
+            {
+                "type": "vertical_container",
+                "children": [{"type": "parameter", "parameter_name": "Nope"}],
+            },
         )
 
     assert etree.tostring(_root(path)) == before
@@ -326,7 +349,10 @@ def test_parameter_node_in_a_workbook_without_parameters_is_refused(
         _build(
             run_tool,
             path,
-            {"type": "vert", "children": [{"type": "parameter", "name": "Threshold"}]},
+            {
+                "type": "vertical_container",
+                "children": [{"type": "parameter", "parameter_name": "Threshold"}],
+            },
         )
 
     assert etree.tostring(_root(path)) == before

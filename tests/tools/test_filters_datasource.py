@@ -72,9 +72,9 @@ def test_add_uses_internal_name_of_captioned_field(
 ) -> None:
     path = write_twb(_TWB)
     run_tool(
-        fd.tableau_add_datasource_filter,
+        fd.add_data_source_filter,
         fd.AddDatasourceFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Amount",
         include_values=["1"],
     )
@@ -89,9 +89,9 @@ def test_add_unknown_field_is_an_error_and_adds_no_filter(
     path = write_twb(_TWB)
     with pytest.raises(ToolFailure, match="^Field 'Missing' not found in datasource"):
         run_tool(
-            fd.tableau_add_datasource_filter,
+            fd.add_data_source_filter,
             fd.AddDatasourceFilterInput,
-            filepath=str(path),
+            file_path=str(path),
             field_name="Missing",
             include_values=["x"],
         )
@@ -107,9 +107,9 @@ def test_add_twice_on_same_field_keeps_one_filter(
     path = write_twb(_TWB)
     for values in (["East"], ["West"]):
         run_tool(
-            fd.tableau_add_datasource_filter,
+            fd.add_data_source_filter,
             fd.AddDatasourceFilterInput,
-            filepath=str(path),
+            file_path=str(path),
             field_name="Region",
             include_values=values,
         )
@@ -126,9 +126,9 @@ def test_add_range_writes_min_and_max_children(
 ) -> None:
     path = write_twb(_TWB)
     run_tool(
-        fd.tableau_add_datasource_filter,
+        fd.add_data_source_filter,
         fd.AddDatasourceFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Amount",
         min_value="1",
         max_value="9",
@@ -179,9 +179,9 @@ def test_add_criteria_of_different_kinds_is_an_error_and_changes_nothing(
 
     with pytest.raises(ToolFailure) as failure:
         run_tool(
-            fd.tableau_add_datasource_filter,
+            fd.add_data_source_filter,
             fd.AddDatasourceFilterInput,
-            filepath=str(path),
+            file_path=str(path),
             field_name="Region",
             **args,
         )
@@ -195,9 +195,9 @@ def test_add_empty_criteria_count_as_not_given(
 ) -> None:
     path = write_twb(_TWB)
     run_tool(
-        fd.tableau_add_datasource_filter,
+        fd.add_data_source_filter,
         fd.AddDatasourceFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Region",
         include_values=["East"],
         exclude_values=[],
@@ -211,15 +211,15 @@ def test_add_empty_criteria_count_as_not_given(
     assert enumeration == "inclusive"
 
 
-def test_remove_without_datasource_name_is_ambiguous_and_keeps_filters(
+def test_remove_without_data_source_name_is_ambiguous_and_keeps_filters(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWO_DS_TWB)
     with pytest.raises(ToolFailure) as failure:
         run_tool(
-            fd.tableau_remove_datasource_filter,
+            fd.remove_data_source_filter,
             fd.RemoveDatasourceFilterInput,
-            filepath=str(path),
+            file_path=str(path),
         )
 
     assert "Sales" in str(failure.value)
@@ -234,9 +234,9 @@ def test_remove_by_field_does_not_touch_similar_names(
 ) -> None:
     path = write_twb(_FILTERED_TWB)
     reply = run_tool(
-        fd.tableau_remove_datasource_filter,
+        fd.remove_data_source_filter,
         fd.RemoveDatasourceFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Sales",
     )
 
@@ -250,9 +250,9 @@ def test_remove_by_caption_of_calculated_field(
 ) -> None:
     path = write_twb(_FILTERED_TWB)
     reply = run_tool(
-        fd.tableau_remove_datasource_filter,
+        fd.remove_data_source_filter,
         fd.RemoveDatasourceFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Profit Ratio",
     )
 
@@ -268,9 +268,9 @@ def test_remove_without_matching_filter_is_an_error(
 
     with pytest.raises(ToolFailure, match=r"^No matching datasource filters found\.$"):
         run_tool(
-            fd.tableau_remove_datasource_filter,
+            fd.remove_data_source_filter,
             fd.RemoveDatasourceFilterInput,
-            filepath=str(path),
+            file_path=str(path),
             field_name="Profit",
         )
 

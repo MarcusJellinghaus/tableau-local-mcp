@@ -24,7 +24,7 @@ from tableauhyperapi import (
 from tableauhyperapi.hyperexception import ContextId
 
 from tableau_local_mcp import hyper_engine, state
-from tableau_local_mcp.tools.hyper import HyperFileInput, tableau_list_hyper_tables
+from tableau_local_mcp.tools.hyper import HyperFileInput, list_extract_tables
 from tableau_local_mcp.workbook_io import _check_path
 
 
@@ -82,7 +82,7 @@ def test_failed_start_does_not_blame_the_file(
     flaky.failures = hyper_engine._HYPER_START_ATTEMPTS
 
     with pytest.raises(ToolFailure) as raised:
-        asyncio.run(tableau_list_hyper_tables(HyperFileInput(filepath="data.hyper")))
+        asyncio.run(list_extract_tables(HyperFileInput(file_path="data.hyper")))
 
     message = str(raised.value)
     assert message.startswith("Hyper failed to start: "), message
@@ -100,9 +100,7 @@ def server_temp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _list_tables(path: Path) -> str:
-    reply: str = asyncio.run(
-        tableau_list_hyper_tables(HyperFileInput(filepath=str(path)))
-    )
+    reply: str = asyncio.run(list_extract_tables(HyperFileInput(file_path=str(path))))
     return reply
 
 
@@ -221,7 +219,7 @@ def _entries_of(path: Path) -> dict[str, str]:
 
 
 def _assert_no_sql_hint_phrases(message: str) -> None:
-    """tableau_query_hyper turns these phrases into SQL hints, so engine errors must avoid them."""
+    """query_extract turns these phrases into SQL hints, so engine errors must avoid them."""
     assert "does not exist" not in message
     assert "syntax error" not in message
 

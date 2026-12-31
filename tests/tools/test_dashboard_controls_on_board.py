@@ -16,18 +16,18 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB, _replace_once
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    modify_dashboard_layout,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -37,7 +37,8 @@ WriteTwb = Callable[[str], Path]
 _OFF_BOARD = (
     r"^Worksheet 'Sheet 2' isn't on '{board}'; place it on the dashboard first\.$"
 )
-_SHEET_1 = {"type": "worksheet", "name": "Sheet 1"}
+_SHEET_1 = {"type": "worksheet", "worksheet_name": "Sheet 1"}
+_LEGEND_1 = {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": "color"}
 _SHEET_1_ZONE = "<zone h='94000' id='5' name='Sheet 1' w='100000' x='0' y='6000' />"
 _DASH_END = "</dashboard>\n  </dashboards>"
 _STORY = (
@@ -67,31 +68,34 @@ def _controls(path: Path, board: str = "Dash") -> list[tuple[str, str]]:
 
 
 def _add(run_tool: RunTool, path: Path, board: str = "Dash", **fields: Any) -> str:
+    """Add a legend with mark_property, else a filter card."""
+    kind = "legend" if "mark_property" in fields else "filter"
     return run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
-        filepath=str(path),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(path),
         dashboard_name=board,
+        item_type=kind,
         **fields,
     )
 
 
 def _color(run_tool: RunTool, path: Path, sheet: str = "Sheet 2") -> None:
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
-        encoding_type="color",
+        mark_property="color",
         field_name="Amount",
     )
 
 
 def _filter(run_tool: RunTool, path: Path, sheet: str = "Sheet 2") -> None:
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         field_name="Amount",
         filter_type="quantitative",
@@ -102,11 +106,11 @@ def _filter(run_tool: RunTool, path: Path, sheet: str = "Sheet 2") -> None:
 
 def _build(run_tool: RunTool, path: Path, tree: dict[str, Any]) -> str:
     return run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
-        filepath=str(path),
+        modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
+        file_path=str(path),
         dashboard_name="Dash",
-        layout_tree=tree,
+        layout=tree,
     )
 
 
@@ -117,7 +121,7 @@ def test_legend_of_a_sheet_off_the_dashboard_is_refused(
     _color(run_tool, path)
 
     with pytest.raises(ToolFailure, match=_OFF_BOARD.format(board="Dash")):
-        _add(run_tool, path, worksheet_name="Sheet 2", legend_type="color")
+        _add(run_tool, path, worksheet_name="Sheet 2", mark_property="color")
     assert _controls(path) == []
 
 
@@ -136,9 +140,9 @@ def test_the_encoding_error_comes_first(write_twb: WriteTwb, run_tool: RunTool) 
     path = write_twb(BASE_TWB)
 
     with pytest.raises(
-        ToolFailure, match=r"^Worksheet 'Sheet 2' has no color encoding\.$"
+        ToolFailure, match=r"^Worksheet 'Sheet 2' has no field on color\.$"
     ):
-        _add(run_tool, path, worksheet_name="Sheet 2", legend_type="color")
+        _add(run_tool, path, worksheet_name="Sheet 2", mark_property="color")
 
 
 def test_a_hidden_zone_of_the_sheet_counts(
@@ -152,7 +156,7 @@ def test_a_hidden_zone_of_the_sheet_counts(
     )
     _color(run_tool, path)
 
-    _add(run_tool, path, worksheet_name="Sheet 2", legend_type="color")
+    _add(run_tool, path, worksheet_name="Sheet 2", mark_property="color")
 
     assert _controls(path) == [("Sheet 2", "color")]
 
@@ -171,7 +175,7 @@ def test_an_orphan_legend_in_the_file_does_not_block_another_sheet(
         )
     )
 
-    _add(run_tool, path, worksheet_name="Sheet 1", legend_type="color")
+    _add(run_tool, path, worksheet_name="Sheet 1", mark_property="color")
 
     assert _controls(path) == [("Sheet 2", "color"), ("Sheet 1", "color")]
 
@@ -179,7 +183,7 @@ def test_an_orphan_legend_in_the_file_does_not_block_another_sheet(
 @pytest.mark.parametrize(
     ("setup", "fields"),
     [
-        pytest.param(_color, {"legend_type": "color"}, id="legend"),
+        pytest.param(_color, {"mark_property": "color"}, id="legend"),
         pytest.param(_filter, {"field_name": "Amount"}, id="filter"),
     ],
 )
@@ -206,15 +210,12 @@ def test_tree_legend_before_its_sheet_and_in_a_nested_container(
         run_tool,
         path,
         {
-            "type": "vert",
+            "type": "vertical_container",
             "children": [
-                {"type": "color-legend", "worksheet": "Sheet 1"},
+                _LEGEND_1,
                 {
-                    "type": "horz",
-                    "children": [
-                        _SHEET_1,
-                        {"type": "color-legend", "worksheet": "Sheet 1"},
-                    ],
+                    "type": "horizontal_container",
+                    "children": [_SHEET_1, _LEGEND_1],
                 },
             ],
         },
@@ -226,12 +227,10 @@ def test_tree_legend_before_its_sheet_and_in_a_nested_container(
 @pytest.mark.parametrize(
     ("setup", "node"),
     [
-        pytest.param(
-            _color, {"type": "color-legend", "worksheet": "Sheet 2"}, id="legend"
-        ),
+        pytest.param(_color, {**_LEGEND_1, "worksheet_name": "Sheet 2"}, id="legend"),
         pytest.param(
             _filter,
-            {"type": "filter", "worksheet": "Sheet 2", "field": "Amount"},
+            {"type": "filter", "worksheet_name": "Sheet 2", "field_name": "Amount"},
             id="filter",
         ),
     ],
@@ -246,7 +245,11 @@ def test_tree_control_of_a_sheet_not_in_the_tree_is_refused(
     setup(run_tool, path)
 
     with pytest.raises(ToolFailure, match=_OFF_BOARD.format(board="Dash")):
-        _build(run_tool, path, {"type": "vert", "children": [_SHEET_1, node]})
+        _build(
+            run_tool,
+            path,
+            {"type": "vertical_container", "children": [_SHEET_1, node]},
+        )
 
 
 def test_tree_filter_error_comes_first(write_twb: WriteTwb, run_tool: RunTool) -> None:
@@ -259,10 +262,14 @@ def test_tree_filter_error_comes_first(write_twb: WriteTwb, run_tool: RunTool) -
             run_tool,
             path,
             {
-                "type": "vert",
+                "type": "vertical_container",
                 "children": [
                     _SHEET_1,
-                    {"type": "filter", "worksheet": "Sheet 2", "field": "Region"},
+                    {
+                        "type": "filter",
+                        "worksheet_name": "Sheet 2",
+                        "field_name": "Region",
+                    },
                 ],
             },
         )

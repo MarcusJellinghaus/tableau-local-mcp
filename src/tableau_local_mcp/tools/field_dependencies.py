@@ -5,7 +5,7 @@ import difflib
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_lookup import _sets
@@ -13,7 +13,7 @@ from tableau_local_mcp.field_reading import _all_fields
 from tableau_local_mcp.field_uses import _find_uses, _Use
 from tableau_local_mcp.formula_fields import _PARAMETERS, _Field, _match
 from tableau_local_mcp.formula_text import _escape_name, _unbracket
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_helpers import _ds_label
@@ -29,17 +29,17 @@ _PLURALS = {"story": "stories"}
 _SHELVES = ("rows", "columns", "pages")
 
 
-class FieldDependenciesInput(BaseModel):
+class FieldDependenciesInput(ToolInput):
     """Input for listing the uses of a field."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
     field_name: str = Field(
         ...,
         description="Field, parameter or set; caption or internal name.",
         min_length=1,
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None,
         description="Datasource of the field. If omitted, every datasource that has it.",
     )
@@ -232,7 +232,6 @@ def _format_block(ds: etree._Element, elem: etree._Element, uses: list[_Use]) ->
 
 
 @mcp.tool(
-    name="tableau_get_field_dependencies",
     annotations=ToolAnnotations(
         title="Trace Field Dependencies",
         readOnlyHint=True,
@@ -241,10 +240,10 @@ def _format_block(ds: etree._Element, elem: etree._Element, uses: list[_Use]) ->
         openWorldHint=False,
     ),
 )
-async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
+async def list_field_dependencies(params: FieldDependenciesInput) -> str:
     """List every place a field, parameter or set is used in a workbook.
 
-    Finds shelves, encodings, filters, sorts, Measure Values, titles and texts,
+    Finds shelves, mark properties, filters, sorts, Measure Values, titles and texts,
     formulas, bins, groups, sets, parameters, actions and dashboards, also the
     places reached through formulas that use it; only uses of that exact field.
     Not found: fields named in custom SQL (parameters there are found), other
@@ -257,9 +256,9 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
         str: Per datasource that has the field, the places it is used in; a long
         reply ends after a complete datasource with "N of M shown".
     """
-    root = _parse_workbook(params.filepath).getroot()
-    targets = _targets(root, params.field_name, params.datasource_name)
+    root = _parse_workbook(params.file_path).getroot()
+    targets = _targets(root, params.field_name, params.data_source_name)
     blocks = [
         _format_block(ds, elem, _find_uses(root, ds, elem)) for ds, elem in targets
     ]
-    return _fit(blocks, sep="\n\n", hint="datasource_name")
+    return _fit(blocks, sep="\n\n", hint="data_source_name")

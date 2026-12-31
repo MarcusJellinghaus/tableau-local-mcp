@@ -1,8 +1,6 @@
-"""Tests for ``tableau_add_dashboard_filter`` from ``tools/dashboard_layout.py``.
+"""Tests for filter cards of ``add_dashboard_item`` (item_type 'filter').
 
-Dashboard quick filters reference the exact column of the worksheet's filter. These
-tests are split out of ``test_dashboard_layout.py`` to keep it under the 600-line
-file-size limit.
+Dashboard quick filters reference the exact column of the worksheet's filter.
 """
 
 import re
@@ -14,13 +12,13 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -33,9 +31,9 @@ def _add_ws_filter(
 ) -> str:
     """Add a worksheet filter on ``field`` to Sheet 1 and return its ``column``."""
     reply = run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
         **filter_fields,
@@ -48,17 +46,18 @@ def _add_ws_filter(
 
 def _add_db_filter(path: Path, run_tool: Callable[..., str], field: str) -> str:
     return run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
-        filepath=str(path),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(path),
         dashboard_name="D",
+        item_type="filter",
         worksheet_name="Sheet 1",
         field_name=field,
     )
 
 
 def _new_zone(path: Path, reply: str) -> etree._Element:
-    match = re.match(r"Added filter zone (\d+) to 'D'\.", reply)
+    match = re.match(r"Added filter card item (\d+) to 'D'\.", reply)
     assert match, reply
     zone_id = match[1]
     root = state.context.workbooks[_check_path(str(path))].getroot()
@@ -151,7 +150,7 @@ def test_dashboard_filter_without_worksheet_filter_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    with pytest.raises(ToolFailure, match="tableau_add_worksheet_filter"):
+    with pytest.raises(ToolFailure, match="add_worksheet_filter"):
         _add_db_filter(dashboard_workbook, run_tool, "Region")
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])

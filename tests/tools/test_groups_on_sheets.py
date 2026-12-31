@@ -21,8 +21,8 @@ from tableau_local_mcp.tools import (
     filters_worksheet,
     groups_bins,
     sorts,
+    worksheet_shelves,
     worksheets_create,
-    worksheets_modify,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -104,12 +104,12 @@ def test_create_worksheet_with_a_group_on_rows_and_colour(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=["Area"],
-        cols=["Amount"],
+        columns=["Amount"],
         color="Area",
     )
 
@@ -151,13 +151,13 @@ def test_plain_group_name_has_no_typed_form(path: Path) -> None:
     assert info["typed_name"] == ""
 
 
-def test_modify_worksheet_accepts_the_old_prefixed_form(
+def test_modify_shelves_accepts_the_old_prefixed_form(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
-        filepath=str(path),
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        file_path=str(path),
         **_SHEET_1,
         add_rows=["[none:Area:nk]"],
     )
@@ -173,18 +173,18 @@ def test_modify_worksheet_accepts_the_old_prefixed_form(
 # (tool, input model, fields)
 _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
     (
-        encodings.tableau_add_encoding,
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {**_SHEET_1, "encoding_type": "color", "field_name": "Area"},
+        {**_SHEET_1, "mark_property": "color", "field_name": "Area"},
     ),
     (
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "add_rows": ["Area"]},
     ),
     (
-        worksheets_modify.tableau_reorder_shelves,
-        worksheets_modify.ReorderShelvesInput,
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "rows": ["Area", "Region"]},
     ),
 ]
@@ -193,7 +193,7 @@ _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
 @pytest.mark.parametrize(
     ("tool", "model", "fields"),
     _SHELF_TOOLS,
-    ids=["encoding", "modify_worksheet", "reorder_shelves"],
+    ids=["encoding", "add_rows", "rows"],
 )
 def test_group_on_a_shelf_or_mark_card(
     run_tool: RunTool,
@@ -203,7 +203,7 @@ def test_group_on_a_shelf_or_mark_card(
     model: Any,
     fields: dict[str, Any],
 ) -> None:
-    run_tool(tool, model, filepath=str(path), **fields)
+    run_tool(tool, model, file_path=str(path), **fields)
 
     sheet = cached(path).getroot().find(".//worksheet[@name='Sheet 1']")
     assert sheet is not None
@@ -216,9 +216,9 @@ def test_group_on_a_shelf_or_mark_card(
 
 def _add_filter(run_tool: RunTool, path: Path, field: str) -> str:
     return run_tool(
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         field_name=field,
         values=["North"],
@@ -257,9 +257,9 @@ def test_removing_an_old_filter_by_the_typed_old_form(
     run_tool: RunTool, old_forms: Path
 ) -> None:
     reply = run_tool(
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
-        filepath=str(old_forms),
+        file_path=str(old_forms),
         **_SHEET_1,
         field_name="[none:Area:nk]",
     )
@@ -272,9 +272,9 @@ def test_removing_an_old_sort_by_the_typed_old_form(
     run_tool: RunTool, old_forms: Path
 ) -> None:
     reply = run_tool(
-        sorts.tableau_remove_sort,
+        sorts.remove_sort,
         sorts.RemoveSortInput,
-        filepath=str(old_forms),
+        file_path=str(old_forms),
         **_SHEET_1,
         field_name="[none:Area:nk]",
     )
@@ -285,9 +285,9 @@ def test_removing_an_old_sort_by_the_typed_old_form(
 
 def test_group_sort_replaces_an_old_sort(run_tool: RunTool, old_forms: Path) -> None:
     reply = run_tool(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(old_forms),
+        file_path=str(old_forms),
         **_SHEET_1,
         field_name="Area",
     )
@@ -301,9 +301,9 @@ def test_natural_sort_on_a_group(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         field_name="Area",
     )
@@ -325,9 +325,9 @@ def test_group_whose_grouped_field_is_hidden_goes_on_a_sheet(
     path = write_twb(with_sales(_GROUP, twb=hidden))
 
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=["Area"],
     )
@@ -343,9 +343,9 @@ def test_bin_on_a_sheet_keeps_its_column_instance(
     run_tool: RunTool, path: Path
 ) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=["Amount (bin)"],
     )
@@ -362,9 +362,9 @@ def test_bin_on_a_sheet_keeps_its_column_instance(
 
 def test_add_group_writes_no_default(run_tool: RunTool, path: Path) -> None:
     run_tool(
-        groups_bins.tableau_add_group,
+        groups_bins.add_group,
         groups_bins.AddGroupInput,
-        filepath=str(path),
+        file_path=str(path),
         group_name="Zones",
         field_name="Region",
         groups={"South": ["West"]},
@@ -378,16 +378,16 @@ def test_add_group_writes_no_default(run_tool: RunTool, path: Path) -> None:
     assert group.get("default") is None
 
 
-def test_measure_filter_keeps_measure_names_and_values_instances(
+def test_measure_values_keeps_measure_names_and_values_instances(
     run_tool: RunTool, path: Path
 ) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=["Region"],
-        measure_filter=["Amount"],
+        measure_values=["Amount"],
     )
 
     deps = _view(path, "New").find("datasource-dependencies")

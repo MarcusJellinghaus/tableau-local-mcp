@@ -13,22 +13,22 @@ from typing import Any
 from lxml import etree
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.actions import AddActionInput, add_action
 from tableau_local_mcp.tools.dashboards import (
+    ModifyDashboardInput,
     RemoveDashboardInput,
-    RenameDashboardInput,
-    tableau_remove_dashboard,
-    tableau_rename_dashboard,
+    modify_dashboard,
+    remove_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     DuplicateWorksheetInput,
-    tableau_duplicate_worksheet,
+    duplicate_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
+    ModifyWorksheetInput,
     RemoveWorksheetInput,
-    RenameWorksheetInput,
-    tableau_remove_worksheet,
-    tableau_rename_worksheet,
+    modify_worksheet,
+    remove_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_order import (
@@ -65,18 +65,18 @@ def _thumbnails(path: Path) -> list[str | None]:
 
 
 def _rename(path: Path, old: str, new: str) -> str:
-    params = RenameWorksheetInput.model_validate(
-        {"filepath": str(path), "old_name": old, "new_name": new}
+    params = ModifyWorksheetInput.model_validate(
+        {"file_path": str(path), "worksheet_name": old, "new_name": new}
     )
-    reply: str = asyncio.run(tableau_rename_worksheet(params))
+    reply: str = asyncio.run(modify_worksheet(params))
     return reply
 
 
 def _remove(path: Path, name: str) -> str:
     params = RemoveWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": name}
+        {"file_path": str(path), "worksheet_name": name}
     )
-    reply: str = asyncio.run(tableau_remove_worksheet(params))
+    reply: str = asyncio.run(remove_worksheet(params))
     return reply
 
 
@@ -94,7 +94,7 @@ def _add_story(path: Path) -> None:
 
 def _add_filter(path: Path, **kwargs: Any) -> None:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": "A",
         "action_type": "filter",
@@ -102,7 +102,7 @@ def _add_filter(path: Path, **kwargs: Any) -> None:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
+    asyncio.run(add_action(AddActionInput.model_validate(fields)))
 
 
 def test_rename_renames_preview(action_workbook: Path, schema_errors: Errors) -> None:
@@ -125,7 +125,7 @@ def test_rename_renames_preview_of_sample(tmp_path: Path) -> None:
 def test_rename_to_same_name_changes_nothing(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Sheet 1", "Sheet 3")
     reply = _rename(action_workbook, "Sheet 1", "Sheet 1")
-    assert reply == "No change: worksheet 'Sheet 1' already has this name."
+    assert reply == "No change: worksheet 'Sheet 1' already looks like this."
     assert _thumbnails(action_workbook) == ["Sheet 1", "Sheet 3"]
 
 
@@ -165,7 +165,7 @@ def test_rename_without_thumbnails_creates_none(action_workbook: Path) -> None:
 def test_reply_names_only_the_window(sheet_workbook: Callable[..., Path]) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     reply = _rename(path, "Sheet 1", "Sales")
-    assert reply == "Renamed worksheet 'Sheet 1' → 'Sales'. Also updated: window."
+    assert reply == "Modified worksheet 'Sheet 1' → 'Sales'. Also updated: window."
 
 
 def test_reply_names_everything_updated(action_workbook: Path) -> None:
@@ -173,8 +173,8 @@ def test_reply_names_everything_updated(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Sheet 1", "Sheet 3")
     reply = _rename(action_workbook, "Sheet 1", "Sales")
     assert reply == (
-        "Renamed worksheet 'Sheet 1' → 'Sales'. Also updated: window, preview image,"
-        " 1 dashboard zone, 1 action."
+        "Modified worksheet 'Sheet 1' → 'Sales'. Also updated: window, preview image,"
+        " 1 dashboard item, 1 action."
     )
 
 
@@ -208,12 +208,12 @@ def test_duplicate_gives_copy_no_preview(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Sheet 1", "Sheet 3")
     params = DuplicateWorksheetInput.model_validate(
         {
-            "filepath": str(action_workbook),
-            "source_worksheet": "Sheet 1",
+            "file_path": str(action_workbook),
+            "worksheet_name": "Sheet 1",
             "new_name": "Copy",
         }
     )
-    asyncio.run(tableau_duplicate_worksheet(params))
+    asyncio.run(duplicate_worksheet(params))
     assert _thumbnails(action_workbook) == ["Sheet 1", "Sheet 3"]
 
 
@@ -310,7 +310,7 @@ def test_remove_reply_names_everything_removed(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Sheet 1", "Dash", "Sheet 3")
     reply = _remove(action_workbook, "Sheet 1")
     assert reply == (
-        "Removed worksheet 'Sheet 1'. Also removed: window, 1 dashboard zone,"
+        "Removed worksheet 'Sheet 1'. Also removed: window, 1 dashboard item,"
         " 1 action, preview images of 'Sheet 1' and dashboard 'Dash'."
     )
 
@@ -321,18 +321,18 @@ def test_remove_reply_names_only_the_window(action_workbook: Path) -> None:
 
 
 def _rename_dash(path: Path, old: str, new: str) -> str:
-    params = RenameDashboardInput.model_validate(
-        {"filepath": str(path), "old_name": old, "new_name": new}
+    params = ModifyDashboardInput.model_validate(
+        {"file_path": str(path), "dashboard_name": old, "new_name": new}
     )
-    reply: str = asyncio.run(tableau_rename_dashboard(params))
+    reply: str = asyncio.run(modify_dashboard(params))
     return reply
 
 
 def _remove_dash(path: Path, name: str) -> str:
     params = RemoveDashboardInput.model_validate(
-        {"filepath": str(path), "dashboard_name": name}
+        {"file_path": str(path), "dashboard_name": name}
     )
-    reply: str = asyncio.run(tableau_remove_dashboard(params))
+    reply: str = asyncio.run(remove_dashboard(params))
     return reply
 
 
@@ -366,7 +366,7 @@ def test_remove_dashboard_deletes_preview(action_workbook: Path) -> None:
 def test_rename_dashboard_to_same_name_changes_nothing(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Dash")
     reply = _rename_dash(action_workbook, "Dash", "Dash")
-    assert reply == "No change: dashboard 'Dash' already has this name."
+    assert reply == "No change: dashboard 'Dash' already looks like this."
     assert _thumbnails(action_workbook) == ["Dash"]
 
 
@@ -419,6 +419,6 @@ def test_rename_dashboard_reply_counts_actions(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Dash")
     reply = _rename_dash(action_workbook, "Dash", "Board")
     assert reply == (
-        "Renamed dashboard 'Dash' → 'Board'. Also updated: window, preview image,"
+        "Modified dashboard 'Dash' → 'Board'. Also updated: window, preview image,"
         " 1 action."
     )

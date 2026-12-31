@@ -26,50 +26,48 @@ FORMAT_XPATH = ".//column[@name='[Amount]'][@default-format='*$#,##0']"
 
 def _save(path: Path, original: bytes) -> None:
     """Save once; assert exactly one .bak next to path, holding `original`."""
-    asyncio.run(
-        workbook.tableau_save_workbook(workbook.SaveWorkbookInput(filepath=str(path)))
-    )
+    asyncio.run(workbook.save_workbook(workbook.SaveWorkbookInput(file_path=str(path))))
     assert [backup.read_bytes() for backup in path.parent.glob("*.bak")] == [original]
 
 
 CASES = [
     pytest.param(
-        parameters.tableau_add_parameter,
+        parameters.add_parameter,
         parameters.AddParameterInput,
-        {"param_name": "Threshold", "datatype": "integer", "current_value": "5"},
+        {"parameter_name": "Threshold", "data_type": "integer", "current_value": "5"},
         ".//datasource[@name='Parameters']/column[@caption='Threshold']",
         id="parameter",
     ),
     pytest.param(
-        sets.tableau_add_set,
+        sets.add_set,
         sets.AddSetInput,
         {"set_name": "West Only", "field_name": "Region", "members": ["West"]},
         ".//datasource[@name='federated.sales']/group[@caption='West Only']",
         id="set",
     ),
     pytest.param(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        {"worksheet_name": "By Region", "rows": ["Region"], "cols": ["Amount"]},
+        {"worksheet_name": "By Region", "rows": ["Region"], "columns": ["Amount"]},
         ".//worksheet[@name='By Region']",
         id="worksheet",
     ),
     pytest.param(
-        dashboards.tableau_create_dashboard,
+        dashboards.create_dashboard,
         dashboards.CreateDashboardInput,
         {"dashboard_name": "Overview", "worksheets": [{"worksheet_name": "Sheet 1"}]},
         ".//dashboard[@name='Overview']//zone[@name='Sheet 1']",
         id="dashboard",
     ),
     pytest.param(
-        formatting.tableau_format_field,
+        formatting.modify_field_format,
         formatting.FormatFieldInput,
         {"field_name": "Amount", "format_string": "$#,##0"},
         FORMAT_XPATH,
         id="format",
     ),
     pytest.param(
-        color_palette.tableau_set_color_palette,
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "mark_color": "#4e79a7"},
         ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='mark']"
@@ -84,7 +82,7 @@ def test_round_trip(
     rich_twb_path: Path, tool: Any, model: Any, args: dict[str, Any], xpath: str
 ) -> None:
     original = rich_twb_path.read_bytes()
-    asyncio.run(tool(model(filepath=str(rich_twb_path), **args)))
+    asyncio.run(tool(model(file_path=str(rich_twb_path), **args)))
     _save(rich_twb_path, original)
     assert etree.parse(str(rich_twb_path)).find(xpath) is not None
 
@@ -95,9 +93,9 @@ def test_twbx_round_trip_keeps_hyper_extract(
     original = rich_twbx_path.read_bytes()
     hyper = session_credit_hyper.read_bytes()
     asyncio.run(
-        formatting.tableau_format_field(
+        formatting.modify_field_format(
             formatting.FormatFieldInput(
-                filepath=str(rich_twbx_path),
+                file_path=str(rich_twbx_path),
                 field_name="Amount",
                 format_string="$#,##0",
             )
@@ -111,34 +109,34 @@ def test_twbx_round_trip_keeps_hyper_extract(
     assert root.find(FORMAT_XPATH) is not None
 
     result = asyncio.run(
-        hyper_tools.tableau_query_hyper(
-            hyper_tools.HyperQueryInput(filepath=str(rich_twbx_path), sql=COUNT_SQL)
+        hyper_tools.query_extract(
+            hyper_tools.HyperQueryInput(file_path=str(rich_twbx_path), sql=COUNT_SQL)
         )
     )
     assert "50" in result.splitlines()
 
 
-def test_create_worksheet_unknown_measure_filter(rich_twb_path: Path) -> None:
+def test_create_worksheet_unknown_measure_values(rich_twb_path: Path) -> None:
     params = worksheets_create.CreateWorksheetInput.model_validate(
         {
-            "filepath": str(rich_twb_path),
+            "file_path": str(rich_twb_path),
             "worksheet_name": "Grid",
-            "measure_filter": ["Nope"],
+            "measure_values": ["Nope"],
         }
     )
     with pytest.raises(ToolFailure, match="^Could not resolve fields:"):
-        asyncio.run(worksheets_create.tableau_create_worksheet(params))
+        asyncio.run(worksheets_create.create_worksheet(params))
 
 
-def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None:
+def test_create_worksheet_measure_values_round_trip(rich_twb_path: Path) -> None:
     original = rich_twb_path.read_bytes()
     reply = asyncio.run(
-        worksheets_create.tableau_create_worksheet(
+        worksheets_create.create_worksheet(
             worksheets_create.CreateWorksheetInput.model_validate(
                 {
-                    "filepath": str(rich_twb_path),
+                    "file_path": str(rich_twb_path),
                     "worksheet_name": "Grid",
-                    "measure_filter": ["Amount"],
+                    "measure_values": ["Amount"],
                     "label": "Region",
                     "mark_type": "Square",
                 }

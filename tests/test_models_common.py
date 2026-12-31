@@ -7,8 +7,8 @@ def test_workbook_path_strips_without_str_strip_whitespace() -> None:
     """`WorkbookPath` strips the path itself, so models that keep other strings as given still get a clean path."""
     assert "str_strip_whitespace" not in SetDatasourceCaptionInput.model_config
     params = SetDatasourceCaptionInput.model_validate(
-        {"filepath": " a.twb ", "datasource_name": " Sales ", "new_caption": "X"}
+        {"file_path": " a.twb ", "data_source_name": " Sales ", "new_name": "X"}
     )
 
-    assert params.filepath == "a.twb"
-    assert params.datasource_name == " Sales "
+    assert params.file_path == "a.twb"
+    assert params.data_source_name == " Sales "

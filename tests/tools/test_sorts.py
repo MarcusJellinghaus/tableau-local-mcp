@@ -14,7 +14,7 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.checks.package import package_changes
 from tableau_local_mcp.checks.run import check_file
-from tableau_local_mcp.tools import sorts, workbook, worksheets_modify
+from tableau_local_mcp.tools import sorts, workbook, worksheet_shelves
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_order import _SORT_TAGS
 
@@ -66,25 +66,26 @@ def _sort_elems(path: Path) -> list[etree._Element]:
 
 def _add(run_tool: Callable[..., str], path: Path, **fields: object) -> str:
     args: dict[str, object] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "worksheet_name": "Sheet 1",
         "field_name": "Region",
     }
     args.update(fields)
-    return run_tool(sorts.tableau_add_sort, sorts.AddSortInput, **args)
+    return run_tool(sorts.add_sort, sorts.AddSortInput, **args)
 
 
 def _remove(run_tool: Callable[..., str], path: Path, field: str | None) -> str:
     return run_tool(
-        sorts.tableau_remove_sort,
+        sorts.remove_sort,
         sorts.RemoveSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
+        remove_all=field is None,
     )
 
 
-# --- tableau_add_sort -------------------------------------------------------
+# --- add_sort -------------------------------------------------------
 
 
 def test_add_natural_sort(
@@ -228,11 +229,11 @@ def test_sort_column_is_the_shelf_ref(
     """The sort names the field as the shelf holds it, and its dependency matches."""
     path = write_twb(BASE_TWB)
     run_tool(
-        worksheets_modify.tableau_reorder_shelves,
-        worksheets_modify.ReorderShelvesInput,
-        filepath=str(path),
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Sheet 2",
-        **{shelf: [field]},
+        **{{"rows": "rows", "cols": "columns"}[shelf]: [field]},
     )
     _add(run_tool, path, worksheet_name="Sheet 2", field_name=field)
 
@@ -287,8 +288,8 @@ def test_sort_on_18_1_sample_declares_the_new_format(
     assert tags == sorted(tags)
 
     reply = asyncio.run(
-        workbook.tableau_save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+        workbook.save_workbook(
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=False)
         )
     )
     assert reply.startswith("Workbook saved"), reply
@@ -398,7 +399,7 @@ def test_old_sort_elsewhere_is_refused(
         " one format per workbook."
     ), message
     assert expected in message
-    assert ("tableau_remove_sort" in message) is names_remove_tool
+    assert ("remove_sort" in message) is names_remove_tool
     assert etree.tostring(_root(path)) == before
 
 
@@ -456,7 +457,7 @@ def test_sort_inside_table_calc_is_no_old_sort(
     assert _root(path).find(f"{_MANIFEST}/SortTagCleanup") is not None
 
 
-# --- tableau_remove_sort ----------------------------------------------------
+# --- remove_sort ----------------------------------------------------
 
 
 _MIXED_SORTS = f"""
@@ -528,9 +529,9 @@ def test_unknown_worksheet_is_an_error(
     with pytest.raises(ToolFailure, match=r"^Worksheet 'Nope' not found\.$"):
         if remove:
             run_tool(
-                sorts.tableau_remove_sort,
+                sorts.remove_sort,
                 sorts.RemoveSortInput,
-                filepath=str(path),
+                file_path=str(path),
                 worksheet_name="Nope",
             )
         else:

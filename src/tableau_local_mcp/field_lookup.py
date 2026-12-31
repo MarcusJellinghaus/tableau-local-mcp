@@ -213,8 +213,9 @@ def _field_info(
     """Build the reference and column-instance metadata of a column.
 
     Without ``prefixes`` the prefix comes from the field: ``cnt`` for the table object
-    (``datatype='table'``), ``_measure_prefix`` for a measure, ``none`` for a
-    dimension; the suffix likewise (``qk``, ``ok`` or ``nk``). A given base prefix
+    (``datatype='table'``), ``_measure_prefix`` for a measure, ``usr`` for a dimension
+    with an aggregated formula, ``none`` for any other dimension; the suffix likewise
+    (``qk``, ``ok`` or ``nk``). A given base prefix
     (the last one) that doesn't fit the field is corrected, the outer table-calc
     prefixes stay: an aggregated field always gets ``usr``, and ``usr`` on any other
     field becomes the field's default, because Tableau shows a broken sheet for both.
@@ -243,7 +244,8 @@ def _field_info(
         default_prefix, default_suffix = _measure_prefix(field), "qk"
     else:
         ordinal = field.get("type", "nominal") == "ordinal"
-        default_prefix, default_suffix = "none", ("ok" if ordinal else "nk")
+        default_prefix = "usr" if _is_aggregated(field) else "none"
+        default_suffix = "ok" if ordinal else "nk"
     used = prefixes or (default_prefix,)
     typed: tuple[str, ...] = ()
     if prefixes and not table:
@@ -406,7 +408,7 @@ def _check_sheet_fields(infos: Iterable[dict[str, Any]]) -> list[str]:
             label = col.get("caption") or _unbracket(col.get("name", ""))
             raise ToolFailure(
                 f"'{label}' is hidden, and a sheet can't use a hidden field. "
-                "Unhide it first with tableau_set_field_properties (hidden=false)."
+                "Unhide it first with modify_field (hidden=false)."
             )
     notes: list[str] = []
     for info in fields:
@@ -490,24 +492,28 @@ def _add_dependencies(
 
 
 def _legacy_ref(info: dict[str, Any]) -> str:
-    """Return the ref older versions wrote for a per-row calculated measure: ``usr:``.
+    """Return the ref older versions wrote for a calculated field with the wrong prefix.
 
-    They gave every calculated measure the base prefix ``usr``, which Tableau shows as
-    a broken sheet for a per-row one; a new filter on the field replaces such a filter.
+    They gave every calculated measure the base prefix ``usr`` and every calculated
+    dimension ``none``. Tableau shows a broken sheet for ``usr:`` on a per-row measure
+    and for ``none:`` on an aggregated dimension; a new sort or filter on the field
+    replaces such an entry.
 
     Returns:
-        The field's qualified ref with base prefix ``usr``, or "" when the field is no
-        calculated measure or is aggregated, so its own ref already has ``usr``.
+        The field's qualified ref with that old base prefix, or "" when the field is no
+        calculated column or the old prefix is the one its own ref has.
     """
     col = info["column_elem"]
-    if (
-        col.tag != "column"
-        or col.get("role") != "measure"
-        or col.find(".//calculation") is None
-    ):
+    if col.tag != "column" or col.find(".//calculation") is None:
         return ""
-    prefixes = (*info["prefixes"][:-1], "usr")
-    # _field_info corrects usr on a per-row field and keeps the typed form
+    if col.get("role") == "measure":
+        old = "usr"
+    elif _is_aggregated(col):
+        old = "none"
+    else:
+        return ""
+    prefixes = (*info["prefixes"][:-1], old)
+    # _field_info corrects a prefix that doesn't fit and keeps the typed form
     typed = str(_field_info(col, "", prefixes, info["suffix"])["typed_name"])
     if not typed:
         return ""

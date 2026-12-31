@@ -10,23 +10,23 @@ from lxml import etree
 from tableau_local_mcp import dashboard_sizing, state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
+from tableau_local_mcp.tools.dashboard_items import (
+    ModifyDashboardItemInput,
+    RemoveDashboardItemInput,
+    modify_dashboard_item,
+    remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
     RemoveWorksheetInput,
-    tableau_remove_worksheet,
+    remove_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -67,12 +67,12 @@ def _clean(path: Path, schema_errors: SchemaErrors) -> None:
 
 def _add_sheet(path: Path, run_tool: RunTool, name: str) -> None:
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=name,
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
 
 
@@ -86,9 +86,9 @@ def workbook(sheet_workbook: Callable[..., Path], run_tool: RunTool) -> Path:
 
 def _create(path: Path, run_tool: RunTool, sheets: list[str]) -> None:
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         worksheets=[{"worksheet_name": s} for s in sheets],
         layout="horizontal",
@@ -98,11 +98,11 @@ def _create(path: Path, run_tool: RunTool, sheets: list[str]) -> None:
 
 def _set_layout(path: Path, run_tool: RunTool, sheet: str, w: int) -> None:
     run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
-        filepath=str(path),
+        modify_dashboard_item,
+        ModifyDashboardItemInput,
+        file_path=str(path),
         dashboard_name="C",
-        zone_name=sheet,
+        item_name=sheet,
         w=w,
     )
 
@@ -114,17 +114,18 @@ def test_removing_the_free_zone_lets_the_fixed_sheet_fill_the_row(
     _set_layout(workbook, run_tool, "Sheet 1", w=25000)
     two = _zones(workbook)[3]
     reply = run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
-        filepath=str(workbook),
+        remove_dashboard_item,
+        RemoveDashboardItemInput,
+        file_path=str(workbook),
         dashboard_name="C",
-        remove_zone_id=two.get("id"),
+        item_id=two.get("id"),
     )
     _, row, one = _zones(workbook)
     assert _sizing(row) == _sizing(one) == _NONE
     assert _zoom(workbook, "Sheet 1") == "fit-width"
     assert reply == (
-        "Modified dashboard 'C'. Fit on dashboard 'C': 'Sheet 1' Fit Width."
+        f"Removed item {two.get('id')} from 'C'."
+        " Fit on dashboard 'C': 'Sheet 1' Fit Width."
     )
     _clean(workbook, schema_errors)
 
@@ -136,11 +137,11 @@ def test_removing_a_fixed_zone_repairs_nothing(
     _set_layout(workbook, run_tool, "Sheet 1", w=25000)
     one = _zones(workbook)[2]
     run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
-        filepath=str(workbook),
+        remove_dashboard_item,
+        RemoveDashboardItemInput,
+        file_path=str(workbook),
         dashboard_name="C",
-        remove_zone_id=one.get("id"),
+        item_id=one.get("id"),
     )
     _, row, two = _zones(workbook)
     assert _sizing(row) == _sizing(two) == _NONE
@@ -176,9 +177,9 @@ def test_removing_a_worksheet_repairs_each_container_once_also_on_the_phone(
 
     monkeypatch.setattr(dashboard_sizing, "_repair_container", counted)
     reply = run_tool(
-        tableau_remove_worksheet,
+        remove_worksheet,
         RemoveWorksheetInput,
-        filepath=str(workbook),
+        file_path=str(workbook),
         worksheet_name="Sheet 3",
     )
     # The phone's repair finds the fit already set: the reply names it once
@@ -203,26 +204,26 @@ def test_removing_a_worksheet_names_each_repaired_dashboard(
 ) -> None:
     for board in ("C", "D"):
         run_tool(
-            tableau_create_dashboard,
+            create_dashboard,
             CreateDashboardInput,
-            filepath=str(workbook),
+            file_path=str(workbook),
             dashboard_name=board,
             worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
             layout="horizontal",
             show_title=False,
         )
         run_tool(
-            tableau_set_dashboard_layout,
-            SetDashboardLayoutInput,
-            filepath=str(workbook),
+            modify_dashboard_item,
+            ModifyDashboardItemInput,
+            file_path=str(workbook),
             dashboard_name=board,
-            zone_name="Sheet 1",
+            item_name="Sheet 1",
             w=25000,
         )
     reply = run_tool(
-        tableau_remove_worksheet,
+        remove_worksheet,
         RemoveWorksheetInput,
-        filepath=str(workbook),
+        file_path=str(workbook),
         worksheet_name="Sheet 2",
     )
     # The same sheet gets the same fit on both: each dashboard's note survives

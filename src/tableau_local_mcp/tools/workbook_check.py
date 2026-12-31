@@ -57,9 +57,8 @@ def _entries_if_readable(key: str) -> list[str] | None:
 
 
 @mcp.tool(
-    name="tableau_check_workbook",
     description=(
-        "Check a workbook for damage: schema, names, windows, zones, unknown fields, "
+        "Check a workbook for damage: schema, names, windows, dashboard items, unknown fields, "
         "missing data files. Checks the unsaved edits if there are any, else the file, "
         "and lists problems the edits caused apart from those already in the file."
     ),
@@ -67,7 +66,7 @@ def _entries_if_readable(key: str) -> list[str] | None:
         read_only=True, destructive=False, idempotent=True, title="Check Workbook"
     ),
 )
-async def tableau_check_workbook(params: ReadWorkbookInput) -> str:
+async def check_workbook(params: ReadWorkbookInput) -> str:
     """Check the cached workbook with its unsaved edits, or else the file on disk.
 
     The cache is read directly and never changed: nothing is parsed into it, and edits
@@ -77,7 +76,7 @@ async def tableau_check_workbook(params: ReadWorkbookInput) -> str:
     A damaged zip or XML is a reported problem, not a failure.
 
     Args:
-        params (ReadWorkbookInput): Contains filepath to the .twb or .twbx file.
+        params (ReadWorkbookInput): Contains file_path to the .twb or .twbx file.
 
     Returns:
         str: The report: the counts, the problems from the unsaved edits apart from
@@ -89,7 +88,7 @@ async def tableau_check_workbook(params: ReadWorkbookInput) -> str:
             or can't be opened; not when there are edits and the file changed or was
             removed since it was read.
     """
-    given = params.filepath
+    given = params.file_path
     key = _check_path(given)
     tree = context.workbooks.get(key)
     edited = tree is not None and _tree_hash(tree) != context.disk_state[key][1]

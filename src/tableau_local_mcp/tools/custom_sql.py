@@ -2,20 +2,20 @@
 
 from lxml import etree
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.describe.datasources import _read_custom_sql
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.workbook_io import _parse_workbook
 
 
-class CustomSqlInput(BaseModel):
+class CustomSqlInput(ToolInput):
     """Input for listing custom SQL queries in a workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
     show_initial_sql: bool = Field(
         False, description="Show the text of Initial SQL, which may hold passwords"
     )
@@ -50,7 +50,6 @@ def _datasource_section(ds: etree._Element, show_initial_sql: bool) -> list[str]
 
 
 @mcp.tool(
-    name="tableau_list_custom_sql",
     annotations=ToolAnnotations(
         title="List Custom SQL Queries",
         readOnlyHint=True,
@@ -59,7 +58,7 @@ def _datasource_section(ds: etree._Element, show_initial_sql: bool) -> list[str]
         openWorldHint=False,
     ),
 )
-async def tableau_list_custom_sql(params: CustomSqlInput) -> str:
+async def list_custom_sql(params: CustomSqlInput) -> str:
     """List the Custom SQL queries of a workbook in full, per datasource. Initial SQL, which Tableau runs when it connects, is listed with its length only.
 
     Args:
@@ -70,7 +69,7 @@ async def tableau_list_custom_sql(params: CustomSqlInput) -> str:
         a long reply ends after a complete datasource with "N of M shown".
         "No Custom SQL or Initial SQL found." when there are none.
     """
-    root = _parse_workbook(params.filepath).getroot()
+    root = _parse_workbook(params.file_path).getroot()
     sections = [
         "\n".join(section)
         for ds in root.findall("./datasources/datasource")

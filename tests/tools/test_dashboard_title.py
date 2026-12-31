@@ -7,25 +7,27 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardObjectInput,
-    tableau_add_dashboard_object,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    RemoveDashboardItemInput,
+    add_dashboard_item,
+    remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
+    modify_dashboard,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
 NOTE = (
-    "Title set, but not shown: the dashboard has no title zone. Add one with"
-    ' tableau_add_dashboard_object (object_type "title"), with parent_zone_id to'
+    "Title set, but not shown: the dashboard has no title item. Add one with"
+    ' add_dashboard_item (item_type "title"), with container_id to'
     " place it in a container."
 )
 
@@ -53,9 +55,9 @@ def _layout_title(path: Path) -> str:
 
 def _modify(path: Path, run_tool: Callable[..., str], **fields: str) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         **fields,
     )
@@ -69,9 +71,9 @@ def _new_dashboard(
     """A 26.3 workbook with Sheet 1 on dashboard "D" in the vertical layout."""
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         show_title=show_title,
@@ -81,25 +83,35 @@ def _new_dashboard(
 
 def _build_vert_tree(path: Path, run_tool: Callable[..., str]) -> None:
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
-        filepath=str(path),
+        modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
+        file_path=str(path),
         dashboard_name="D",
-        layout_tree={
-            "type": "vert",
-            "children": [{"type": "worksheet", "name": "Sheet 1"}],
+        layout={
+            "type": "vertical_container",
+            "children": [{"type": "worksheet", "worksheet_name": "Sheet 1"}],
         },
     )
 
 
+def _remove_item(path: Path, run_tool: Callable[..., str], item_id: str) -> None:
+    run_tool(
+        remove_dashboard_item,
+        RemoveDashboardItemInput,
+        file_path=str(path),
+        dashboard_name="D",
+        item_id=item_id,
+    )
+
+
 def _remove_title_zone(path: Path, run_tool: Callable[..., str]) -> None:
-    _modify(path, run_tool, remove_zone_id=str(_title_zone(path).get("id")))
+    _remove_item(path, run_tool, str(_title_zone(path).get("id")))
 
 
 def _remove_title_container(path: Path, run_tool: Callable[..., str]) -> None:
     container = _title_zone(path).getparent()
     assert container is not None
-    _modify(path, run_tool, remove_zone_id=str(container.get("id")))
+    _remove_item(path, run_tool, str(container.get("id")))
 
 
 def _title_zone_on_phone_only(path: Path, run_tool: Callable[..., str]) -> None:
@@ -164,21 +176,12 @@ def test_title_without_title_zone_has_note(
     assert schema_errors(path) == []
 
 
-def test_remove_title_zone_and_set_title_in_one_call(
-    dashboard_workbook: Path, run_tool: Callable[..., str]
-) -> None:
-    zone_id = str(_title_zone(dashboard_workbook).get("id"))
-    reply = _modify(dashboard_workbook, run_tool, remove_zone_id=zone_id, title="Hello")
-    assert NOTE in reply
-    assert _dashboard(dashboard_workbook).find(f".//zone[@id='{zone_id}']") is None
-
-
 def test_empty_title_without_title_zone_has_no_note(
     sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
 ) -> None:
     path = _new_dashboard(sheet_workbook, run_tool, show_title=False)
     reply = _modify(path, run_tool, title="")
-    assert reply == "Modified dashboard 'D'.", reply
+    assert reply == "No change: dashboard 'D' already looks like this.", reply
 
 
 def _title_runs(path: Path) -> list[etree._Element]:
@@ -189,11 +192,11 @@ def _add_title_object(
     path: Path, run_tool: Callable[..., str], **fields: str | None
 ) -> str:
     return run_tool(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
-        filepath=str(path),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(path),
         dashboard_name="D",
-        object_type="title",
+        item_type="title",
         **fields,
     )
 
@@ -223,7 +226,7 @@ def test_title_object_with_empty_text_keeps_existing_text(
     path = _new_dashboard(sheet_workbook, run_tool, show_title=False)
     _modify(path, run_tool, title="<b>Hello</b>")
     before = [dict(r.attrib) for r in _title_runs(path)]
-    _add_title_object(path, run_tool, text_content="")
+    _add_title_object(path, run_tool, text="")
     runs = _title_runs(path)
     assert [r.text for r in runs] == ["Hello"]
     assert [dict(r.attrib) for r in runs] == before
@@ -242,5 +245,5 @@ def test_title_object_with_text_replaces_title(
 ) -> None:
     path = _new_dashboard(sheet_workbook, run_tool, show_title=False)
     _modify(path, run_tool, title="Hello")
-    _add_title_object(path, run_tool, text_content="New")
+    _add_title_object(path, run_tool, text="New")
     assert [r.text for r in _title_runs(path)] == ["New"]

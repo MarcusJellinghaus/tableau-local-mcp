@@ -20,34 +20,30 @@ from pydantic import BaseModel
 from two_datasources import TWO_DATASOURCES_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.actions import AddActionInput, add_action
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
-    tableau_add_reference_line,
+    add_reference_line,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_datasource import (
     AddDatasourceFilterInput,
-    tableau_add_datasource_filter,
+    add_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
-    tableau_add_relative_date_filter,
-    tableau_add_worksheet_filter,
+    add_relative_date_filter,
+    add_worksheet_filter,
 )
-from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
+from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
-    tableau_create_combo_chart,
+    create_combo_chart,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -92,32 +88,32 @@ def _reference_line(ws: etree._Element) -> str:
     return str(ws.find(".//reference-line").get("axis-column"))  # type: ignore[union-attr]
 
 
-_NEW_SHEET = {"worksheet_name": "New", "datasource_name": "federated.a"}
+_NEW_SHEET = {"worksheet_name": "New", "data_source_name": "federated.a"}
 
 _CASES = {
     "create-rows": _Case(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         lambda f: {**_NEW_SHEET, "rows": [f]},
         "New",
         _rows,
     ),
     "create-color": _Case(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         lambda f: {**_NEW_SHEET, "color": f},
         "New",
         _color,
     ),
     "create-measure-filter": _Case(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        lambda f: {**_NEW_SHEET, "measure_filter": [f]},
+        lambda f: {**_NEW_SHEET, "measure_values": [f]},
         "New",
         _measure_member,
     ),
     "combo": _Case(
-        tableau_create_combo_chart,
+        create_combo_chart,
         CreateComboChartInput,
         lambda f: {
             **_NEW_SHEET,
@@ -129,11 +125,11 @@ _CASES = {
         _combo_axis,
     ),
     "filter": _Case(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         lambda f: {
             "worksheet_name": "Sheet 1",
-            "datasource_name": "federated.a",
+            "data_source_name": "federated.a",
             "field_name": f,
             "filter_type": "quantitative",
             "mode": "min",
@@ -143,7 +139,7 @@ _CASES = {
         _filter_column,
     ),
     "reference-line": _Case(
-        tableau_add_reference_line,
+        add_reference_line,
         AddReferenceLineInput,
         lambda f: {"worksheet_name": "Sheet 1", "axis_field": f},
         "Sheet 1",
@@ -151,22 +147,15 @@ _CASES = {
         dependencies=False,
     ),
     "encoding": _Case(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         lambda f: {
             "worksheet_name": "Sheet 1",
-            "encoding_type": "color",
+            "mark_property": "color",
             "field_name": f,
         },
         "Sheet 1",
         _color,
-    ),
-    "modify": _Case(
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
-        lambda f: {"worksheet_name": "Sheet 1", "add_rows": [f], "clear_rows": True},
-        "Sheet 1",
-        _rows,
     ),
 }
 
@@ -189,7 +178,7 @@ def _workbook(tmp_path: Path, name: str) -> Path:
 
 def _run(case: _Case, path: Path, text: str, **extra: Any) -> None:
     params = case.model.model_validate(
-        {"filepath": str(path), **case.fields(text), **extra}
+        {"file_path": str(path), **case.fields(text), **extra}
     )
     asyncio.run(case.tool(params))
 
@@ -251,7 +240,7 @@ def test_long_form_finds_the_field_the_short_form_finds(
         (
             "[federated.b].[sum:Amount:qk]",
             r"^\[federated\.b\]\.\[sum:Amount:qk\] belongs to 'Plan', not 'Sales'\. "
-            r"Set datasource_name\.$",
+            r"Set data_source_name\.$",
         ),
         (
             "[nope].[sum:Amount:qk]",
@@ -343,9 +332,9 @@ def test_create_worksheet_with_object_id_column(tmp_path: Path, form: str) -> No
     instance = f"{_OBJECT_ID}[cnt:{table}:qk]"
     text = f"{_OBJECT_ID}[{table}]" if form == "internal" else f"[{ds_name}].{instance}"
     asyncio.run(
-        tableau_create_worksheet(
+        create_worksheet(
             CreateWorksheetInput.model_validate(
-                {"filepath": str(path), "worksheet_name": "New", "rows": [text]}
+                {"file_path": str(path), "worksheet_name": "New", "rows": [text]}
             )
         )
     )
@@ -363,7 +352,7 @@ def _add_action(path: Path, mappings: dict[str, str]) -> etree._Element:
     """
     params = AddActionInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": "Dash",
             "action_name": "A",
             "action_type": "filter",
@@ -372,7 +361,7 @@ def _add_action(path: Path, mappings: dict[str, str]) -> etree._Element:
             "field_mappings": mappings,
         }
     )
-    asyncio.run(tableau_add_action(params))
+    asyncio.run(add_action(params))
     action = _cached(path).find("actions/action")
     assert action is not None
     return action
@@ -453,34 +442,34 @@ def _sheet_1_view(path: Path) -> etree._Element:
 
 def _add_sort(path: Path, **fields: Any) -> None:
     params = AddSortInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **fields}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **fields}
     )
-    asyncio.run(tableau_add_sort(params))
+    asyncio.run(add_sort(params))
 
 
 def _add_relative_date_filter(path: Path, field_name: str) -> None:
     params = AddRelativeDateFilterInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Sheet 1",
             "field_name": field_name,
             "period_type": "months",
             "range_type": "current",
         }
     )
-    asyncio.run(tableau_add_relative_date_filter(params))
+    asyncio.run(add_relative_date_filter(params))
 
 
-def _add_datasource_filter(path: Path, field_name: str) -> None:
+def _add_data_source_filter(path: Path, field_name: str) -> None:
     params = AddDatasourceFilterInput.model_validate(
         {
-            "filepath": str(path),
-            "datasource_name": "federated.a",
+            "file_path": str(path),
+            "data_source_name": "federated.a",
             "field_name": field_name,
             "min_value": "1",
         }
     )
-    asyncio.run(tableau_add_datasource_filter(params))
+    asyncio.run(add_data_source_filter(params))
 
 
 def test_natural_sort_on_name_with_bracket(tmp_path: Path) -> None:
@@ -541,7 +530,7 @@ def test_relative_date_filter_on_name_with_bracket(tmp_path: Path) -> None:
     [
         lambda path, text: _add_sort(path, field_name=text),
         _add_relative_date_filter,
-        _add_datasource_filter,
+        _add_data_source_filter,
     ],
     ids=["sort", "relative-date-filter", "datasource-filter"],
 )

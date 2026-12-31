@@ -1,4 +1,4 @@
-"""tableau_add_group and tableau_add_bin: field resolution and the group's form."""
+"""add_group and add_bin: field resolution and the group's form."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -22,8 +22,8 @@ _GROUP = {"group_name": "G", "groups": {"North": ["East", "West"]}}
 @pytest.mark.parametrize(
     ("tool", "model", "args"),
     [
-        (groups_bins.tableau_add_group, groups_bins.AddGroupInput, _GROUP),
-        (groups_bins.tableau_add_bin, groups_bins.AddBinInput, {"bin_size": 10}),
+        (groups_bins.add_group, groups_bins.AddGroupInput, _GROUP),
+        (groups_bins.add_bin, groups_bins.AddBinInput, {"bin_size": 10}),
     ],
     ids=["group", "bin"],
 )
@@ -38,7 +38,7 @@ def test_unknown_field_is_an_error_and_changes_nothing(
     before = etree.tostring(_parse_workbook(str(path)))
 
     with pytest.raises(ToolFailure, match="^Field 'Nope' not found in datasource"):
-        run_tool(tool, model, filepath=str(path), field_name="Nope", **args)
+        run_tool(tool, model, file_path=str(path), field_name="Nope", **args)
 
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
@@ -47,19 +47,19 @@ def test_unknown_field_is_an_error_and_changes_nothing(
     ("tool", "model", "args", "error"),
     [
         (
-            groups_bins.tableau_add_group,
+            groups_bins.add_group,
             groups_bins.AddGroupInput,
             {**_GROUP, "groups": {"North": 1}},
             "Members of group 'North' must be a list of text",
         ),
         (
-            groups_bins.tableau_add_group,
+            groups_bins.add_group,
             groups_bins.AddGroupInput,
             {**_GROUP, "groups": {"North": ["East", 2]}},
             "Members of group 'North' must be a list of text",
         ),
         (
-            groups_bins.tableau_add_bin,
+            groups_bins.add_bin,
             groups_bins.AddBinInput,
             {"bin_size": float("inf")},
             "bin_size must be a finite number",
@@ -79,7 +79,7 @@ def test_bad_input_is_an_error_and_changes_nothing(
     before = etree.tostring(_parse_workbook(str(path)))
 
     with pytest.raises(ToolFailure, match=error):
-        run_tool(tool, model, filepath=str(path), field_name="Region", **args)
+        run_tool(tool, model, file_path=str(path), field_name="Region", **args)
 
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
@@ -88,13 +88,13 @@ def test_used_group_name_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    args = {"filepath": str(path), "field_name": "Region", **_GROUP}
-    run_tool(groups_bins.tableau_add_group, groups_bins.AddGroupInput, **args)
+    args = {"file_path": str(path), "field_name": "Region", **_GROUP}
+    run_tool(groups_bins.add_group, groups_bins.AddGroupInput, **args)
 
     with pytest.raises(
         ToolFailure, match="^A field named 'G' already exists in datasource 'Sales'."
     ):
-        run_tool(groups_bins.tableau_add_group, groups_bins.AddGroupInput, **args)
+        run_tool(groups_bins.add_group, groups_bins.AddGroupInput, **args)
 
 
 def test_group_writes_no_group_element(
@@ -103,9 +103,9 @@ def test_group_writes_no_group_element(
     path = write_twb(BASE_TWB)
 
     run_tool(
-        groups_bins.tableau_add_group,
+        groups_bins.add_group,
         groups_bins.AddGroupInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="region",
         **_GROUP,
     )

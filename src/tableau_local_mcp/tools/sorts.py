@@ -2,7 +2,7 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_lookup import (
@@ -12,9 +12,14 @@ from tableau_local_mcp.field_lookup import (
     _resolve_field_full,
     _same_field,
 )
-from tableau_local_mcp.field_refs import _field_matcher
+from tableau_local_mcp.field_refs import _field_matcher, _stored_field_name
 from tableau_local_mcp.filter_xml import _manual_sort
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import (
+    RemoveAll,
+    ToolInput,
+    WorkbookPath,
+    _removal_target,
+)
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -51,10 +56,10 @@ def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
     raise ToolFailure(f"Worksheet '{name}' not found.")
 
 
-class AddSortInput(BaseModel):
+class AddSortInput(ToolInput):
     """Input for adding a sort to a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str = Field(
         ..., description="Field to sort on (e.g., 'Sales', 'Category')"
@@ -78,18 +83,17 @@ class AddSortInput(BaseModel):
     manual_order: list[str] | None = Field(
         default=None, description="For 'manual' sort: ordered list of values"
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None,
         description="Datasource name (auto-detects from worksheet if omitted)",
     )
 
 
 @mcp.tool(
-    name="tableau_add_sort",
     description="Add sorting to a worksheet field. Supports natural (alphabetic), field-based (by measure), and manual ordering.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_add_sort(params: AddSortInput) -> str:
+async def add_sort(params: AddSortInput) -> str:
     """Add a sort to a worksheet.
 
     The new sort replaces every sort of the view on the same field and derivation
@@ -106,12 +110,12 @@ async def tableau_add_sort(params: AddSortInput) -> str:
             in the old format that Tableau won't open next to the new one; the
             message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
     # Find datasource
-    ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+    ds, ds_name = _find_ws_datasource(root, ws, params.data_source_name)
 
     # The field's ref as the shelves write it (usr: for an aggregated calculation,
     # :ok for an ordinal field, io: for a set), so the sort applies to the field on
@@ -217,33 +221,32 @@ async def tableau_add_sort(params: AddSortInput) -> str:
     _insert_after_last(view, sort_elem, _VIEW_PRECEDING)
     notes = _add_dependencies(view, ds, infos)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
 
     verb = "Replaced" if replaced else "Added"
     return _reply(
         f"{verb} sort of '{params.field_name}' on '{params.worksheet_name}'.",
         *notes,
-        _datasource_note(root, params.datasource_name, ds),
+        _datasource_note(root, params.data_source_name, ds),
     )
 
 
-class RemoveSortInput(BaseModel):
+class RemoveSortInput(ToolInput):
     """Input for removing sorts from a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
-        default=None,
-        description="Field name to remove sort from. If omitted, removes all sorts.",
+        default=None, description="Field whose sort to remove"
     )
+    remove_all: RemoveAll = False
 
 
 @mcp.tool(
-    name="tableau_remove_sort",
-    description="Remove a sort from a worksheet. Specify field_name for a specific sort, or omit to remove all sorts.",
+    description="Remove a sort from a worksheet: give field_name, or remove_all=true for all sorts.",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_sort(params: RemoveSortInput) -> str:
+async def remove_sort(params: RemoveSortInput) -> str:
     """Remove sorts from a worksheet.
 
     Only the view's own sorts count: direct sort children of ``<view>`` and
@@ -254,10 +257,10 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
         One line: the number of removed sorts and the worksheet.
 
     Raises:
-        ToolFailure: If the worksheet is not found or no sort matches; the message
-            says why.
+        ToolFailure: If the worksheet is not found, no sort matches, or not exactly
+            one of field_name and remove_all is given; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
@@ -271,8 +274,17 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
     candidates += [
         (e, "dimension-to-sort") for e in view.findall("shelf-sorts/shelf-sort-v2")
     ]
-    if params.field_name:
-        matches = _field_matcher(root, ds, params.field_name)
+    names = (_stored_field_name(root, ds, e.get(a, "")) for e, a in candidates)
+    target = _removal_target(
+        params.field_name,
+        params.remove_all,
+        list(dict.fromkeys(names)),
+        f"sorts on '{params.worksheet_name}'",
+        "field_name",
+        nothing="No matching sorts found.",
+    )
+    if target:
+        matches = _field_matcher(root, ds, target)
         candidates = [
             (elem, attr) for elem, attr in candidates if matches(elem.get(attr, ""))
         ]
@@ -288,7 +300,7 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
         if len(shelf_sorts) == 0:
             view.remove(shelf_sorts)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed {_count(len(candidates), 'sort')} from '{params.worksheet_name}'."
     )

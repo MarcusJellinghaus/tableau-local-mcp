@@ -5,7 +5,7 @@ from typing import Any
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_font
@@ -23,7 +23,7 @@ from tableau_local_mcp.formula_text import (
     _is_name_chain,
     _qualifier_readings,
 )
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups
 from tableau_local_mcp.tooltip_refs import _tooltip_placeholder
@@ -37,11 +37,11 @@ from tableau_local_mcp.xml_helpers import _ds_label, _find_ws_datasource
 from tableau_local_mcp.xml_order import _insert_in_order
 
 
-class SetTooltipInput(BaseModel):
+class SetTooltipInput(ToolInput):
     """Input for setting a worksheet tooltip."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to set tooltip for", min_length=1
     )
@@ -239,7 +239,6 @@ def _build_tooltip_xml(
 
 
 @mcp.tool(
-    name="tableau_set_tooltip",
     annotations=tool_labels(
         read_only=False,
         destructive=False,
@@ -247,7 +246,7 @@ def _build_tooltip_xml(
         title="Set Worksheet Tooltip",
     ),
 )
-async def tableau_set_tooltip(params: SetTooltipInput) -> str:
+async def modify_tooltip(params: SetTooltipInput) -> str:
     """Set or replace a customized tooltip on a worksheet.
 
     Tableau tooltips use <run> elements with formatting attributes (bold, fontcolor,
@@ -275,16 +274,21 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
     ]
 
     Args:
-        params: Contains filepath, worksheet_name, and tooltip_lines.
+        params: Contains file_path, worksheet_name, and tooltip_lines.
 
     Returns:
         str: One line: whether the tooltip was added or replaced, and the worksheet.
 
     Raises:
-        ToolFailure: If the worksheet is not found or has no table; the message
-            says why.
+        ToolFailure: If tooltip_lines has no segments, or the worksheet is not found
+            or has no table; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    # Such lines would replace the sheet's tooltip with an empty one
+    if not any(line.get("segments") for line in params.tooltip_lines):
+        raise ToolFailure(
+            "tooltip_lines has no segments. Give at least one line with a segment."
+        )
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     # Find the worksheet
@@ -328,18 +332,18 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
     if pane is not None:
         pane.remove(slot)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     # A field used twice gives its note twice
     return _reply(
         f"{verb} tooltip on '{params.worksheet_name}'.", *dict.fromkeys(notes)
     )
 
 
-class ListTooltipsInput(BaseModel):
+class ListTooltipsInput(ToolInput):
     """Input for listing all tooltips in a workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
     worksheet_name: str | None = Field(
         default=None,
         description="Optional: show tooltip for a specific worksheet only.",
@@ -365,7 +369,6 @@ def _tooltip_details(name: str, tip: _Tooltip) -> str:
 
 
 @mcp.tool(
-    name="tableau_list_tooltips",
     annotations=ToolAnnotations(
         title="List All Worksheet Tooltips",
         readOnlyHint=True,
@@ -374,7 +377,7 @@ def _tooltip_details(name: str, tip: _Tooltip) -> str:
         openWorldHint=False,
     ),
 )
-async def tableau_list_tooltips(params: ListTooltipsInput) -> str:
+async def list_tooltips(params: ListTooltipsInput) -> str:
     """Tell which worksheets have a custom tooltip; show one sheet's tooltip.
 
     Without worksheet_name: how many sheets use the default tooltip, and the
@@ -383,7 +386,7 @@ async def tableau_list_tooltips(params: ListTooltipsInput) -> str:
     a story are not counted.
 
     Args:
-        params: Contains filepath and optional worksheet_name.
+        params: Contains file_path and optional worksheet_name.
 
     Returns:
         str: The tooltip summary, or the tooltip of the named worksheet.
@@ -392,7 +395,7 @@ async def tableau_list_tooltips(params: ListTooltipsInput) -> str:
         ToolFailure: If the named worksheet is not found; the message lists the
             worksheets.
     """
-    root = _parse_workbook(params.filepath).getroot()
+    root = _parse_workbook(params.file_path).getroot()
     worksheets = root.findall("./worksheets/worksheet")
     tips = [(ws.get("name", "unnamed"), _read_tooltip(ws)) for ws in worksheets]
 

@@ -12,10 +12,8 @@ import pytest
 from compact_workbook import build_compact_workbook
 from pydantic import BaseModel
 
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import (
     actions,
-    calc_fields,
     describe_workbook,
     filters,
     hyper,
@@ -24,55 +22,50 @@ from tableau_local_mcp.tools import (
     tooltips,
     workbook,
 )
+from tableau_local_mcp.tools.sets import ListSetsInput
 
 Tool = Callable[[Any], Coroutine[Any, Any, str]]
 
-# tool name -> (tool, input model, fields beside filepath, budget in characters)
+# tool name -> (tool, input model, fields beside file_path, budget in characters)
 BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
-    "tableau_list_fields": (
-        workbook.tableau_list_fields,
-        DatasourceSelector,
+    "list_fields": (
+        workbook.list_fields,
+        workbook.ListFieldsInput,
         {},
         4_500,
     ),
-    "tableau_list_calculated_fields": (
-        calc_fields.tableau_list_calculated_fields,
-        DatasourceSelector,
-        {},
-        550,
-    ),
-    "tableau_list_sets": (
-        sets.tableau_list_sets,
-        DatasourceSelector,
+    "list_sets": (
+        sets.list_sets,
+        ListSetsInput,
         {},
         105,
     ),
-    "tableau_list_parameters": (
-        parameters.tableau_list_parameters,
+    "list_parameters": (
+        parameters.list_parameters,
         parameters.ListParametersInput,
         {},
         112,
     ),
-    "tableau_describe_workbook": (
-        describe_workbook.tableau_describe_workbook,
+    "describe_workbook": (
+        describe_workbook.describe_workbook,
         describe_workbook.DescribeWorkbookInput,
         {},
         960,
     ),
-    "tableau_list_filters": (
-        filters.tableau_list_filters,
+    "list_filters": (
+        filters.list_filters,
         filters.ListFiltersInput,
         {},
         112,
     ),
-    "tableau_list_tooltips": (
-        tooltips.tableau_list_tooltips,
+    "list_tooltips": (
+        tooltips.list_tooltips,
         tooltips.ListTooltipsInput,
         {},
         48,
     ),
-    "tableau_list_actions": (
-        actions.tableau_list_actions,
+    "list_actions": (
+        actions.list_actions,
         actions.ListActionsInput,
         {},
         38,
@@ -87,28 +80,28 @@ def test_reply_within_budget(
     tool, model, fields, budget = BUDGETS[name]
     path = build_compact_workbook(tmp_path / "compact.twb")
 
-    reply = run_tool(tool, model, filepath=str(path), **fields)
+    reply = run_tool(tool, model, file_path=str(path), **fields)
 
     assert len(reply) <= budget, (len(reply), reply)
 
 
 # The Hyper tools read the credit_limit_hyper extract instead of the synthetic workbook.
 HYPER_BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
-    "tableau_list_hyper_tables": (
-        hyper.tableau_list_hyper_tables,
+    "list_extract_tables": (
+        hyper.list_extract_tables,
         hyper.HyperFileInput,
         {},
         76,
     ),
-    "tableau_describe_hyper_table": (
-        hyper.tableau_describe_hyper_table,
+    "describe_extract_table": (
+        hyper.describe_extract_table,
         hyper.HyperTableInput,
         {"schema_name": "public"},
         113,
     ),
     # 50 rows x 3 columns
-    "tableau_query_hyper": (
-        hyper.tableau_query_hyper,
+    "query_extract": (
+        hyper.query_extract,
         hyper.HyperQueryInput,
         {
             "sql": 'SELECT "Credit Limit", CAST("Credit Limit" AS DOUBLE PRECISION) / 3, '
@@ -124,9 +117,9 @@ def test_hyper_reply_within_budget(
     name: str, credit_limit_hyper: Path, run_tool: Callable[..., str]
 ) -> None:
     tool, model, fields, budget = HYPER_BUDGETS[name]
-    if name == "tableau_query_hyper":
+    if name == "query_extract":
         hyper.enable_query_tool()
 
-    reply = run_tool(tool, model, filepath=str(credit_limit_hyper), **fields)
+    reply = run_tool(tool, model, file_path=str(credit_limit_hyper), **fields)
 
     assert len(reply) <= budget, (len(reply), reply)

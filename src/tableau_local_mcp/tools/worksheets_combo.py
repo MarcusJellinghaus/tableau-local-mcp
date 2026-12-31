@@ -4,13 +4,13 @@ from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.field_lookup import _add_dependencies
 from tableau_local_mcp.field_refs import _resolve_sheet_field
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _mark_class, _worksheet_window
@@ -29,15 +29,15 @@ from tableau_local_mcp.xml_order import (
 )
 
 
-class CreateComboChartInput(BaseModel):
+class CreateComboChartInput(ToolInput):
     """Input for creating a dual-axis combo chart."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the new combo chart worksheet", min_length=1
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     dimensions: list[str] = Field(
@@ -45,7 +45,7 @@ class CreateComboChartInput(BaseModel):
         description="List of dimension fields for the columns shelf (e.g., ['Order Date'])",
     )
     measure_1: str = Field(..., description="First measure field (e.g., 'Sales')")
-    measure_1_mark: str = Field(
+    measure_1_mark_type: str = Field(
         default="Bar",
         description=(
             "Mark type for first measure: Automatic, Bar, Line, Area, Circle, Square, "
@@ -56,7 +56,7 @@ class CreateComboChartInput(BaseModel):
         default=None, description="#RRGGBB colour for first measure"
     )
     measure_2: str = Field(..., description="Second measure field (e.g., 'Profit')")
-    measure_2_mark: str = Field(
+    measure_2_mark_type: str = Field(
         default="Line", description="Mark type for second measure, as for the first"
     )
     measure_2_color: str | None = Field(
@@ -84,7 +84,6 @@ def _measure_pane(
 
 
 @mcp.tool(
-    name="tableau_create_combo_chart",
     annotations=tool_labels(
         read_only=False,
         destructive=False,
@@ -92,7 +91,7 @@ def _measure_pane(
         title="Create Combo Chart (Dual Axis)",
     ),
 )
-async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
+async def create_combo_chart(params: CreateComboChartInput) -> str:
     """Create a new dual-axis combo chart worksheet.
 
     Both measures go on the rows shelf, folded into a dual axis (synchronized when
@@ -107,10 +106,10 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
         ToolFailure: If a dimension or measure cannot be resolved; the message says
             why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ds, _ = _find_datasource(tree, params.datasource_name)
+    ds, _ = _find_datasource(tree, params.data_source_name)
 
     name = _check_sheet_name(root, params.worksheet_name)
 
@@ -128,8 +127,8 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     if not m2:
         raise ToolFailure(f"Measure '{params.measure_2}' could not be resolved.")
 
-    mark_1 = _mark_class(params.measure_1_mark)
-    mark_2 = _mark_class(params.measure_2_mark)
+    mark_1 = _mark_class(params.measure_1_mark_type)
+    mark_2 = _mark_class(params.measure_2_mark_type)
     for color in (params.measure_1_color, params.measure_2_color):
         if color:
             _check_color(color)
@@ -181,10 +180,10 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     _add_simple_id(root, ws, _SHEET_IDS)
     _worksheet_window(root, name, hidden=False)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Created worksheet '{name}'.",
-        _mark_note(params.measure_1_mark, mark_1, of="measure_1"),
-        _mark_note(params.measure_2_mark, mark_2, of="measure_2"),
+        _mark_note(params.measure_1_mark_type, mark_1, of="measure_1"),
+        _mark_note(params.measure_2_mark_type, mark_2, of="measure_2"),
         *notes,
     )

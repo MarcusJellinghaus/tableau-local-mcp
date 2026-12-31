@@ -1,4 +1,4 @@
-"""tableau_modify_calculated_field refuses a formula that makes the field refer to itself."""
+"""modify_calculated_field refuses a formula that makes the field refer to itself."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -49,12 +49,12 @@ def _xml(path: Path) -> bytes:
 
 def _modify(run_tool: Run, path: Path, formula: str) -> str:
     return run_tool(
-        cf.tableau_modify_calculated_field,
+        cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name="Net Amount",
-        new_formula=formula,
+        formula=formula,
     )
 
 

@@ -1,6 +1,6 @@
 """The tool calls on docs/workbook-structure.md match the tools.
 
-A call is written `name(input, input?)` without the `tableau_` prefix; `?` marks an optional
+A call is written `name(input, input?)`; `?` marks an optional
 input, a closing `…` stands for more inputs. The tools are read from tool_snapshot.json, which
 test_tool_snapshot.py keeps equal to the registered tools.
 """
@@ -31,7 +31,7 @@ def test_tool_calls_match_tools() -> None:
     assert calls
     errors: list[str] = []
     for name, args in calls:
-        tool = tools.get(f"tableau_{name}")
+        tool = tools.get(name)
         if tool is None:
             errors.append(f"{name}: no such tool")
             continue
@@ -53,4 +53,4 @@ def test_tool_names_are_written_as_calls() -> None:
     """A bare `name` that is a tool would escape the call check above."""
     tools: dict[str, Any] = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     bare = _BARE.findall(PAGE.read_text(encoding="utf-8"))
-    assert sorted({name for name in bare if f"tableau_{name}" in tools}) == []
+    assert sorted({name for name in bare if name in tools}) == []

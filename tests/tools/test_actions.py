@@ -17,16 +17,16 @@ from tableau_local_mcp.dashboard_xml import _add_zone
 from tableau_local_mcp.tools.actions import (
     AddActionInput,
     ListActionsInput,
-    tableau_add_action,
-    tableau_list_actions,
+    add_action,
+    list_actions,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -37,18 +37,18 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
     path = sheet_workbook(["Amount"], ["Region"])
     params = CreateDashboardInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": "Dash",
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }
     )
-    asyncio.run(tableau_create_dashboard(params))
+    asyncio.run(create_dashboard(params))
     return path
 
 
 def _add(path: Path, name: str, action_type: str, **kwargs: Any) -> None:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": name,
         "action_type": action_type,
@@ -57,12 +57,12 @@ def _add(path: Path, name: str, action_type: str, **kwargs: Any) -> None:
     }
     if action_type != "url":
         fields.setdefault("target_worksheets", ["Sheet 1"])
-    asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
+    asyncio.run(add_action(AddActionInput.model_validate(fields)))
 
 
 def _list(path: Path) -> str:
-    params = ListActionsInput.model_validate({"filepath": str(path)})
-    reply: str = asyncio.run(tableau_list_actions(params))
+    params = ListActionsInput.model_validate({"file_path": str(path)})
+    reply: str = asyncio.run(list_actions(params))
     return reply
 
 
@@ -73,7 +73,7 @@ def test_filter_action(workbook: Path) -> None:
 
 
 def test_highlight_action_on_hover(workbook: Path) -> None:
-    _add(workbook, "H", "highlight", activation="on-hover")
+    _add(workbook, "H", "highlight", activation="hover")
     reply = _list(workbook)
     assert reply == "1 actions\nH: Highlight, On Hover; Sheet 1 → Sheet 1", reply
 
@@ -89,8 +89,8 @@ def test_describe_workbook_names_the_actions_on_the_dashboard_line(
 ) -> None:
     _add(workbook, "F", "filter")
     _add(workbook, "U", "url", url="https://example.com")
-    params = DescribeWorkbookInput.model_validate({"filepath": str(workbook)})
-    reply = asyncio.run(tableau_describe_workbook(params))
+    params = DescribeWorkbookInput.model_validate({"file_path": str(workbook)})
+    reply = asyncio.run(describe_workbook(params))
     board = next(line for line in reply.splitlines() if line.startswith("Dashboard "))
     assert board.endswith(
         "; click on Sheet 1 filters Sheet 1; click on Sheet 1 opens a link"
@@ -111,7 +111,7 @@ def _snapshot(path: Path) -> bytes:
 
 def _try_add(path: Path, **kwargs: Any) -> str:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": "A",
         "action_type": "filter",
@@ -119,7 +119,7 @@ def _try_add(path: Path, **kwargs: Any) -> str:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    reply: str = asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
+    reply: str = asyncio.run(add_action(AddActionInput.model_validate(fields)))
     return reply
 
 
@@ -206,13 +206,26 @@ def test_highlight_with_several_sources(
     assert schema_errors(action_workbook) == []
 
 
-def test_on_menu_is_written_as_explicit(
-    action_workbook: Path, schema_errors: Errors
+@pytest.mark.parametrize(
+    ("inputs", "written"),
+    [
+        ({}, "on-select"),
+        ({"activation": "select"}, "on-select"),
+        ({"activation": "hover"}, "on-hover"),
+        ({"activation": "menu"}, "explicit"),
+    ],
+    ids=["left_out", "select", "hover", "menu"],
+)
+def test_activation_is_written_in_the_words_of_the_xml(
+    action_workbook: Path,
+    schema_errors: Errors,
+    inputs: dict[str, str],
+    written: str,
 ) -> None:
-    _try_add(action_workbook, activation="on-menu")
+    _try_add(action_workbook, **inputs)
     activation = _root(action_workbook).find("./actions/action/activation")
     assert activation is not None
-    assert activation.get("type") == "explicit"
+    assert activation.get("type") == written
     assert schema_errors(action_workbook) == []
 
 

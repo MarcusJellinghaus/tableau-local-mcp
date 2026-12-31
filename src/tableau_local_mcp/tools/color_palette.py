@@ -2,12 +2,12 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.field_reading import _instance_columns, _instance_label
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.palette_xml import (
     _color_field,
     _listed_measures,
@@ -24,10 +24,10 @@ from tableau_local_mcp.worksheet_xml import _find_worksheet
 from tableau_local_mcp.xml_helpers import _is_continuous, _ref_parts, _table_style_rule
 
 
-class SetColorPaletteInput(BaseModel):
+class SetColorPaletteInput(ToolInput):
     """Input for setting a worksheet's mark color or color palette."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     palette_name: str | None = Field(
         default=None,
@@ -51,7 +51,7 @@ class SetColorPaletteInput(BaseModel):
     )
     mark_color: str | None = Field(
         default=None,
-        description="Set the default mark color (#RRGGBB, e.g., '#4e79a7'). Works even without a color encoding field.",
+        description="Set the default mark color (#RRGGBB, e.g., '#4e79a7'). Works even without a field on Color.",
     )
     reverse: bool = Field(default=False, description="Reverse the color palette")
 
@@ -60,7 +60,6 @@ _PALETTE_TYPES = ("regular", "ordered-sequential", "ordered-diverging")
 
 
 @mcp.tool(
-    name="tableau_set_color_palette",
     description=(
         "Set the default mark color, a built-in palette or custom hex colors of a "
         "worksheet. A palette of a text (not continuous) field applies to every sheet "
@@ -68,7 +67,7 @@ _PALETTE_TYPES = ("regular", "ordered-sequential", "ordered-diverging")
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
+async def modify_color_palette(params: SetColorPaletteInput) -> str:
     """Set a worksheet's mark color or the palette of its colour field.
 
     A continuous field's palette goes into the sheet's mark style rule, custom colours
@@ -84,7 +83,7 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
 
     Raises:
         ToolFailure: If a colour, the palette type or the worksheet is not valid, a
-            palette has no color encoding to go on, the colours don't match the
+            palette has no field on Color to go on, the colours don't match the
             measures, or nothing is to change; the message says why.
     """
     custom = params.custom_colors or []
@@ -104,7 +103,7 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
             "No changes specified. Provide mark_color, palette_name, or custom_colors."
         )
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
@@ -138,8 +137,7 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
     field = _color_field(table) if wants_palette else None
     if wants_palette and field is None:
         raise ToolFailure(
-            f"Worksheet '{params.worksheet_name}' has no color encoding; "
-            "add a field to Color first."
+            f"Worksheet '{params.worksheet_name}' has no field on Color; add one first."
         )
 
     if mark_color:
@@ -193,7 +191,7 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
         ]
         head += ": " + ", ".join(f"{label(ref)} {color}" for ref, color in pairs)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
 
     if new_palette:
         head += f", new palette '{new_palette}'"

@@ -9,6 +9,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import field_organization as fo
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -45,16 +46,16 @@ def _snapshot(path: Path) -> bytes:
 
 
 def _alias(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str, Any]]:
-    return (fo.tableau_add_alias, fo.AddAliasInput, kwargs)
+    return (fo.add_alias, fo.AddAliasInput, kwargs)
 
 
 def _folder(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str, Any]]:
-    return (fo.tableau_organize_folders, fo.OrganizeFoldersInput, kwargs)
+    return (fo.modify_folder, fo.OrganizeFoldersInput, kwargs)
 
 
 def _table_calc(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str, Any]]:
     args = {"field_name": "Moving", "formula": "WINDOW_AVG(SUM([Amount]))", **kwargs}
-    return (fo.tableau_add_table_calculation, fo.AddTableCalculationInput, args)
+    return (cf.add_calculated_field, cf.AddCalculatedFieldInput, args)
 
 
 @pytest.mark.parametrize(
@@ -81,9 +82,9 @@ def _table_calc(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str,
             id="folder-unknown-field",
         ),
         pytest.param(
-            _table_calc(addressing="Region,Nope"),
+            _table_calc(compute_using=["Region", "Nope"]),
             "^Field\\(s\\) not found in datasource 'Sales': Nope$",
-            id="table-calc-unknown-addressing",
+            id="table-calc-unknown-compute-using",
         ),
         pytest.param(
             _table_calc(field_name="Running"),
@@ -109,7 +110,7 @@ def test_failure_raises_and_changes_nothing(
     tool, model, args = call
 
     with pytest.raises(ToolFailure, match=message):
-        run_tool(tool, model, filepath=str(path), **args)
+        run_tool(tool, model, file_path=str(path), **args)
 
     assert _snapshot(path) == before
 
@@ -121,7 +122,7 @@ def test_table_calc_several_datasources_without_name_is_an_error(
     tool, model, args = _table_calc()
 
     with pytest.raises(ToolFailure) as caught:
-        run_tool(tool, model, filepath=str(path), **args)
+        run_tool(tool, model, file_path=str(path), **args)
 
     assert "First" in str(caught.value)
     assert "Second" in str(caught.value)

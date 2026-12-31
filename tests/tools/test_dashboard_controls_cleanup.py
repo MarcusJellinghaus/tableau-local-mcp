@@ -1,7 +1,7 @@
 """A sheet's legends and filter cards leave the dashboard with its last zone.
 
 Tableau never shows a legend or filter card whose sheet has no zone on the board, so
-removing a sheet's last zone with tableau_modify_dashboard removes them too, and the
+removing a sheet's last zone with remove_dashboard_item removes them too, the
 reply names them. Only the board's own zones count and are touched; device layouts
 and controls whose sheet was missing before the call stay.
 """
@@ -14,27 +14,29 @@ from lxml import etree
 from schema_cases.schema_case import BASE_TWB, _replace_once
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    RemoveDashboardItemInput,
+    add_dashboard_item,
+    remove_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    modify_dashboard_layout,
 )
-from tableau_local_mcp.tools.dashboards import (
-    ModifyDashboardInput,
-    tableau_modify_dashboard,
-)
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
 WriteTwb = Callable[[str], Path]
 
-_SHEET_1 = {"type": "worksheet", "name": "Sheet 1"}
-_SHEET_2 = {"type": "worksheet", "name": "Sheet 2"}
-_LEGEND_1 = {"type": "color-legend", "worksheet": "Sheet 1"}
+_SHEET_1 = {"type": "worksheet", "worksheet_name": "Sheet 1"}
+_SHEET_2 = {"type": "worksheet", "worksheet_name": "Sheet 2"}
+_LEGEND_1 = {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": "color"}
 _SHEET_1_ZONE = "<zone h='94000' id='5' name='Sheet 1' w='100000' x='0' y='6000' />"
 _CONTROL_KINDS = ("filter", "color", "size", "shape")
 
@@ -70,22 +72,21 @@ def _sheet_zone_ids(path: Path, sheet: str) -> list[str]:
 
 def _build(run_tool: RunTool, path: Path, *children: dict[str, Any]) -> None:
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
-        filepath=str(path),
+        modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
+        file_path=str(path),
         dashboard_name="Dash",
-        layout_tree={"type": "vert", "children": list(children)},
+        layout={"type": "vertical_container", "children": list(children)},
     )
 
 
-def _remove(run_tool: RunTool, path: Path, zone_id: str, **fields: Any) -> str:
+def _remove(run_tool: RunTool, path: Path, zone_id: str) -> str:
     return run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
-        filepath=str(path),
+        remove_dashboard_item,
+        RemoveDashboardItemInput,
+        file_path=str(path),
         dashboard_name="Dash",
-        remove_zone_id=zone_id,
-        **fields,
+        item_id=zone_id,
     )
 
 
@@ -96,9 +97,9 @@ def test_removing_the_only_zone_removes_legend_and_filter_card(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Amount",
         filter_type="quantitative",
@@ -110,7 +111,7 @@ def test_removing_the_only_zone_removes_legend_and_filter_card(
         path,
         _SHEET_1,
         _LEGEND_1,
-        {"type": "filter", "worksheet": "Sheet 1", "field": "Amount"},
+        {"type": "filter", "worksheet_name": "Sheet 1", "field_name": "Amount"},
     )
     (zone_id,) = _sheet_zone_ids(path, "Sheet 1")
 
@@ -128,7 +129,12 @@ def test_removing_a_container_removes_the_legend_outside_it(
     write_twb: WriteTwb, run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    _build(run_tool, path, {"type": "horz", "children": [_SHEET_1]}, _LEGEND_1)
+    _build(
+        run_tool,
+        path,
+        {"type": "horizontal_container", "children": [_SHEET_1]},
+        _LEGEND_1,
+    )
     zones = _dash(path).find("zones")
     assert zones is not None
     horz = next(z for z in zones.iter("zone") if z.get("param") == "horz")
@@ -156,14 +162,23 @@ def test_a_sheet_placed_twice_keeps_its_legend_until_its_last_zone_goes(
     assert _controls(path) == []
 
 
-def test_adding_and_removing_in_one_call_keeps_the_legend(
+def test_adding_the_new_place_first_keeps_the_legend(
     write_twb: WriteTwb, run_tool: RunTool
 ) -> None:
+    """Moving a sheet: add its new zone, then remove the old one."""
     path = write_twb(BASE_TWB)
     _build(run_tool, path, _SHEET_1, _LEGEND_1)
     (old,) = _sheet_zone_ids(path, "Sheet 1")
+    run_tool(
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(path),
+        dashboard_name="Dash",
+        item_type="worksheet",
+        worksheet_name="Sheet 1",
+    )
 
-    reply = _remove(run_tool, path, old, add_worksheet="Sheet 1")
+    reply = _remove(run_tool, path, old)
 
     assert "Also removed" not in reply
     assert _controls(path) == [("Sheet 1", "color")]
@@ -215,11 +230,11 @@ def test_another_sheets_legend_on_the_same_board_stays(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
-        encoding_type="color",
+        mark_property="color",
         field_name="Amount",
     )
     _build(
@@ -228,7 +243,7 @@ def test_another_sheets_legend_on_the_same_board_stays(
         _SHEET_1,
         _SHEET_2,
         _LEGEND_1,
-        {"type": "color-legend", "worksheet": "Sheet 2"},
+        {"type": "legend", "worksheet_name": "Sheet 2", "mark_property": "color"},
     )
     (zone_id,) = _sheet_zone_ids(path, "Sheet 1")
 

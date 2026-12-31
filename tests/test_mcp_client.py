@@ -17,7 +17,7 @@ from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 from tableau_local_mcp import app, server  # noqa: F401
 from tableau_local_mcp.tools import hyper
 
-EXPECTED_TOOL_COUNT = 76
+EXPECTED_TOOL_COUNT = 66
 
 
 def _call(name: str, args: dict[str, Any]) -> CallToolResult:
@@ -55,7 +55,7 @@ def test_list_tools_with_sql_queries() -> None:
     hyper.enable_query_tool()
     tools = _list_tools().tools
     assert len(tools) == EXPECTED_TOOL_COUNT + 1
-    assert "tableau_query_hyper" in [tool.name for tool in tools]
+    assert "query_extract" in [tool.name for tool in tools]
 
 
 def test_tools_have_no_output_schema() -> None:
@@ -105,14 +105,14 @@ def test_no_generated_titles_or_model_descriptions() -> None:
 def test_parameters_named_title_and_description_stay() -> None:
     tools = {tool.name: tool for tool in _list_tools().tools}
     for name in (
-        "tableau_create_dashboard",
-        "tableau_modify_dashboard",
-        "tableau_create_worksheet",
-        "tableau_modify_worksheet",
-        "tableau_set_axis",
+        "create_dashboard",
+        "modify_dashboard",
+        "create_worksheet",
+        "modify_worksheet",
+        "modify_axis",
     ):
         assert "title" in _input_properties(tools[name]), name
-    assert "description" in _input_properties(tools["tableau_set_field_properties"])
+    assert "description" in _input_properties(tools["modify_field"])
 
 
 def test_listed_schemas_offer_no_null() -> None:
@@ -145,18 +145,18 @@ def test_descriptions_have_no_cut_sections() -> None:
 WORKBOOK_PATH_TEXT = "Workbook path, relative to the project folder"
 HYPER_PATH_TEXT = "Path to a .hyper or .twbx file, relative to the project folder"
 HYPER_TOOLS = {
-    "tableau_list_hyper_tables",
-    "tableau_describe_hyper_table",
-    "tableau_query_hyper",
+    "list_extract_tables",
+    "describe_extract_table",
+    "query_extract",
 }
 
 
-def test_filepath_descriptions() -> None:
+def test_file_path_descriptions() -> None:
     hyper.enable_query_tool()
     found = {
-        tool.name: props["filepath"].get("description")
+        tool.name: props["file_path"].get("description")
         for tool in _list_tools().tools
-        if "filepath" in (props := _input_properties(tool))
+        if "file_path" in (props := _input_properties(tool))
     }
     expected = {
         name: HYPER_PATH_TEXT if name in HYPER_TOOLS else WORKBOOK_PATH_TEXT
@@ -166,14 +166,14 @@ def test_filepath_descriptions() -> None:
     assert found.keys() >= HYPER_TOOLS
 
 
-def test_describe_hyper_table_does_not_mention_sql() -> None:
+def test_describe_extract_table_does_not_mention_sql() -> None:
     tools = {tool.name: tool for tool in _list_tools().tools}
-    assert "SQL" not in (tools["tableau_describe_hyper_table"].description or "")
+    assert "SQL" not in (tools["describe_extract_table"].description or "")
 
 
 def test_save_description_names_changed_or_removed_file() -> None:
     tools = {tool.name: tool for tool in _list_tools().tools}
-    text = " ".join((tools["tableau_save_workbook"].description or "").split())
+    text = " ".join((tools["save_workbook"].description or "").split())
     assert (
         "If the file was changed or removed on disk since it was read, "
         "the save is refused and the edits are discarded."
@@ -184,7 +184,7 @@ def test_save_description_names_changed_or_removed_file() -> None:
 # client with the SQL query tool enabled; names, annotations and output schemas don't count.
 # The limit started as the measured size plus 5%. An issue that adds text on purpose
 # raises it in the same PR.
-TOOL_LIST_LIMIT = 88_000
+TOOL_LIST_LIMIT = 85_651
 
 
 def _tool_list_size(tools: list[Tool]) -> int:
@@ -205,32 +205,32 @@ def test_tool_list_size_budget() -> None:
 
 def test_explicit_null_still_works(twb_path: Path) -> None:
     result = _call(
-        "tableau_list_fields", {"filepath": str(twb_path), "datasource_name": None}
+        "list_fields", {"file_path": str(twb_path), "data_source_name": None}
     )
     assert not result.isError
     assert "Amount" in _text(result)
 
 
 def test_reply_has_no_structured_copy(twb_path: Path) -> None:
-    result = _call("tableau_list_fields", {"filepath": str(twb_path)})
+    result = _call("list_fields", {"file_path": str(twb_path)})
     assert not result.isError
     assert "Amount" in _text(result)
     assert result.structuredContent is None
 
 
 def test_read_through_client(twb_path: Path) -> None:
-    result = _call("tableau_list_fields", {"filepath": str(twb_path)})
+    result = _call("list_fields", {"file_path": str(twb_path)})
     assert not result.isError
     assert "Amount" in _text(result)
 
 
 def test_write_and_save_through_client(twb_path: Path) -> None:
     added = _call(
-        "tableau_add_calculated_field",
-        {"filepath": str(twb_path), "field_name": "Double", "formula": "[Amount] * 2"},
+        "add_calculated_field",
+        {"file_path": str(twb_path), "field_name": "Double", "formula": "[Amount] * 2"},
     )
     assert not added.isError
-    saved = _call("tableau_save_workbook", {"filepath": str(twb_path)})
+    saved = _call("save_workbook", {"file_path": str(twb_path)})
     assert not saved.isError
     root = etree.parse(str(twb_path)).getroot()
     assert [calc.get("formula") for calc in root.iter("calculation")] == [
@@ -239,7 +239,7 @@ def test_write_and_save_through_client(twb_path: Path) -> None:
 
 
 def test_validation_error_reaches_client() -> None:
-    result = _call("tableau_list_fields", {"filepath": ""})
+    result = _call("list_fields", {"file_path": ""})
     assert result.isError
 
 
@@ -273,19 +273,19 @@ def test_log_file_holds_no_tool_parameters(
     )
 
     ok = _call(
-        "tableau_query_hyper",
-        {"filepath": str(credit_limit_hyper), "sql": 'SELECT 1 AS "marker_sql_ok"'},
+        "query_extract",
+        {"file_path": str(credit_limit_hyper), "sql": 'SELECT 1 AS "marker_sql_ok"'},
     )
     failed = _call(
-        "tableau_query_hyper",
+        "query_extract",
         {
-            "filepath": str(credit_limit_hyper),
+            "file_path": str(credit_limit_hyper),
             "sql": 'SELECT * FROM "marker_missing_table"',
         },
     )
     modified = _call(
-        "tableau_modify_connection",
-        {"filepath": str(twb_path), "username": "marker_user"},
+        "modify_connection",
+        {"file_path": str(twb_path), "username": "marker_user"},
     )
 
     # Each call must reach its tool code, or the log check below proves nothing.

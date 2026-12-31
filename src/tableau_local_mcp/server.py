@@ -15,8 +15,7 @@ from tableau_local_mcp.tools import (  # noqa: F401
     calc_fields,
     color_palette,
     custom_sql,
-    dashboard_layout,
-    dashboard_objects,
+    dashboard_items,
     dashboard_tree,
     dashboards,
     describe_workbook,
@@ -38,10 +37,10 @@ from tableau_local_mcp.tools import (  # noqa: F401
     workbook,
     workbook_check,
     workbook_create,
+    worksheet_shelves,
     worksheets_combo,
     worksheets_create,
     worksheets_manage,
-    worksheets_modify,
 )
 
 logger = logging.getLogger(__name__)
@@ -72,7 +71,7 @@ def main(argv: list[str] | None = None) -> None:
         "--allow-sql-queries",
         action="store_true",
         help=(
-            "Register tableau_query_hyper, which runs SQL on Hyper extracts. A query must be "
+            "Register query_extract, which runs SQL on Hyper extracts. A query must be "
             "one SELECT or WITH and may not name 'external' or use a U& escape. This check "
             "is not a complete sandbox, so leave the flag off unless you need SQL."
         ),

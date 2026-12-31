@@ -556,10 +556,10 @@ def _resize_note(db: etree._Element) -> str:
     their ``fixed-size`` when the dashboard grows or shrinks.
 
     Returns:
-        ``"<n> zones keep their fixed size in pixels."``; ``""`` without a fixed zone.
+        ``"<n> items keep their fixed size in pixels."``; ``""`` without a fixed zone.
     """
     n = sum(1 for zone in db.iter("zone") if _fixed_px(zone) is not None)
     if n == 0:
         return ""
     verb = "keeps its" if n == 1 else "keep their"
-    return f"{_count(n, 'zone')} {verb} fixed size in pixels."
+    return f"{_count(n, 'item')} {verb} fixed size in pixels."

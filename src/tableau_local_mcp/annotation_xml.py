@@ -240,7 +240,7 @@ def _corner_values(
         ToolFailure: For a missing or wrong position, or a position for an empty shelf.
     """
     label = _SHELF_LABELS[shelf]
-    arg = f"{shelf}_position"
+    arg = f"{label.lower()}_position"
     kind_ref = _shelf_field(table, shelf)
     if kind_ref is None:
         if values:

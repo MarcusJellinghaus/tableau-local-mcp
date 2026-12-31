@@ -7,7 +7,6 @@ from tableau_local_mcp.tools import (
     formatting,
     themes,
     worksheets_manage,
-    worksheets_modify,
 )
 
 _SHEET_1_STYLE = "//worksheet[@name='Sheet 1']/table/style"
@@ -22,32 +21,32 @@ _WORKSHEET_FORMATS = [
     ("border_style", "thin", "cell", "border-width", "1", None),
     ("header_font_size", "11", "header", "font-size", "11", None),
     ("header_font_color", "#111111", "header", "color", "#111111", None),
-    ("mark_transparency", 128, "mark", "mark-transparency", "128", None),
+    ("mark_opacity", 128, "mark", "mark-transparency", "128", None),
     ("mark_border_color", "#000000", "mark", "stroke-color", "#000000", None),
     ("row_band_color", "#EEEEEE", "pane", "band-color", "#EEEEEE", "rows"),
 ]
 
 _SHOW_COLOR_LEGEND_SHEET_1 = (
-    encodings.tableau_set_legend,
+    encodings.modify_legend,
     encodings.SetLegendInput,
-    {"worksheet_name": "Sheet 1", "legend_type": "color"},
+    {"worksheet_name": "Sheet 1", "mark_property": "color"},
+)
+
+_MODIFY = (
+    worksheets_manage.modify_worksheet,
+    worksheets_manage.ModifyWorksheetInput,
 )
 
 _HIDE_SHEET_1 = (
-    worksheets_manage.tableau_set_worksheet_title,
-    worksheets_manage.SetWorksheetTitleInput,
-    {"worksheet_name": "Sheet 1", "title_text": "", "hide_title": True},
+    *_MODIFY,
+    {"worksheet_name": "Sheet 1", "title": "", "hide_title": True},
 )
 
-_ENTIRE_VIEW_SHEET_1 = (
-    worksheets_manage.tableau_set_worksheet_size,
-    worksheets_manage.SetWorksheetSizeInput,
-    {"worksheet_name": "Sheet 1", "fit": "entire-view"},
-)
+_ENTIRE_VIEW_SHEET_1 = (*_MODIFY, {"worksheet_name": "Sheet 1", "fit": "entire-view"})
 
 CASES = [
     Case(
-        "set_legend-show_color",
+        "modify_legend-show_color",
         *_SHOW_COLOR_LEGEND_SHEET_1,
         xpath=(
             "//window[@name='Sheet 1']/cards/edge[@name='right']/strip/card[@type='color']"
@@ -55,10 +54,10 @@ CASES = [
         ),
     ),
     Case(
-        "set_legend-hide_color",
-        encodings.tableau_set_legend,
+        "modify_legend-hide_color",
+        encodings.modify_legend,
         encodings.SetLegendInput,
-        {"worksheet_name": "Sheet 1", "legend_type": "color", "visible": False},
+        {"worksheet_name": "Sheet 1", "mark_property": "color", "visible": False},
         xpath=(
             "//window[@name='Sheet 1'][not(.//card[@type='color'])]"
             "[not(cards/edge[@name='right'])]"
@@ -67,32 +66,29 @@ CASES = [
     ),
     *(
         Case(
-            f"set_worksheet_size-{fit}",
-            worksheets_manage.tableau_set_worksheet_size,
-            worksheets_manage.SetWorksheetSizeInput,
+            f"modify_worksheet-fit_{fit}",
+            *_MODIFY,
             {"worksheet_name": "Sheet 1", "fit": fit},
             xpath=f"//window[@name='Sheet 1']/viewpoint/zoom[@type='{fit}']",
         )
         for fit in ("fit-width", "fit-height", "entire-view")
     ),
     Case(
-        "set_worksheet_size-standard",
-        worksheets_manage.tableau_set_worksheet_size,
-        worksheets_manage.SetWorksheetSizeInput,
+        "modify_worksheet-fit_standard",
+        *_MODIFY,
         {"worksheet_name": "Sheet 1", "fit": "standard"},
         xpath="//window[@name='Sheet 1'][not(viewpoint/zoom)]",
         setup=(_ENTIRE_VIEW_SHEET_1,),
     ),
     Case(
-        "set_worksheet_title-font",
-        worksheets_manage.tableau_set_worksheet_title,
-        worksheets_manage.SetWorksheetTitleInput,
+        "modify_worksheet-title_font",
+        *_MODIFY,
         {
             "worksheet_name": "Sheet 1",
-            "title_text": "Sales by Region",
-            "font_name": "Tableau Semibold",
-            "font_size": "15",
-            "font_color": "#333333",
+            "title": "Sales by Region",
+            "title_font_name": "Tableau Semibold",
+            "title_font_size": "15",
+            "title_font_color": "#333333",
         },
         xpath=(
             "//worksheet[@name='Sheet 1']/*[1][self::layout-options]/title//run"
@@ -101,7 +97,7 @@ CASES = [
         ),
     ),
     Case(
-        "set_worksheet_title-hide",
+        "modify_worksheet-hide_title",
         *_HIDE_SHEET_1,
         xpath=(
             "/workbook[.//zone[@name='Sheet 1'][@show-title='false']]"
@@ -109,10 +105,9 @@ CASES = [
         ),
     ),
     Case(
-        "set_worksheet_title-after_hide",
-        worksheets_manage.tableau_set_worksheet_title,
-        worksheets_manage.SetWorksheetTitleInput,
-        {"worksheet_name": "Sheet 1", "title_text": "Back"},
+        "modify_worksheet-title_after_hide",
+        *_MODIFY,
+        {"worksheet_name": "Sheet 1", "title": "Back"},
         xpath=(
             "/workbook[.//zone[@name='Sheet 1'][not(@show-title)]]"
             "[.//window[@name='Sheet 1']/cards/edge[@name='top']/strip/card[@type='title']]"
@@ -122,29 +117,21 @@ CASES = [
     ),
     Case(
         "modify_worksheet-title",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        *_MODIFY,
         {"worksheet_name": "Sheet 1", "title": "T"},
         xpath="//worksheet[@name='Sheet 1']/*[1][self::layout-options]/title//run[.='T']",
     ),
     Case(
         "modify_worksheet-clear_title",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        *_MODIFY,
         {"worksheet_name": "Sheet 1", "title": ""},
         xpath="//worksheet[@name='Sheet 1'][not(layout-options)][not(layout)]",
-        setup=(
-            (
-                worksheets_modify.tableau_modify_worksheet,
-                worksheets_modify.ModifyWorksheetInput,
-                {"worksheet_name": "Sheet 1", "title": "T"},
-            ),
-        ),
+        setup=((*_MODIFY, {"worksheet_name": "Sheet 1", "title": "T"}),),
     ),
     *(
         Case(
-            f"set_worksheet_format-{option}",
-            formatting.tableau_set_worksheet_format,
+            f"modify_worksheet_format-{option}",
+            formatting.modify_worksheet_format,
             formatting.SetWorksheetFormatInput,
             {"worksheet_name": "Sheet 1", option: value},
             xpath=(
@@ -156,8 +143,8 @@ CASES = [
         for option, value, element, attr, expected, scope in _WORKSHEET_FORMATS
     ),
     Case(
-        "set_axis-tick_color",
-        formatting.tableau_set_axis,
+        "modify_axis-tick_color",
+        formatting.modify_axis,
         formatting.SetAxisInput,
         {"worksheet_name": "Sheet 1", "tick_color": "#112233"},
         xpath=(
@@ -166,8 +153,8 @@ CASES = [
         ),
     ),
     Case(
-        "set_axis-hide_gridlines",
-        formatting.tableau_set_axis,
+        "modify_axis-hide_gridlines",
+        formatting.modify_axis,
         formatting.SetAxisInput,
         {"worksheet_name": "Sheet 1", "field_name": "Amount", "hide_gridlines": True},
         xpath=(
@@ -178,8 +165,8 @@ CASES = [
         ),
     ),
     Case(
-        "set_axis-title",
-        formatting.tableau_set_axis,
+        "modify_axis-title",
+        formatting.modify_axis,
         formatting.SetAxisInput,
         {"worksheet_name": "Sheet 1", "field_name": "Amount", "title": "Revenue"},
         xpath=(
@@ -188,10 +175,10 @@ CASES = [
         ),
     ),
     Case(
-        "apply_theme-background_color",
-        themes.tableau_apply_theme,
+        "modify_workbook_format-background_color",
+        themes.modify_workbook_format,
         themes.ApplyThemeInput,
-        {"theme_name": "Dark", "background_color": "#0B0D17"},
+        {"background_color": "#0B0D17"},
         xpath=(
             f"{_SHEET_1_STYLE}[style-rule[@element='table']"
             "/format[@attr='background-color'][@value='#0B0D17']]"
@@ -203,15 +190,14 @@ CASES = [
         ),
     ),
     Case(
-        "apply_theme-dashboard_background_color",
-        themes.tableau_apply_theme,
+        "modify_workbook_format-dashboard_background_color",
+        themes.modify_workbook_format,
         themes.ApplyThemeInput,
         {
-            "theme_name": "Dark",
             "dashboard_name": "Dash",
             "background_color": "#0B0D17",
             "dashboard_background_color": "#15151A",
-            "text_color": "#FFFFFF",
+            "font_color": "#FFFFFF",
         },
         xpath=(
             "//dashboard[@name='Dash']/style"
@@ -224,20 +210,20 @@ CASES = [
         ),
     ),
     Case(
-        "apply_theme-row_band_color",
-        themes.tableau_apply_theme,
+        "modify_workbook_format-row_band_color",
+        themes.modify_workbook_format,
         themes.ApplyThemeInput,
-        {"theme_name": "Banded", "row_band_color": "#151828"},
+        {"row_band_color": "#151828"},
         xpath=(
             f"{_SHEET_1_STYLE}/style-rule[@element='pane']"
             "/format[@attr='band-color'][@value='#151828'][@scope='rows']"
         ),
     ),
     Case(
-        "apply_theme-mark_palette",
-        themes.tableau_apply_theme,
+        "modify_workbook_format-mark_palette",
+        themes.modify_workbook_format,
         themes.ApplyThemeInput,
-        {"theme_name": "Palette", "mark_palette": "tableau10_0"},
+        {"mark_palette": "tableau10_0"},
         xpath=(
             "/workbook/datasources/datasource[@name='federated.sales']/style"
             "/style-rule[@element='mark']"

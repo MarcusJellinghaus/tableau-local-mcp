@@ -5,6 +5,7 @@ import contextlib
 from pathlib import Path
 from typing import Any
 
+import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.all_cases import CASES
@@ -31,7 +32,7 @@ def test_every_tool_has_all_labels_and_read_only_matches(
         )
         assert None not in hints, tool.name
         # These write to disk directly, without _store_workbook(.
-        writing = ("tableau_save_workbook", "tableau_create_workbook")
+        writing = ("save_workbook", "create_workbook")
         expected = tool.name not in modifying_tools and tool.name not in writing
         assert labels.readOnlyHint == expected, tool.name
 
@@ -45,8 +46,8 @@ def test_idempotent_hint_matches_a_double_call(tmp_path: Path) -> None:
     unchanged: dict[str, bool] = {}
     for i, case in enumerate(CASES):
         path = tmp_path / str(i) / "case.twb"
-        filepath = start_case(case, path)
-        args = {**filepath, **case.args}
+        file_path = start_case(case, path)
+        args = {**file_path, **case.args}
         run_call(case.tool, case.model, args)
         first = etree.tostring(state.context.workbooks[_check_path(str(path))])
         with contextlib.suppress(ToolFailure):
@@ -59,3 +60,12 @@ def test_idempotent_hint_matches_a_double_call(tmp_path: Path) -> None:
         for tool in asyncio.run(app.mcp.list_tools())
     }
     assert unchanged == {name: idempotent[name] for name in unchanged}
+
+
+@pytest.mark.parametrize("name", ["modify_worksheet", "modify_dashboard"])
+def test_settings_tool_is_idempotent_and_not_destructive(name: str) -> None:
+    """It changes settings only and removes nothing; repeating a call changes nothing."""
+    tools = {tool.name: tool for tool in asyncio.run(app.mcp.list_tools())}
+    labels = tools[name].annotations
+    assert labels is not None
+    assert (labels.idempotentHint, labels.destructiveHint) == (True, False)

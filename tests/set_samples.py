@@ -1,4 +1,4 @@
-"""Set XML for the tableau_modify_set tests, and helpers that call the tool on it."""
+"""Set XML for the modify_set tests, and helpers that call the tool on it."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -90,11 +90,11 @@ def cached_group(path: Path, caption: str) -> etree._Element:
 
 
 def modify(run_tool: RunTool, path: Path, **args: Any) -> str:
-    """Call tableau_modify_set on the Sales datasource; set_name defaults to "S"."""
+    """Call modify_set on the Sales datasource; set_name defaults to "S"."""
     return run_tool(
-        sets.tableau_modify_set,
+        sets.modify_set,
         sets.ModifySetInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         **{"set_name": "S", **args},
     )

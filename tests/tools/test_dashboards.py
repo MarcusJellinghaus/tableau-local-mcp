@@ -12,23 +12,25 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    add_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
     RemoveDashboardInput,
-    RenameDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
-    tableau_remove_dashboard,
-    tableau_rename_dashboard,
+    create_dashboard,
+    modify_dashboard,
+    remove_dashboard,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -36,17 +38,17 @@ from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 def _create(path: Path, name: str) -> None:
     params = CreateDashboardInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": name,
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }
     )
-    asyncio.run(tableau_create_dashboard(params))
+    asyncio.run(create_dashboard(params))
 
 
 def _remove(path: Path, name: str) -> str:
-    params = RemoveDashboardInput(filepath=str(path), dashboard_name=name)
-    reply: str = asyncio.run(tableau_remove_dashboard(params))
+    params = RemoveDashboardInput(file_path=str(path), dashboard_name=name)
+    reply: str = asyncio.run(remove_dashboard(params))
     return reply
 
 
@@ -60,10 +62,10 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 
 def _rename(path: Path, old_name: str, new_name: str) -> str:
-    params = RenameDashboardInput(
-        filepath=str(path), old_name=old_name, new_name=new_name
+    params = ModifyDashboardInput(
+        file_path=str(path), dashboard_name=old_name, new_name=new_name
     )
-    reply: str = asyncio.run(tableau_rename_dashboard(params))
+    reply: str = asyncio.run(modify_dashboard(params))
     return reply
 
 
@@ -85,7 +87,7 @@ def test_name_of_other_dashboard_is_refused(workbook: Path) -> None:
 
 def test_own_name_is_allowed(workbook: Path) -> None:
     reply = _rename(workbook, "A", "A")
-    assert reply == "No change: dashboard 'A' already has this name."
+    assert reply == "No change: dashboard 'A' already looks like this."
     assert _names(workbook) == ["A", "B"]
 
 
@@ -131,24 +133,26 @@ def _remove_child(path: Path, tag: str) -> None:
 
 
 def _add_devicelayout_zone(path: Path, attrs: dict[str, str]) -> None:
+    """Add a zone to the dashboard's first device layout."""
     layout = _dashboard(path).find("devicelayouts/devicelayout")
     assert layout is not None
     zones = etree.SubElement(layout, "zones")
     etree.SubElement(zones, "zone", attrs)
 
 
-def test_modify_add_worksheet_recreates_zones_in_schema_order(
+def test_add_worksheet_item_recreates_zones_in_schema_order(
     dashboard_workbook: Path,
     run_tool: Callable[..., str],
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     _remove_child(dashboard_workbook, "zones")
     run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
-        filepath=str(dashboard_workbook),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
-        add_worksheet="Sheet 1",
+        item_type="worksheet",
+        worksheet_name="Sheet 1",
     )
     assert schema_errors(dashboard_workbook) == []
 
@@ -160,66 +164,27 @@ def test_modify_size_recreates_size_in_schema_order(
 ) -> None:
     _remove_child(dashboard_workbook, "size")
     run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
-        new_width=800,
-        new_height=600,
+        width=800,
+        height=600,
     )
     assert schema_errors(dashboard_workbook) == []
     tags = [child.tag for child in _dashboard(dashboard_workbook)]
     assert tags.index("size") < tags.index("datasources")
 
 
-def test_modify_remove_zone_ignores_devicelayout_zones(
-    dashboard_workbook: Path, run_tool: Callable[..., str]
-) -> None:
-    _add_devicelayout_zone(
-        dashboard_workbook, {"id": "99", "x": "0", "y": "0", "w": "10", "h": "10"}
-    )
-    with pytest.raises(ToolFailure, match="Zone '99' not found"):
-        run_tool(
-            tableau_modify_dashboard,
-            ModifyDashboardInput,
-            filepath=str(dashboard_workbook),
-            dashboard_name="D",
-            remove_zone_id="99",
-        )
-    ids = [
-        z.get("id")
-        for z in _dashboard(dashboard_workbook).iterfind("devicelayouts//zone")
-    ]
-    assert ids == ["99"]
-
-
-def test_modify_remove_missing_zone_is_an_error(
-    dashboard_workbook: Path, run_tool: Callable[..., str]
-) -> None:
-    before = etree.tostring(_root(dashboard_workbook))
-    with pytest.raises(
-        ToolFailure, match=re.escape("Zone '999' not found in dashboard 'D'.")
-    ):
-        run_tool(
-            tableau_modify_dashboard,
-            ModifyDashboardInput,
-            filepath=str(dashboard_workbook),
-            dashboard_name="D",
-            new_width=640,
-            remove_zone_id="999",
-        )
-    assert etree.tostring(_root(dashboard_workbook)) == before
-
-
 def test_modify_without_changes_is_an_error(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     before = etree.tostring(_root(dashboard_workbook))
-    with pytest.raises(ToolFailure, match=r"^No changes specified\.$"):
+    with pytest.raises(ToolFailure, match=r"^No changes specified\. Provide "):
         run_tool(
-            tableau_modify_dashboard,
+            modify_dashboard,
             ModifyDashboardInput,
-            filepath=str(dashboard_workbook),
+            file_path=str(dashboard_workbook),
             dashboard_name="D",
         )
     assert etree.tostring(_root(dashboard_workbook)) == before
@@ -234,9 +199,9 @@ def _make_automatic(path: Path) -> None:
 
 def _modify_size(path: Path, run_tool: Callable[..., str], **fields: int) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         **fields,
     )
@@ -248,7 +213,7 @@ def test_modify_size_makes_automatic_dashboard_fixed(
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     _make_automatic(dashboard_workbook)
-    reply = _modify_size(dashboard_workbook, run_tool, new_width=800, new_height=600)
+    reply = _modify_size(dashboard_workbook, run_tool, width=800, height=600)
     assert "Size fixed 800×600." in reply
     size = _dashboard(dashboard_workbook).find("size")
     assert size is not None
@@ -269,14 +234,14 @@ def test_modify_only_width_on_automatic_dashboard_is_an_error(
     before = etree.tostring(_root(dashboard_workbook))
     message = "The dashboard has no fixed size to keep; give both width and height."
     with pytest.raises(ToolFailure, match=re.escape(message)):
-        _modify_size(dashboard_workbook, run_tool, new_width=800)
+        _modify_size(dashboard_workbook, run_tool, width=800)
     assert etree.tostring(_root(dashboard_workbook)) == before
 
 
 def test_modify_only_width_keeps_fixed_height(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    reply = _modify_size(dashboard_workbook, run_tool, new_width=800)
+    reply = _modify_size(dashboard_workbook, run_tool, width=800)
     assert "Size fixed 800×900." in reply
     size = _dashboard(dashboard_workbook).find("size")
     assert size is not None
@@ -286,9 +251,9 @@ def test_modify_only_width_keeps_fixed_height(
 
 def _create_with_layout(path: Path, layout: str, run_tool: Callable[..., str]) -> str:
     return run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         layout=layout,
@@ -342,9 +307,9 @@ def test_describe_workbook_ignores_devicelayout_zones(
 ) -> None:
     def _list() -> str:
         return run_tool(
-            tableau_describe_workbook,
+            describe_workbook,
             DescribeWorkbookInput,
-            filepath=str(dashboard_workbook),
+            file_path=str(dashboard_workbook),
         )
 
     before = _list()
@@ -357,9 +322,9 @@ def test_describe_workbook_ignores_devicelayout_zones(
 
 def _create_titled(path: Path, title: str, run_tool: Callable[..., str]) -> str:
     return run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         title=title,
@@ -368,9 +333,9 @@ def _create_titled(path: Path, title: str, run_tool: Callable[..., str]) -> str:
 
 def _modify_title(path: Path, title: str, run_tool: Callable[..., str]) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         title=title,
     )
@@ -423,26 +388,27 @@ def test_modify_title_removes_stray_title(
     assert schema_errors(dashboard_workbook) == []
 
 
-def test_modify_add_worksheet_adds_viewpoint(
+def test_add_worksheet_item_adds_viewpoint(
     dashboard_workbook: Path,
     run_tool: Callable[..., str],
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     created = run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         worksheet_name="Sheet 2",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     assert "Created worksheet" in created, created
     run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
-        filepath=str(dashboard_workbook),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
-        add_worksheet="Sheet 2",
+        item_type="worksheet",
+        worksheet_name="Sheet 2",
     )
     names = [
         vp.get("name")

@@ -25,7 +25,7 @@ from tableau_local_mcp.xml_helpers import _ds_label, _ref_datasource
 # The prefixes Tableau writes in front of the base prefix for its table calculation
 # types (Tableau Help, "Quick table calculations" and "Table calculation types"):
 # percent of total, percent difference, difference, running total, moving
-# calculation, rank by its tie mode, percentile. Only reorder accepts them.
+# calculation, rank by its tie mode, percentile. Only modify_shelves accepts them.
 _TABLE_CALC_PREFIXES = frozenset(
     {
         "pcto",
@@ -69,16 +69,16 @@ def _other_ds_message(
 ) -> str:
     """Describe a field of another datasource than the one the tool works on.
 
-    The advice to set ``datasource_name`` is left out for Parameters: a tool can't work
+    The advice to set ``data_source_name`` is left out for Parameters: a tool can't work
     on that datasource.
 
     Returns:
-        ``[Plan].[Amount] belongs to 'Plan', not 'Sales'.``, plus `` Set datasource_name.``
+        ``[Plan].[Amount] belongs to 'Plan', not 'Sales'.``, plus `` Set data_source_name.``
         when ``ds_param`` is True.
     """
     message = f"{text} belongs to '{_ds_label(named)}', not '{_ds_label(ds)}'."
     if ds_param and named.get("name") != "Parameters":
-        message += " Set datasource_name."
+        message += " Set data_source_name."
     return message
 
 
@@ -107,7 +107,7 @@ def _resolve_sheet_field(
 ) -> dict[str, Any] | None:
     """Look up a field of ``ds``, the one datasource the tool works on.
 
-    ``ds_param`` tells whether the tool has a ``datasource_name`` parameter, which the
+    ``ds_param`` tells whether the tool has a ``data_source_name`` parameter, which the
     message for another datasource then suggests. ``extra_prefixes`` are accepted
     besides the prefixes with a known derivation, such as ``attr`` on Tooltip; the
     caller sets their derivation.
@@ -200,6 +200,29 @@ def _fallback_name(part: str) -> str:
             return text
         text = _unbracket(text)
     return _escape_name(text)
+
+
+def _stored_field_name(
+    root: etree._Element, own: etree._Element, column_ref: str
+) -> str:
+    """Name the field of a stored filter or sort reference as a tool input takes it.
+
+    Returns:
+        The field's caption, else its internal name without brackets; a field of
+        another datasource than ``own`` as ``[Plan].[Amount]``.
+    """
+    stored_ds, rest = _stored_parts(root, own, column_ref)
+    info = _resolve_field_full(rest, stored_ds, "")
+    if info is not None:
+        column = info["column_elem"]
+        name = column.get("caption") or _unbracket(column.get("name", ""))
+    else:
+        # A broken reference has no column; its own text names it
+        readings = _qualifier_readings(rest)
+        name = readings[0].name if readings else _unbracket(rest)
+    if stored_ds is own:
+        return str(name)
+    return f"{_escape_name(_ds_label(stored_ds))}.{_escape_name(name)}"
 
 
 def _field_matcher(

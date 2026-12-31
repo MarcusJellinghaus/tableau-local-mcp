@@ -5,7 +5,7 @@ from pathlib import Path
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.datasource_info import (
@@ -13,9 +13,14 @@ from tableau_local_mcp.datasource_info import (
     _real_connections,
     _shown_value,
 )
-from tableau_local_mcp.describe.datasources import FieldInfo, _read_fields
+from tableau_local_mcp.describe.datasources import (
+    CalcInfo,
+    FieldInfo,
+    _read_calcs,
+    _read_fields,
+)
 from tableau_local_mcp.describe.field_parts import _detail_lines
-from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
+from tableau_local_mcp.models_common import DatasourceInput, ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
 from tableau_local_mcp.workbook_io import (
@@ -29,8 +34,16 @@ from tableau_local_mcp.workbook_io import (
 from tableau_local_mcp.xml_helpers import _find_datasource
 
 
+class ListFieldsInput(DatasourceInput):
+    """Input for listing the fields of a datasource."""
+
+    field_name: str | None = Field(
+        default=None,
+        description="Show details of the fields whose caption or internal name contains this text",
+    )
+
+
 @mcp.tool(
-    name="tableau_list_fields",
     annotations=ToolAnnotations(
         title="List Fields in a Datasource",
         readOnlyHint=True,
@@ -39,54 +52,67 @@ from tableau_local_mcp.xml_helpers import _find_datasource
         openWorldHint=False,
     ),
 )
-async def tableau_list_fields(params: DatasourceSelector) -> str:
+async def list_fields(params: ListFieldsInput) -> str:
     """List the fields of a datasource: an overview, or the details of the fields named.
 
-    Without `name`: the field names grouped by role and data type, calculated fields in
-    groups of their own, and one line counting the fields per number format. With `name`:
-    each field whose caption or internal name contains it, with its internal name, role,
-    data type, whether it is calculated, its number format and, when set, hidden, folder,
-    description, aliases, group members and compute using. Fields with equal captions
-    show their internal names. Each field appears once; a field stored only as a raw
-    connection column has the role and type Tableau gives it by default. Formulas are
-    listed by tableau_list_calculated_fields.
+    Without `field_name`: the field names grouped by role and data type, calculated
+    fields in groups of their own, then bins (`<name> (bin of <field>)`) and groups
+    (`<name> (group of <field>)`), and one line counting the fields per number format.
+    With `field_name`: each field whose caption or internal name contains it, with its
+    internal name, role, data type, whether it is calculated and its number format; a
+    calculated field adds its full formula, a bin its field and size or size parameter,
+    a group its field; and, when set, hidden, folder, description, aliases, group
+    members and compute using. Formulas show fields by caption where the caption leads
+    back to the field, so they work as input again. Fields with equal captions show
+    their internal names. Each field appears once; a field stored only as a raw
+    connection column has the role and type Tableau gives it by default.
 
     Args:
-        params (DatasourceSelector): filepath, optional datasource_name and name.
+        params (ListFieldsInput): file_path, optional data_source_name and field_name.
 
     Returns:
         str: Plain lines; a long reply ends after a complete name with "N of M shown,
-        filter by name".
+        filter by field_name".
     """
-    tree = _parse_workbook(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook(params.file_path)
+    root = tree.getroot()
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     fields = _read_fields(ds)
     if not fields:
         return f"No columns found in datasource '{ds_caption}'."
+    calcs = {c.internal: c for c in _read_calcs(root, ds)}
 
-    if params.name:
-        needle = params.name
+    if params.field_name:
+        needle = params.field_name
         matches = [f for f in fields if _matches(needle, f.caption, f.key)]
         if not matches:
             return f"No field in '{ds_caption}' matches '{needle}'."
-        root = tree.getroot()
+        entries = []
+        for f in matches:
+            lines = [_field_details(f)]
+            if calc := calcs.get(f.internal):
+                lines.append(_calc_details(calc))
+            entries.append("\n".join([*lines, *_detail_lines(root, ds, f.key)]))
         return _fit(
-            [
-                "\n".join([_field_details(f), *_detail_lines(root, ds, f.key)])
-                for f in matches
-            ],
+            entries,
             head=f"{ds_caption}: {len(matches)} of {len(fields)} fields match '{needle}'",
-            hint="name",
+            hint="field_name",
         )
 
     groups: dict[str, list[str]] = {}
+    sourced: dict[str, list[str]] = {"bins": [], "groups": []}
     formats: dict[str, int] = {}
     for f in fields:
-        group = f"{'calculated ' if f.calculated else ''}{f.role}s, {f.datatype}"
-        groups.setdefault(group, []).append(f.label)
+        calc = calcs.get(f.internal)
+        if calc is not None and calc.kind != "calculated":
+            sourced[f"{calc.kind}s"].append(f"{f.label} ({calc.kind} of {calc.source})")
+        else:
+            group = f"{'calculated ' if f.calculated else ''}{f.role}s, {f.datatype}"
+            groups.setdefault(group, []).append(f.label)
         if fmt := f.number_format:
             formats[fmt] = formats.get(fmt, 0) + 1
+    groups.update({group: names for group, names in sourced.items() if names})
 
     head = f"{ds_caption}: {len(fields)} fields"
     if formats:
@@ -94,7 +120,7 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
         head += "\nnumber formats: " + ", ".join(
             f"{_quoted(f)} ({n})" for f, n in ranked
         )
-    return _fit_groups(list(groups.items()), head=head, hint="name")
+    return _fit_groups(list(groups.items()), head=head, hint="field_name")
 
 
 def _field_details(field: FieldInfo) -> str:
@@ -113,26 +139,40 @@ def _field_details(field: FieldInfo) -> str:
     return f"{_quoted(field.label)}: {', '.join(parts)}"
 
 
-class ModifyConnectionInput(BaseModel):
+def _calc_details(calc: CalcInfo) -> str:
+    """Return what a calculated field, bin or group is made of.
+
+    Returns:
+        ``formula: …`` with the full formula, ``bin of F, size S`` or ``group of F``.
+    """
+    if calc.kind == "calculated":
+        return f"formula: {calc.formula}"
+    parts = [f"{calc.kind} of {calc.source}"]
+    if calc.bin_size:
+        parts.append(calc.bin_size)
+    return ", ".join(parts)
+
+
+class ModifyConnectionInput(ToolInput):
     """Input for modifying a datasource connection."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     server: str | None = Field(default=None, description="New server hostname/IP")
     port: str | None = Field(default=None, description="New port number")
-    dbname: str | None = Field(default=None, description="New database name")
+    database_name: str | None = Field(default=None, description="New database name")
     username: str | None = Field(default=None, description="New username")
-    filename: str | None = Field(
+    file_name: str | None = Field(
         default=None,
         description="New file path (for file-based connections like Excel, CSV)",
     )
 
 
 def _target_connection(ds: etree._Element) -> etree._Element:
-    """Return the connection that tableau_modify_connection edits.
+    """Return the connection that modify_connection edits.
 
     That is the connection inside the only named connection of a federated datasource,
     else the datasource's own <connection>.
@@ -157,7 +197,6 @@ def _target_connection(ds: etree._Element) -> etree._Element:
 
 
 @mcp.tool(
-    name="tableau_modify_connection",
     annotations=ToolAnnotations(
         title="Modify Datasource Connection",
         readOnlyHint=False,
@@ -166,7 +205,7 @@ def _target_connection(ds: etree._Element) -> etree._Element:
         openWorldHint=False,
     ),
 )
-async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
+async def modify_connection(params: ModifyConnectionInput) -> str:
     """Modify the connection details (server, database, file path, etc.) of a datasource.
 
     Only the attributes you provide will be changed; others remain untouched.
@@ -176,8 +215,8 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
     absolute path only the file name.
 
     Args:
-        params (ModifyConnectionInput): Contains filepath, datasource_name, and
-            optional server, port, dbname, username, filename fields.
+        params (ModifyConnectionInput): Contains file_path, data_source_name, and
+            optional server, port, database_name, username, file_name fields.
 
     Returns:
         str: One line naming the datasource and each attribute with its old and new
@@ -186,17 +225,17 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
     Raises:
         ToolFailure: If no attribute to change is given; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
     conn = _target_connection(ds)
 
     changes = []
     for attr, value in [
         ("server", params.server),
         ("port", params.port),
-        ("dbname", params.dbname),
+        ("dbname", params.database_name),
         ("username", params.username),
-        ("filename", params.filename),
+        ("filename", params.file_name),
     ]:
         if value is not None:
             changes.append(_connection_change(attr, conn.get(attr), value))
@@ -204,11 +243,11 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
 
     if not changes:
         raise ToolFailure(
-            "No changes specified. Provide at least one of: server, port, dbname, "
-            "username, filename."
+            "No changes specified. Provide at least one of: server, port, "
+            "database_name, username, file_name."
         )
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Modified connection of '{ds_caption}': {', '.join(changes)}.")
 
 
@@ -231,11 +270,11 @@ def _connection_change(attr: str, raw_old: str | None, value: str) -> str:
     return f"{attr} {old_text} → {new_text}"
 
 
-class SaveWorkbookInput(BaseModel):
+class SaveWorkbookInput(ToolInput):
     """Input for saving a modified workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
     create_backup: bool = Field(
         default=True, description="Whether to create a .bak backup before overwriting"
     )
@@ -249,7 +288,6 @@ class SaveWorkbookInput(BaseModel):
 
 
 @mcp.tool(
-    name="tableau_save_workbook",
     annotations=tool_labels(
         read_only=False,
         destructive=True,
@@ -257,7 +295,7 @@ class SaveWorkbookInput(BaseModel):
         title="Save Modified Workbook",
     ),
 )
-async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
+async def save_workbook(params: SaveWorkbookInput) -> str:
     """Save a modified workbook back to disk atomically, or discard its unsaved edits.
 
     The workbook is replaced as a whole, so it is always either the old or the new
@@ -267,20 +305,20 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
     A save that writes removes Tableau's device and author fingerprint.
 
     Args:
-        params (SaveWorkbookInput): filepath, create_backup and discard_edits.
+        params (SaveWorkbookInput): file_path, create_backup and discard_edits.
 
     Returns:
         str: One line, with the file name of the backup (it lies next to the
         workbook) and a note when the fingerprint was removed, or a "No changes" reply;
         with discard_edits, whether there were edits to discard.
     """
-    filepath = _check_path(params.filepath)
+    filepath = _check_path(params.file_path)
     if params.discard_edits:
         if _discard_edits(filepath):
             return _reply("Discarded all edits since the last save.")
         return "No unsaved edits."
     written, backup_path, removed = _save_workbook_to_disk(
-        filepath, params.create_backup, params.filepath
+        filepath, params.create_backup, params.file_path
     )
     if not written:
         return (
@@ -293,23 +331,22 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
     )
 
 
-class SetDatasourceCaptionInput(BaseModel):
+class SetDatasourceCaptionInput(ToolInput):
     """Input for changing a datasource's display name."""
 
-    filepath: WorkbookPath
-    datasource_name: str = Field(..., description="Current datasource name or caption")
-    new_caption: str = Field(..., description="New display name for the datasource")
+    file_path: WorkbookPath
+    data_source_name: str = Field(..., description="Current datasource name or caption")
+    new_name: str = Field(..., description="New display name for the datasource")
 
 
 @mcp.tool(
-    name="tableau_set_datasource_caption",
     description=(
         "Rename a datasource (its caption) and update the references to it in sheets, "
         "dashboards and actions."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> str:
+async def modify_data_source(params: SetDatasourceCaptionInput) -> str:
     """Rename a datasource and every reference to it.
 
     References are the <datasource> elements under a <datasources> element in sheets,
@@ -326,16 +363,16 @@ async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> s
         ToolFailure: If the new caption is empty, reserved or used by another datasource;
             the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    new = params.new_caption.strip()
+    new = params.new_name.strip()
     if not new:
-        raise ToolFailure("The new caption is empty.")
+        raise ToolFailure("The new name is empty.")
     if new.lower() == "parameters":
         raise ToolFailure("'Parameters' is reserved for the workbook's parameters.")
 
-    ds, old = _find_datasource(tree, params.datasource_name)
+    ds, old = _find_datasource(tree, params.data_source_name)
 
     for other in root.findall("./datasources/datasource"):
         if other is ds:
@@ -356,6 +393,6 @@ async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> s
             elem.set("caption", new)
             count += 1
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     refs = _count(count - 1, "reference") or "no references"
     return _reply(f"Renamed datasource '{old}' → '{new}', {refs} updated.")

@@ -18,13 +18,13 @@ from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools import (
     actions,
     annotations,
-    dashboards,
+    dashboard_items,
     encodings,
     filters_worksheet,
     sorts,
     tooltips,
+    worksheet_shelves,
     worksheets_create,
-    worksheets_modify,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -73,12 +73,12 @@ def test_create_worksheet_with_a_set_on_rows_and_colour(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=["Big"],
-        cols=["Amount"],
+        columns=["Amount"],
         color="Big",
     )
 
@@ -95,18 +95,18 @@ def test_create_worksheet_with_a_set_on_rows_and_colour(
 # (tool, input model, fields)
 _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
     (
-        encodings.tableau_add_encoding,
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {**_SHEET_1, "encoding_type": "color", "field_name": "Big"},
+        {**_SHEET_1, "mark_property": "color", "field_name": "Big"},
     ),
     (
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "add_rows": ["Big"]},
     ),
     (
-        worksheets_modify.tableau_reorder_shelves,
-        worksheets_modify.ReorderShelvesInput,
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "rows": ["Big", "Region"]},
     ),
 ]
@@ -115,7 +115,7 @@ _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
 @pytest.mark.parametrize(
     ("tool", "model", "fields"),
     _SHELF_TOOLS,
-    ids=["encoding", "modify_worksheet", "reorder_shelves"],
+    ids=["encoding", "add_rows", "rows"],
 )
 def test_set_on_a_shelf_or_mark_card(
     run_tool: RunTool,
@@ -125,7 +125,7 @@ def test_set_on_a_shelf_or_mark_card(
     model: Any,
     fields: dict[str, Any],
 ) -> None:
-    run_tool(tool, model, filepath=str(path), **fields)
+    run_tool(tool, model, file_path=str(path), **fields)
 
     sheet = cached(path).getroot().find(".//worksheet[@name='Sheet 1']")
     assert sheet is not None
@@ -136,9 +136,9 @@ def test_set_on_a_shelf_or_mark_card(
 
 def _add_filter(run_tool: RunTool, path: Path, field: str, values: list[str]) -> str:
     return run_tool(
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         field_name=field,
         values=values,
@@ -174,8 +174,7 @@ def test_set_filter_with_another_value_is_refused(
     with pytest.raises(ToolFailure) as info:
         _add_filter(run_tool, path, "Big", ["East"])
     assert str(info.value) == (
-        "A set filter takes 'In' or 'Out'. "
-        "To change the members, use tableau_modify_set."
+        "A set filter takes 'In' or 'Out'. To change the members, use modify_set."
     )
     assert etree.tostring(_parse_workbook(str(path))) == before
 
@@ -184,9 +183,9 @@ def test_natural_sort_on_a_set(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         field_name="Big",
     )
@@ -202,9 +201,9 @@ def test_set_as_sort_by_field_is_refused(run_tool: RunTool, path: Path) -> None:
     before = etree.tostring(_parse_workbook(str(path)))
     with pytest.raises(ToolFailure) as info:
         run_tool(
-            sorts.tableau_add_sort,
+            sorts.add_sort,
             sorts.AddSortInput,
-            filepath=str(path),
+            file_path=str(path),
             **_SHEET_1,
             field_name="Region",
             sort_type="field",
@@ -229,9 +228,9 @@ def test_set_named_like_a_field(
     run_tool: RunTool, clash: Path, field: str, ref: str
 ) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(clash),
+        file_path=str(clash),
         worksheet_name="New",
         rows=[field],
     )
@@ -248,9 +247,9 @@ def test_removing_a_filter_by_a_name_a_field_and_set_share_keeps_the_set_filter(
     _add_filter(run_tool, clash, "[io:Region:nk]", ["In"])
 
     run_tool(
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
-        filepath=str(clash),
+        file_path=str(clash),
         **_SHEET_1,
         field_name="Region",
     )
@@ -263,9 +262,9 @@ def test_removing_a_set_filter_by_the_set_name(run_tool: RunTool, path: Path) ->
     _add_filter(run_tool, path, "Big", ["In"])
 
     reply = run_tool(
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         field_name="Big",
     )
@@ -278,9 +277,9 @@ def test_set_in_a_tooltip(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        tooltips.tableau_set_tooltip,
+        tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         tooltip_lines=[{"segments": [{"text": "In set: "}, {"text": "<Big>"}]}],
     )
@@ -296,9 +295,9 @@ def test_set_as_reference_line_axis_is_refused(run_tool: RunTool, path: Path) ->
     before = etree.tostring(_parse_workbook(str(path)))
     with pytest.raises(ToolFailure) as info:
         run_tool(
-            annotations.tableau_add_reference_line,
+            annotations.add_reference_line,
             annotations.AddReferenceLineInput,
-            filepath=str(path),
+            file_path=str(path),
             **_SHEET_1,
             axis_field="Big",
         )
@@ -311,17 +310,18 @@ def test_set_as_reference_line_axis_is_refused(run_tool: RunTool, path: Path) ->
 
 def test_set_in_an_action_mapping_is_refused(run_tool: RunTool, path: Path) -> None:
     run_tool(
-        dashboards.tableau_modify_dashboard,
-        dashboards.ModifyDashboardInput,
-        filepath=str(path),
+        dashboard_items.add_dashboard_item,
+        dashboard_items.AddDashboardItemInput,
+        file_path=str(path),
         dashboard_name="Dash",
-        add_worksheet="Sheet 2",
+        item_type="worksheet",
+        worksheet_name="Sheet 2",
     )
     with pytest.raises(ToolFailure) as info:
         run_tool(
-            actions.tableau_add_action,
+            actions.add_action,
             actions.AddActionInput,
-            filepath=str(path),
+            file_path=str(path),
             dashboard_name="Dash",
             action_name="A",
             action_type="filter",

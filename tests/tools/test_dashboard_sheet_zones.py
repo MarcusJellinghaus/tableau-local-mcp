@@ -7,34 +7,29 @@ only the zone showing the sheet itself.
 import copy
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
-)
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    ModifyDashboardItemInput,
+    add_dashboard_item,
+    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
-    SetWorksheetTitleInput,
-    tableau_set_worksheet_title,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
     ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -88,9 +83,9 @@ def floating_card_workbook(
     """
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         layout="custom",
@@ -105,23 +100,24 @@ def _add_card(path: Path, run_tool: RunTool) -> tuple[Path, str, str]:
         (path, sheet zone id, card zone id).
     """
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         filter_type="categorical",
         mode="all",
     )
     reply = run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
-        filepath=str(path),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(path),
         dashboard_name="D",
+        item_type="filter",
         worksheet_name="Sheet 1",
         field_name="Region",
     )
-    card_id = reply.split(" zone ")[1].split(" ")[0]
+    card_id = reply.split(" item ")[1].split(" ")[0]
     zones = _root(path).find("./dashboards/dashboard[@name='D']/zones")
     assert zones is not None
     sheet_id = next(
@@ -148,36 +144,31 @@ def _apply_variant(path: Path, sheet_id: str, card_id: str, variant: str) -> Non
 
 
 def _set_a_title(path: Path, run_tool: RunTool, set_title: str) -> None:
-    if set_title == "set_worksheet_title":
-        run_tool(
-            tableau_set_worksheet_title,
-            SetWorksheetTitleInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            title_text="Back",
-        )
-    else:
-        run_tool(
-            tableau_modify_worksheet,
-            ModifyWorksheetInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            title="Back",
-        )
+    """Show the title again: with a new text, or with hide_title=False."""
+    shown: dict[str, Any] = (
+        {"title": "Back"} if set_title == "title" else {"hide_title": False}
+    )
+    run_tool(
+        modify_worksheet,
+        ModifyWorksheetInput,
+        file_path=str(path),
+        worksheet_name="Sheet 1",
+        **shown,
+    )
 
 
 def _hide_the_title(path: Path, run_tool: RunTool) -> None:
     run_tool(
-        tableau_set_worksheet_title,
-        SetWorksheetTitleInput,
-        filepath=str(path),
+        modify_worksheet,
+        ModifyWorksheetInput,
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        title_text="",
+        title="",
         hide_title=True,
     )
 
 
-@pytest.mark.parametrize("set_title", ["set_worksheet_title", "modify_worksheet"])
+@pytest.mark.parametrize("set_title", ["title", "show"])
 @pytest.mark.parametrize("variant", ["filter", "type", "prefixed", "legend", "visual"])
 def test_title_changes_only_the_sheet_zone(
     card_workbook: tuple[Path, str, str],
@@ -202,7 +193,7 @@ def test_title_changes_only_the_sheet_zone(
     assert schema_errors(path) == []
 
 
-@pytest.mark.parametrize("set_title", ["set_worksheet_title", "modify_worksheet"])
+@pytest.mark.parametrize("set_title", ["title", "show"])
 def test_title_reaches_the_device_layout_zone(
     card_workbook: tuple[Path, str, str],
     run_tool: RunTool,
@@ -236,14 +227,15 @@ def _bounds(zone: etree._Element) -> dict[str, str | None]:
 def _add_second_card(path: Path, run_tool: RunTool) -> str:
     """Add another Region card of Sheet 1 to dashboard D; return its zone id."""
     reply = run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
-        filepath=str(path),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(path),
         dashboard_name="D",
+        item_type="filter",
         worksheet_name="Sheet 1",
         field_name="Region",
     )
-    return reply.split(" zone ")[1].split(" ")[0]
+    return reply.split(" item ")[1].split(" ")[0]
 
 
 @pytest.mark.parametrize("sheet_zone", ["kept", "removed"])
@@ -264,17 +256,17 @@ def test_zone_name_moves_the_sheet_zone_first(
     kept_before = {zone_id: _bounds(_zone(path, zone_id)) for zone_id in kept_ids}
 
     reply = run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
-        filepath=str(path),
+        modify_dashboard_item,
+        ModifyDashboardItemInput,
+        file_path=str(path),
         dashboard_name="D",
-        zone_name="Sheet 1",
+        item_name="Sheet 1",
         x=1000,
         y=2000,
         w=30000,
         h=40000,
     )
-    assert reply == f"Changed zone {moved_id} on 'D'.", reply
+    assert reply == f"Changed item {moved_id} on 'D'.", reply
     assert _bounds(_zone(path, moved_id)) == {
         "x": "1000",
         "y": "2000",

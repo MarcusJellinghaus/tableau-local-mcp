@@ -1,4 +1,4 @@
-"""tableau_remove_calculated_field: a field in use is refused, an unused one goes clean."""
+"""remove_calculated_field: a field in use is refused, an unused one goes clean."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -27,7 +27,7 @@ from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import sorts
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -52,9 +52,9 @@ def _xml(*steps: Edit) -> bytes:
 
 def _remove(run_tool: RunTool, path: Path, field_name: str) -> str:
     return run_tool(
-        cf.tableau_remove_calculated_field,
+        cf.remove_calculated_field,
         cf.RemoveCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=field_name,
     )
 
@@ -74,20 +74,20 @@ def test_field_on_the_rows_of_a_sheet_is_refused(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name="Double",
         formula="[Amount] * 2",
     )
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="U",
         rows=["Double"],
-        cols=["Region"],
+        columns=["Region"],
     )
 
     text = _refusal(run_tool, path, "Double")
@@ -101,16 +101,16 @@ def test_calc_field_sorted_by_and_in_measure_values_names_both(
 ) -> None:
     path = sample()
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Double",
         formula="[Amount] * 2",
     )
     run_tool(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Product",
         sort_type="field",
@@ -138,7 +138,7 @@ def test_every_use_is_named(write_twb: WriteTwb, run_tool: RunTool) -> None:
     assert "sheet 'Sheet 1' (rows)" in head, text
     assert "bin 'Net (bin)'" in head, text
     assert "datasource 'Sales' (filter)" in head, text
-    assert "tableau_modify_calculated_field" in text
+    assert "modify_calculated_field" in text
 
 
 @pytest.mark.parametrize(

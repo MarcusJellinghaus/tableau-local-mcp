@@ -35,8 +35,7 @@ def test_set_member_other_than_in_or_out_is_refused(value: str) -> None:
     with pytest.raises(ToolFailure) as info:
         _member(value, _SET)
     assert str(info.value) == (
-        "A set filter takes 'In' or 'Out'. "
-        "To change the members, use tableau_modify_set."
+        "A set filter takes 'In' or 'Out'. To change the members, use modify_set."
     )
 
 

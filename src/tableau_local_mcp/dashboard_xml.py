@@ -135,7 +135,7 @@ def _check_zone(
     """Check zone values: x and y 0 to 100000, w and h 1 to 100000; None is skipped.
 
     The message names the value ``prefix`` + letter, so each caller reports its own
-    parameter name (``w``, ``add_ws_w``, ``worksheets[1].w``).
+    parameter name (``w``, ``worksheets[1].w``).
 
     Raises:
         ToolFailure: For the first value outside its range.
@@ -182,24 +182,31 @@ def _edge_notes(zones: Iterable[etree._Element]) -> str:
             parts.append(f"bottom edge (y + h = {y + h} > {_ZONE_MAX})")
         if parts:
             lines.append(
-                f"Zone {zone.get('id')} reaches over the "
+                f"Item {zone.get('id')} reaches over the "
                 + " and the ".join(parts)
                 + "."
             )
     return " ".join(lines)
 
 
+# Direction of a flow zone -> the item type a caller knows it by
+_CONTAINER_TYPES = {"horz": "horizontal_container", "vert": "vertical_container"}
+
+
 def _ignored_note(ignored: list[str], direction: str) -> str:
     """Name the given values that Tableau ignores for a child of a flow container.
 
+    ``modify_dashboard_item`` and ``_place_zone`` add it to their notes.
+
     Returns:
-        ``"x and y have no effect in a vert container."``; ``""`` without keys.
+        ``"x and y have no effect in a vertical_container."``; ``""`` without keys.
     """
     if not ignored:
         return ""
     names = ", ".join(ignored[:-1]) + " and " if len(ignored) > 1 else ""
     verb = "has" if len(ignored) == 1 else "have"
-    return f"{names}{ignored[-1]} {verb} no effect in a {direction} container."
+    container = _CONTAINER_TYPES[direction]
+    return f"{names}{ignored[-1]} {verb} no effect in a {container}."
 
 
 def _keeps_height(direction: str, zone: etree._Element) -> bool:
@@ -225,20 +232,21 @@ def _flow_parent(db: etree._Element, parent_zone_id: str) -> etree._Element:
             z.get("id") == parent_zone_id for z in db.iterfind("devicelayouts//zone")
         ):
             raise ToolFailure(
-                f"Zone {parent_zone_id} is only in a device layout;"
-                " give a zone of the dashboard itself."
+                f"Item {parent_zone_id} is only in a device layout;"
+                " give an item of the dashboard itself."
             )
         raise ToolFailure(
-            f"Zone '{parent_zone_id}' not found on '{db.get('name', '')}'."
+            f"Item '{parent_zone_id}' not found on '{db.get('name', '')}'."
         )
     kind = _zone_kind(parent)
     if kind not in _DIMENSION:
         raise ToolFailure(
-            f"Zone {parent_zone_id} is a {kind}, not a horz or vert container."
+            f"Item {parent_zone_id} is a {kind}, not a horizontal_container or"
+            " vertical_container."
         )
     if any(z.get("is-pixels") in _TRUE for z in parent.iterancestors("zones")):
         raise ToolFailure(
-            f"Zone {parent_zone_id} lies in a layout with pixel positions;"
+            f"Item {parent_zone_id} lies in a layout with pixel positions;"
             " give another container."
         )
     return parent
@@ -276,8 +284,8 @@ def _place_zone(
         notes = [_edge_notes([zone])]
         if had_zone:
             notes.append(
-                f"Zone {zone.get('id')} lies on top of the layout"
-                " and may cover other zones."
+                f"Item {zone.get('id')} lies on top of the layout"
+                " and may cover other items."
             )
         return zone, notes
     parent = _flow_parent(db, parent_zone_id)
@@ -296,11 +304,11 @@ def _place_zone(
     try:
         notes = _set_child_size(root, db, zone, share, refuse)
     except ToolFailure:
-        fix = "make a child smaller with tableau_set_dashboard_layout"
+        fix = "make a child smaller with modify_dashboard_item"
         if share is not None:
             fix += ", or give a smaller size"
         raise ToolFailure(
-            f"Container {parent_zone_id} has no room left for the new zone; {fix}."
+            f"Container {parent_zone_id} has no room left for the new item; {fix}."
         ) from None
     notes.insert(
         0, _ignored_note([k for k in "xywh" if k in given - {axis}], direction)
@@ -319,7 +327,7 @@ def _place_zone(
         )
     if _fixed_px(zone) == 1:
         notes.append(
-            f"Zone {zone.get('id')} gets 1 px: the container is full,"
+            f"Item {zone.get('id')} gets 1 px: the container is full,"
             " so it is practically invisible."
         )
     return zone, notes
@@ -509,7 +517,7 @@ def _quick_filter_param(
             return column
     raise ToolFailure(
         f"Worksheet '{ws.get('name', '')}' has no filter on '{field_name}'."
-        " Add one with tableau_add_worksheet_filter first."
+        " Add one with add_worksheet_filter first."
     )
 
 

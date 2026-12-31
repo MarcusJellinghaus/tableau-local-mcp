@@ -12,21 +12,19 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp import state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardDeviceInput,
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
-    tableau_set_dashboard_size,
+from tableau_local_mcp.tools.dashboard_items import (
+    ModifyDashboardItemInput,
+    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
+    modify_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -75,12 +73,12 @@ def workbook(sheet_workbook: Callable[..., Path], run_tool: RunTool) -> Path:
     """A 26.3 workbook with Sheet 1 and Sheet 2, on no dashboard yet."""
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     return path
 
@@ -89,9 +87,9 @@ def _create(
     path: Path, run_tool: RunTool, layout: str, sheets: list[str], show_title: bool
 ) -> str:
     return run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         worksheets=[{"worksheet_name": s} for s in sheets],
         layout=layout,
@@ -120,7 +118,7 @@ def test_vertical_with_title_puts_the_sheets_in_an_even_column(
     assert inner.get("y") == title.get("h")
     assert abs(int(one.get("h", "")) - int(two.get("h", ""))) <= 1
     assert _zoom(workbook, "Sheet 1") == _zoom(workbook, "Sheet 2") == "fit-height"
-    assert "Zone 5 holds zones 6–7 one above the other, shared evenly." in reply
+    assert "Item 5 holds items 6–7 one above the other, shared evenly." in reply
     assert "Fit on this dashboard: 'Sheet 1' Fit Height, 'Sheet 2' Fit Height." in (
         reply
     )
@@ -189,11 +187,11 @@ def test_without_title_the_sheets_share_an_even_container(
 
 def _set_layout(path: Path, run_tool: RunTool, sheet: str, **box: int) -> str:
     return run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
-        filepath=str(path),
+        modify_dashboard_item,
+        ModifyDashboardItemInput,
+        file_path=str(path),
         dashboard_name="C",
-        zone_name=sheet,
+        item_name=sheet,
         **box,
     )
 
@@ -208,12 +206,12 @@ def _xml(path: Path) -> bytes:
 
 def _add_sheet(path: Path, run_tool: RunTool, name: str) -> None:
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=name,
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
 
 
@@ -231,7 +229,7 @@ def test_width_in_an_even_row_fixes_the_child_and_frees_the_other(
     assert _zoom(workbook, "Sheet 2") == "fit-width"
     assert _zoom(workbook, "Sheet 1") is None
     assert reply == (
-        "Changed zone 4 on 'C'. Fit on this dashboard: 'Sheet 2' Fit Width."
+        "Changed item 4 on 'C'. Fit on this dashboard: 'Sheet 2' Fit Width."
     )
     _clean(workbook, schema_errors)
 
@@ -259,7 +257,7 @@ def test_legacy_container_is_treated_as_even(
 ) -> None:
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     _, row, one, two = _zones(workbook)
-    # as tableau_add_dashboard_container writes it, with is-fixed='false' children
+    # as add_dashboard_item writes a container, with is-fixed='false' children
     del row.attrib["layout-strategy-id"]
     for zone in (row, one, two):
         zone.set("is-fixed", "false")
@@ -305,7 +303,7 @@ def test_hidden_zone_gets_its_size_and_leaves_its_siblings(
     assert _sizing(two) == (None, "true", "240")
     assert two.get("w") == "20000"
     assert [(_sizing(z), _box(z)) for z in (one, three)] == before
-    assert reply == "Changed zone 5 on 'C'."
+    assert reply == "Changed item 5 on 'C'."
 
 
 def test_only_free_child_is_fixed_and_the_rest_stays_empty(
@@ -326,7 +324,7 @@ def test_value_across_the_container_alone_is_refused(
 ) -> None:
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     before = _xml(workbook)
-    message = "Zone 4 is in a horz container: only w counts there."
+    message = "Item 4 is in a horizontal_container: only w counts there."
     with pytest.raises(ToolFailure, match=re.escape(message)):
         _set_layout(workbook, run_tool, "Sheet 1", x=100)
     assert _xml(workbook) == before
@@ -335,10 +333,10 @@ def test_value_across_the_container_alone_is_refused(
 @pytest.mark.parametrize(
     ("box", "note"),
     [
-        ({"x": 10, "h": 50000}, "x has no effect in a vert container."),
+        ({"x": 10, "h": 50000}, "x has no effect in a vertical_container."),
         (
             {"x": 10, "y": 20, "w": 30, "h": 50000},
-            "x, y and w have no effect in a vert container.",
+            "x, y and w have no effect in a vertical_container.",
         ),
     ],
 )
@@ -388,9 +386,9 @@ def test_automatic_dashboard_notes_the_reference_size(
 
 def _float(path: Path, run_tool: RunTool) -> None:
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         layout="custom",
@@ -416,20 +414,20 @@ def test_zone_outside_a_flow_takes_the_values_as_given(
     zone = next(z for z in _zones(workbook) if z.get("name") == "Sheet 1")
     assert _box(zone) == ("100", "200", "9000", "8000")
     assert _sizing(zone) == _NONE
-    assert reply == f"Changed zone {zone.get('id')} on 'C'."
+    assert reply == f"Changed item {zone.get('id')} on 'C'."
 
 
-_KEEP = "1 zone keeps its fixed size in pixels."
+_KEEP = "1 item keeps its fixed size in pixels."
 
 
 def _resize(path: Path, run_tool: RunTool) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
-        new_width=800,
-        new_height=600,
+        width=800,
+        height=600,
     )
 
 
@@ -457,45 +455,25 @@ def test_title_change_alone_has_no_resize_note(
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     _set_layout(workbook, run_tool, "Sheet 1", w=25000)
     reply = run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(workbook),
+        file_path=str(workbook),
         dashboard_name="C",
-        title="",
+        title="T",
     )
     assert "fixed size in pixels" not in reply
 
 
-@pytest.mark.parametrize(
-    ("size_type", "desc"),
-    [("automatic", "automatic"), ("fixed", "fixed 800×600")],
-)
-def test_set_size_with_a_fixed_child_notes_that_its_pixels_stay(
-    workbook: Path, run_tool: RunTool, size_type: str, desc: str
+def test_automatic_size_with_a_fixed_child_notes_that_its_pixels_stay(
+    workbook: Path, run_tool: RunTool
 ) -> None:
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     _set_layout(workbook, run_tool, "Sheet 1", w=25000)
     reply = run_tool(
-        tableau_set_dashboard_size,
-        SetDashboardDeviceInput,
-        filepath=str(workbook),
-        dashboard_name="C",
-        size_type=size_type,
-        width=800,
-        height=600,
-    )
-    assert reply == f"Set size of 'C' to {desc}. {_KEEP}"
-
-
-def test_set_size_without_fixed_children_has_no_note(
-    workbook: Path, run_tool: RunTool
-) -> None:
-    _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
-    reply = run_tool(
-        tableau_set_dashboard_size,
-        SetDashboardDeviceInput,
-        filepath=str(workbook),
+        modify_dashboard,
+        ModifyDashboardInput,
+        file_path=str(workbook),
         dashboard_name="C",
         size_type="automatic",
     )
-    assert reply == "Set size of 'C' to automatic."
+    assert reply == f"Modified dashboard 'C'. Size automatic. {_KEEP}"

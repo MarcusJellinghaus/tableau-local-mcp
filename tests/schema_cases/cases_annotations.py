@@ -56,20 +56,20 @@ _ADD_ANNOTATION = {
     "font_size": "10",
     "font_color": "#333333",
     "rows_position": ["East"],
-    "cols_position": [100, 200],
+    "columns_position": [100, 200],
 }
 
 
-def _set_tooltip(
+def _modify_tooltip(
     case_id: str,
     sheet: str,
     xpath: str,
     prepare: Callable[[str], str] | None = None,
 ) -> Case:
-    """Return a case of tableau_set_tooltip with ``_TOOLTIP_LINES`` on ``sheet``."""
+    """Return a case of modify_tooltip with ``_TOOLTIP_LINES`` on ``sheet``."""
     return Case(
-        f"set_tooltip-{case_id}",
-        tooltips.tableau_set_tooltip,
+        f"modify_tooltip-{case_id}",
+        tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
         {"worksheet_name": sheet, "tooltip_lines": _TOOLTIP_LINES},
         xpath=xpath,
@@ -78,13 +78,13 @@ def _set_tooltip(
 
 
 CASES = [
-    _set_tooltip(
+    _modify_tooltip(
         "sheet",
         "Sheet 1",
         _SHEET_PANE.format("Sheet 1") + "/customized-tooltip/formatted-text"
         "/run[@fontcolor='#787878'][@fontsize='9'][@bold='true']",
     ),
-    _set_tooltip(
+    _modify_tooltip(
         "before_label_and_style",
         "Sheet 2",
         _SHEET_PANE.format("Sheet 2")
@@ -92,7 +92,7 @@ CASES = [
         "[following-sibling::style]",
         prepare=_label_and_style_in_sheet_2,
     ),
-    _set_tooltip(
+    _modify_tooltip(
         "empty_panes",
         "Sheet 2",
         "//worksheet[@name='Sheet 2']/table/panes[count(pane)=1]"
@@ -101,7 +101,7 @@ CASES = [
     ),
     Case(
         "add_reference_line-per_pane_value_colours",
-        annotations.tableau_add_reference_line,
+        annotations.add_reference_line,
         annotations.AddReferenceLineInput,
         {
             "worksheet_name": "Sheet 1",
@@ -123,16 +123,16 @@ CASES = [
     ),
     Case(
         "remove_reference_line-by_id",
-        annotations.tableau_remove_reference_line,
+        annotations.remove_reference_line,
         annotations.RemoveReferenceLineInput,
-        {"worksheet_name": "Sheet 1", "refline_id": "refline0"},
+        {"worksheet_name": "Sheet 1", "reference_line_id": "refline0"},
         xpath=(
             "//worksheet[@name='Sheet 1'][not(.//reference-line)]"
             "[not(.//style-rule[@element='refline']/format)]"
         ),
         setup=(
             (
-                annotations.tableau_add_reference_line,
+                annotations.add_reference_line,
                 annotations.AddReferenceLineInput,
                 {
                     "worksheet_name": "Sheet 1",
@@ -144,7 +144,7 @@ CASES = [
     ),
     Case(
         "add_annotation-area_font",
-        annotations.tableau_add_annotation,
+        annotations.add_annotation,
         annotations.AddAnnotationInput,
         _ADD_ANNOTATION,
         xpath=(
@@ -162,7 +162,7 @@ CASES = [
     ),
     Case(
         "add_annotation-after_subtotals_and_mark_labels",
-        annotations.tableau_add_annotation,
+        annotations.add_annotation,
         annotations.AddAnnotationInput,
         {**_ADD_ANNOTATION, "x": 0.2, "y": 0.8},
         xpath=(
@@ -174,44 +174,52 @@ CASES = [
     ),
     Case(
         "add_totals-row",
-        annotations.tableau_add_totals,
+        annotations.add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1", "row_totals": True},
+        {"worksheet_name": "Sheet 1", "row_grand_totals": True},
         xpath="//worksheet[@name='Sheet 1']/table/cols[@total='true']",
     ),
     Case(
         "add_totals-col",
-        annotations.tableau_add_totals,
+        annotations.add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1", "col_totals": True},
+        {"worksheet_name": "Sheet 1", "column_grand_totals": True},
         xpath="//worksheet[@name='Sheet 1']/table/rows[@total='true']",
     ),
     Case(
         "add_totals-both_false",
-        annotations.tableau_add_totals,
+        annotations.add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1"},
+        {
+            "worksheet_name": "Sheet 1",
+            "row_grand_totals": False,
+            "column_grand_totals": False,
+        },
         xpath=(
             "//worksheet[@name='Sheet 1']/table[rows][cols]"
             "[not(rows/@total)][not(cols/@total)][not(subtotals)]"
         ),
         setup=(
             (
-                annotations.tableau_add_totals,
+                annotations.add_totals,
                 annotations.AddTotalsInput,
-                {"worksheet_name": "Sheet 1", "row_totals": True, "col_totals": True},
+                {
+                    "worksheet_name": "Sheet 1",
+                    "row_grand_totals": True,
+                    "column_grand_totals": True,
+                },
             ),
         ),
     ),
     Case(
         "remove_annotation-only",
-        annotations.tableau_remove_annotation,
+        annotations.remove_annotation,
         annotations.RemoveAnnotationInput,
-        {"worksheet_name": "Sheet 1"},
+        {"worksheet_name": "Sheet 1", "remove_all": True},
         xpath="not(//worksheet[@name='Sheet 1']//annotations)",
         setup=(
             (
-                annotations.tableau_add_annotation,
+                annotations.add_annotation,
                 annotations.AddAnnotationInput,
                 _ADD_ANNOTATION,
             ),

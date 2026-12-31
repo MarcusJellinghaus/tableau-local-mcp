@@ -1,4 +1,4 @@
-"""Tests for apply_to of tableau_add_worksheet_filter: single rows or the total per mark."""
+"""Tests for apply_to of add_worksheet_filter: single rows or the total per mark."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -9,7 +9,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -77,7 +77,7 @@ def path(write_twb: Callable[[str], Path]) -> Path:
 
 def _add(run_tool: RunTool, path: Path, field: str, **fields: object) -> str:
     args: dict[str, object] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "worksheet_name": "Sheet 1",
         "field_name": field,
         "filter_type": "quantitative",
@@ -85,7 +85,7 @@ def _add(run_tool: RunTool, path: Path, field: str, **fields: object) -> str:
         "min_value": "500",
     }
     args.update(fields)
-    return run_tool(tableau_add_worksheet_filter, AddWorksheetFilterInput, **args)
+    return run_tool(add_worksheet_filter, AddWorksheetFilterInput, **args)
 
 
 def _view(path: Path) -> etree._Element:

@@ -9,8 +9,8 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import COPIES_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields as cf
+from tableau_local_mcp.tools import workbook
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -33,9 +33,9 @@ def test_calculated_field_goes_after_last_column_before_layout(
 ) -> None:
     path = write_twb(_SALES_TWB)
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Double",
         formula="[Amount] * 2",
     )
@@ -65,10 +65,10 @@ def _sales(path: Path) -> etree._Element:
 
 def _add(run_tool: RunTool, path: Path, field_name: str) -> str:
     return run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name=field_name,
         formula="[Amount] * 2",
     )
@@ -76,23 +76,23 @@ def _add(run_tool: RunTool, path: Path, field_name: str) -> str:
 
 def _remove(run_tool: RunTool, path: Path, field_name: str) -> str:
     return run_tool(
-        cf.tableau_remove_calculated_field,
+        cf.remove_calculated_field,
         cf.RemoveCalculatedFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name=field_name,
     )
 
 
-def test_list_calculated_fields_skips_copies(
+def test_list_fields_skips_the_calculated_fields_of_copies(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(COPIES_TWB)
     reply = run_tool(
-        cf.tableau_list_calculated_fields,
-        DatasourceSelector,
-        filepath=str(path),
-        datasource_name="Sales",
+        workbook.list_fields,
+        workbook.ListFieldsInput,
+        file_path=str(path),
+        data_source_name="Sales",
     )
 
     assert "Profit Ratio" in reply, reply
@@ -117,24 +117,13 @@ def test_add_refuses_a_control_character_in_the_formula(
 
     with pytest.raises(ToolFailure, match=r"\\u0008 at position 20"):
         run_tool(
-            cf.tableau_add_calculated_field,
+            cf.add_calculated_field,
             cf.AddCalculatedFieldInput,
-            filepath=str(path),
+            file_path=str(path),
             field_name="Word",
             formula="REGEXP_MATCH([A], '\b')",
-            datatype="boolean",
+            data_type="boolean",
         )
-
-
-def test_list_without_calculated_fields_is_a_normal_reply(
-    write_twb: Callable[[str], Path], run_tool: RunTool
-) -> None:
-    path = write_twb(_SALES_TWB)
-    reply = run_tool(
-        cf.tableau_list_calculated_fields, DatasourceSelector, filepath=str(path)
-    )
-
-    assert reply == "No calculated fields found in datasource 'Sales'."
 
 
 def test_own_field_with_the_name_of_a_copy(

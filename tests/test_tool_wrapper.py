@@ -162,11 +162,11 @@ def _long_formula_workbook(
         "\n".join(f"// line {i} " + "x" * 30 for i in range(1_200)) + "\nSUM([Amount])"
     )
     run_tool(
-        calc_fields.tableau_modify_calculated_field,
+        calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Profit Ratio",
-        new_formula=formula,
+        formula=formula,
     )
     return path
 
@@ -177,8 +177,8 @@ def test_reading_tool_reply_is_cut_with_read_hint(
     path = _long_formula_workbook(write_twb, run_tool)
     result = _call(
         app.mcp,
-        "tableau_list_calculated_fields",
-        {"params": {"filepath": str(path), "name": "Profit Ratio"}},
+        "list_fields",
+        {"params": {"file_path": str(path), "field_name": "Profit Ratio"}},
     )
     assert not result.isError
     text = _text(result)
@@ -193,12 +193,12 @@ def test_changing_tool_reply_is_cut_with_change_hint(
     path = _long_formula_workbook(write_twb, run_tool)
     result = _call(
         app.mcp,
-        "tableau_modify_calculated_field",
+        "modify_calculated_field",
         {
             "params": {
-                "filepath": str(path),
+                "file_path": str(path),
                 "field_name": "Profit Ratio",
-                "new_formula": "SUM([Amount])",
+                "formula": "SUM([Amount])",
             }
         },
     )
@@ -208,14 +208,14 @@ def test_changing_tool_reply_is_cut_with_change_hint(
     assert text.splitlines()[-1] == _CHANGE_HINT
 
 
-def test_query_hyper_reply_is_cut_by_lines(credit_limit_hyper: Path) -> None:
+def test_query_extract_reply_is_cut_by_lines(credit_limit_hyper: Path) -> None:
     hyper.enable_query_tool()
     result = _call(
         app.mcp,
-        "tableau_query_hyper",
+        "query_extract",
         {
             "params": {
-                "filepath": str(credit_limit_hyper),
+                "file_path": str(credit_limit_hyper),
                 "sql": "SELECT generate_series(1, 5000) AS n",
                 "limit": 5000,
             }

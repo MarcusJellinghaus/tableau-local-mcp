@@ -13,18 +13,18 @@ from lxml import etree
 from schema_cases.schema_case import BASE_TWB, _replace_once
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import SetLegendInput, tableau_set_legend
+from tableau_local_mcp.tools.encodings import SetLegendInput, modify_legend
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
     RemoveWorksheetFilterInput,
-    tableau_add_relative_date_filter,
-    tableau_add_worksheet_filter,
-    tableau_remove_worksheet_filter,
+    add_relative_date_filter,
+    add_worksheet_filter,
+    remove_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     DuplicateWorksheetInput,
-    tableau_duplicate_worksheet,
+    duplicate_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -71,9 +71,9 @@ def _add_all(
     field_name: str = "Region",
 ) -> str:
     return run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=worksheet,
         field_name=field_name,
         mode="all",
@@ -84,9 +84,9 @@ def _add_include(
     run_tool: RunTool, path: Path, field_name: str, values: list[str]
 ) -> str:
     return run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field_name,
         values=values,
@@ -95,9 +95,9 @@ def _add_include(
 
 def _add_relative_date(run_tool: RunTool, path: Path) -> str:
     return run_tool(
-        tableau_add_relative_date_filter,
+        add_relative_date_filter,
         AddRelativeDateFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Order Date",
         period_type="months",
@@ -108,21 +108,22 @@ def _add_relative_date(run_tool: RunTool, path: Path) -> str:
 
 def _remove(run_tool: RunTool, path: Path, field_name: str | None = None) -> str:
     return run_tool(
-        tableau_remove_worksheet_filter,
+        remove_worksheet_filter,
         RemoveWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field_name,
+        remove_all=field_name is None,
     )
 
 
 def _add_legend(run_tool: RunTool, path: Path) -> str:
     return run_tool(
-        tableau_set_legend,
+        modify_legend,
         SetLegendInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        legend_type="color",
+        mark_property="color",
     )
 
 
@@ -209,17 +210,17 @@ def test_all_twice_keeps_one_card_and_slice(
     ("tool", "model", "args"),
     [
         (
-            tableau_add_worksheet_filter,
+            add_worksheet_filter,
             AddWorksheetFilterInput,
             {"field_name": "Region", "values": ["East"]},
         ),
         (
-            tableau_add_worksheet_filter,
+            add_worksheet_filter,
             AddWorksheetFilterInput,
             {"field_name": "Region", "mode": "exclude", "values": ["East"]},
         ),
         (
-            tableau_add_worksheet_filter,
+            add_worksheet_filter,
             AddWorksheetFilterInput,
             {
                 "field_name": "Amount",
@@ -230,7 +231,7 @@ def test_all_twice_keeps_one_card_and_slice(
             },
         ),
         (
-            tableau_add_relative_date_filter,
+            add_relative_date_filter,
             AddRelativeDateFilterInput,
             {
                 "field_name": "Order Date",
@@ -250,7 +251,7 @@ def test_other_filters_show_no_box(
     args: dict[str, Any],
 ) -> None:
     path = write_twb(BASE_TWB)
-    run_tool(tool, model, filepath=str(path), worksheet_name="Sheet 1", **args)
+    run_tool(tool, model, file_path=str(path), worksheet_name="Sheet 1", **args)
 
     assert not _filter_cards(_window(path))
     assert _view(path).find("slices") is None
@@ -282,11 +283,11 @@ def test_legend_and_filter_card_share_the_right_edge(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_set_legend,
+        modify_legend,
         SetLegendInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        legend_type="color",
+        mark_property="color",
     )
     _add_all(run_tool, path)
 
@@ -332,10 +333,10 @@ def test_duplicate_copies_card_and_slice(
     path = write_twb(BASE_TWB)
     _add_all(run_tool, path)
     run_tool(
-        tableau_duplicate_worksheet,
+        duplicate_worksheet,
         DuplicateWorksheetInput,
-        filepath=str(path),
-        source_worksheet="Sheet 1",
+        file_path=str(path),
+        worksheet_name="Sheet 1",
         new_name="Sheet 3",
     )
 

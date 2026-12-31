@@ -1,4 +1,4 @@
-"""tableau_add_table_calculation resolves its formula and names new fields like calc fields."""
+"""A table calculation's formula is resolved and its field named like any calculated field."""
 
 import asyncio
 from collections.abc import Callable
@@ -9,11 +9,11 @@ import pytest
 from llm_test_setups import SAMPLE
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
+from pydantic import ValidationError
 
 from tableau_local_mcp.checks.package import package_changes
 from tableau_local_mcp.checks.run import check_file
 from tableau_local_mcp.tools import calc_fields as cf
-from tableau_local_mcp.tools import field_organization as fo
 from tableau_local_mcp.tools import workbook
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -43,9 +43,9 @@ Run = Callable[..., str]
 
 def _add(run_tool: Run, path: Path, name: str, formula: str, **more: Any) -> str:
     return run_tool(
-        fo.tableau_add_table_calculation,
-        fo.AddTableCalculationInput,
-        filepath=str(path),
+        cf.add_calculated_field,
+        cf.AddCalculatedFieldInput,
+        file_path=str(path),
         field_name=name,
         formula=formula,
         **more,
@@ -81,8 +81,8 @@ def _refused(run_tool: Run, path: Path, name: str, formula: str) -> str:
 
 def _save_and_check(path: Path) -> None:
     reply = asyncio.run(
-        workbook.tableau_save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+        workbook.save_workbook(
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=False)
         )
     )
     assert reply.startswith("Workbook saved"), reply
@@ -101,9 +101,9 @@ def test_formula_is_stored_with_internal_names(
 ) -> None:
     path = sample()
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Amount incl. VAT",
         formula="[Amount] * 1.19",
     )
@@ -114,7 +114,7 @@ def test_formula_is_stored_with_internal_names(
     expected = "RUNNING_SUM(SUM([Calculation_Amount_incl__VAT])) + [Amount]"
     assert _formula(path, "Running") == expected
     assert _column(path, "Running").get("name") == "[Calculation_Running]"
-    assert reply == "Added table calculation 'Running' ([Calculation_Running])."
+    assert reply == "Added calculated field 'Running' ([Calculation_Running])."
     _save_and_check(path)
 
 
@@ -137,7 +137,7 @@ def test_datasource_without_physical_fields_writes_unknown_references_with_warni
     expected = "RUNNING_SUM([Calculation_9] * [Sales])"
     assert _formula(path, "Running", "sqlproxy.pub") == expected
     assert reply == (
-        "Added table calculation 'Running' ([Calculation_Running]). "
+        "Added calculated field 'Running' ([Calculation_Running]). "
         "Warning: Not checked, because their datasource lists no fields: "
         "[Sales]. They are written as given."
     )
@@ -172,9 +172,9 @@ def test_table_calculation_and_calculated_field_names_do_not_clash(
 ) -> None:
     path = sample()
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="TC RT",
         formula="[Amount] * 2",
     )
@@ -193,8 +193,7 @@ def test_table_calculation_and_calculated_field_names_do_not_clash(
         ("amount", "Use a different name."),
         (
             "size [CM]",
-            "Use a different name or change its formula with "
-            "tableau_modify_calculated_field.",
+            "Use a different name or change its formula with modify_calculated_field.",
         ),
     ],
 )
@@ -213,8 +212,10 @@ def test_blank_name_is_refused(
     sample: Callable[..., Path], run_tool: Run, name: str
 ) -> None:
     path = sample()
-    message = _refused(run_tool, path, name, "RUNNING_SUM(SUM([Amount]))")
-    assert message == "A field name can't be blank."
+    before = _xml(path)
+    with pytest.raises(ValidationError, match="field_name"):
+        _add(run_tool, path, name, "RUNNING_SUM(SUM([Amount]))")
+    assert _xml(path) == before
 
 
 def test_padded_name_is_stored_without_outer_spaces(
@@ -227,7 +228,7 @@ def test_padded_name_is_stored_without_outer_spaces(
     assert "'Running total'" in reply, reply
 
 
-def test_addressing_with_a_bracket_in_the_name_writes_the_stored_name(
+def test_compute_using_with_a_bracket_in_the_name_writes_the_stored_name(
     sample: Callable[..., Path], run_tool: Run
 ) -> None:
     path = sample(("<extract count", _SIZE))
@@ -236,7 +237,7 @@ def test_addressing_with_a_bracket_in_the_name_writes_the_stored_name(
         path,
         "Running",
         "RUNNING_SUM(SUM([Amount]))",
-        addressing="Size [cm]",
+        compute_using=["Size [cm]"],
     )
 
     table_calc = _column(path, "Running").find("calculation/table-calc")

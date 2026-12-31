@@ -26,7 +26,7 @@ from schema_cases.schema_case import ReplyCase, run_call, start_case
 
 SNAPSHOT = Path(__file__).parents[1] / "reply_snapshot.json"
 
-ZONE_LIST_TOOLS = {"tableau_create_dashboard", "tableau_build_layout_tree"}
+ZONE_LIST_TOOLS = {"create_dashboard", "modify_dashboard_layout"}
 # Measured size plus 10%. An issue that adds reply text on purpose raises the limits in its PR.
 AVERAGE_LIMIT = 44  # replies of all other tools
 LONGEST_LIMIT = 100
@@ -56,8 +56,8 @@ def _replies(tmp_path: Path) -> dict[str, str]:
     """{case id: normalised reply} of every case in CASES and REPLY_CASES."""
     replies: dict[str, str] = {}
     for i, case in enumerate([*CASES, *REPLY_CASES]):
-        filepath = start_case(case, tmp_path / str(i) / "case.twb")
-        reply = run_call(case.tool, case.model, {**filepath, **case.args})
+        file_path = start_case(case, tmp_path / str(i) / "case.twb")
+        reply = run_call(case.tool, case.model, {**file_path, **case.args})
         replies[case.id] = _normalise(reply)
     return replies
 
@@ -102,7 +102,7 @@ def test_reply_size_budget() -> None:
 def test_no_reply_mentions_saving() -> None:
     """The save reminder lives in the server instructions, never in a reply."""
     for case_id, reply in _snapshot().items():
-        for text in ("tableau_save_workbook", "Not saved", "persist"):
+        for text in ("save_workbook", "Not saved", "persist"):
             assert text not in reply, (case_id, reply)
 
 
@@ -120,12 +120,12 @@ def test_normalise_replaces_backup_time() -> None:
 @pytest.mark.parametrize("case", REPLY_CASES, ids=lambda c: c.id)
 def test_reply_case(case: ReplyCase, tmp_path: Path) -> None:
     """The reply holds each expected text and no absent one; the follow-up call succeeds."""
-    filepath = start_case(case, tmp_path / "case.twb")
-    reply = run_call(case.tool, case.model, {**filepath, **case.args})
+    file_path = start_case(case, tmp_path / "case.twb")
+    reply = run_call(case.tool, case.model, {**file_path, **case.args})
     for text in case.expect:
         assert text in reply, reply
     for text in case.absent:
         assert text not in reply, reply
     if case.then is not None:
         tool, model, args = case.then(reply)
-        run_call(tool, model, {**filepath, **args})
+        run_call(tool, model, {**file_path, **args})

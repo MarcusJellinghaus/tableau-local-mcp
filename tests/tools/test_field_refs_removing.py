@@ -14,19 +14,19 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from two_datasources import TWO_DATASOURCES_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.filters_datasource import (
     RemoveDatasourceFilterInput,
-    tableau_remove_datasource_filter,
+    remove_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     RemoveWorksheetFilterInput,
-    tableau_remove_worksheet_filter,
+    remove_worksheet_filter,
 )
-from tableau_local_mcp.tools.sorts import RemoveSortInput, tableau_remove_sort
+from tableau_local_mcp.tools.sorts import RemoveSortInput, remove_sort
 from tableau_local_mcp.workbook_io import _check_path
 
 _SALES_AMOUNT = "[federated.a].[sum:Amount:qk]"
@@ -97,35 +97,36 @@ def _ds_filters(path: Path) -> list[str]:
 
 def _remove_filter(path: Path, field: str) -> None:
     params = RemoveWorksheetFilterInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "field_name": field}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", "field_name": field}
     )
-    asyncio.run(tableau_remove_worksheet_filter(params))
+    asyncio.run(remove_worksheet_filter(params))
 
 
 def _remove_sort(path: Path, field: str) -> None:
     params = RemoveSortInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "field_name": field}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", "field_name": field}
     )
-    asyncio.run(tableau_remove_sort(params))
+    asyncio.run(remove_sort(params))
 
 
 def _remove_ds_filter(path: Path, field: str) -> None:
     params = RemoveDatasourceFilterInput.model_validate(
-        {"filepath": str(path), "datasource_name": "Sales", "field_name": field}
+        {"file_path": str(path), "data_source_name": "Sales", "field_name": field}
     )
-    asyncio.run(tableau_remove_datasource_filter(params))
+    asyncio.run(remove_data_source_filter(params))
 
 
 def _dashboard_filter(path: Path, field: str) -> None:
-    params = AddDashboardFilterInput.model_validate(
+    params = AddDashboardItemInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": "Dash",
+            "item_type": "filter",
             "worksheet_name": "Sheet 1",
             "field_name": field,
         }
     )
-    asyncio.run(tableau_add_dashboard_filter(params))
+    asyncio.run(add_dashboard_item(params))
 
 
 def _filter_cards(path: Path) -> list[str]:
@@ -180,7 +181,7 @@ def test_remove_sort_unknown_datasource(tmp_path: Path) -> None:
     ("field", "removed"),
     [("[federated.a].[Amount]", "[Amount]"), ("Size [cm]", "[Size [cm]]]")],
 )
-def test_remove_datasource_filter(tmp_path: Path, field: str, removed: str) -> None:
+def test_remove_data_source_filter(tmp_path: Path, field: str, removed: str) -> None:
     path = _workbook(tmp_path)
     _remove_ds_filter(path, field)
     assert _ds_filters(path) == [c for c in _DS_COLUMNS if c != removed]
@@ -192,12 +193,12 @@ def test_remove_datasource_filter(tmp_path: Path, field: str, removed: str) -> N
         (
             "[federated.b].[Amount]",
             "[federated.b].[Amount] belongs to 'Plan', not 'Sales'. "
-            "Set datasource_name.",
+            "Set data_source_name.",
         ),
         ("[nope].[Amount]", "Unknown datasource [nope] in [nope].[Amount]."),
     ],
 )
-def test_remove_datasource_filter_refuses_datasource(
+def test_remove_data_source_filter_refuses_datasource(
     tmp_path: Path, field: str, message: str
 ) -> None:
     path = _workbook(tmp_path)

@@ -16,19 +16,19 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
     SetLegendInput,
-    tableau_add_encoding,
-    tableau_set_legend,
+    add_mark_property,
+    modify_legend,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -40,11 +40,12 @@ _PARSER = etree.XMLParser(remove_blank_text=True)
 _REGION = "[federated.sales].[none:Region:nk]"
 _AMOUNT = "[federated.sales].[sum:Amount:qk]"
 _COLOR = f"<color column='{_REGION}' />"
-_COMBINATION = (
-    r"^Give parameter_name alone, or worksheet_name with field_name"
-    r" or with legend_type\.$"
-)
-_SHEET = {"type": "worksheet", "name": "Sheet 1"}
+_SHEET = {"type": "worksheet", "worksheet_name": "Sheet 1"}
+
+
+def _legend_node(mark_property: str, **more: str) -> dict[str, str]:
+    node = {"type": "legend", "worksheet_name": "Sheet 1"}
+    return {**node, "mark_property": mark_property, **more}
 
 
 def _root(path: Path) -> etree._Element:
@@ -66,32 +67,33 @@ def _legends(path: Path, legend_type: str = "color") -> list[etree._Element]:
 
 def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
     return run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
-        filepath=str(path),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(path),
         dashboard_name="Dash",
+        item_type="legend",
         **fields,
     )
 
 
 def _encode(run_tool: RunTool, path: Path, encoding: str, field: str) -> None:
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type=encoding,
+        mark_property=encoding,
         field_name=field,
     )
 
 
 def _build(run_tool: RunTool, path: Path, tree: dict[str, Any]) -> str:
     return run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
-        filepath=str(path),
+        modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
+        file_path=str(path),
         dashboard_name="Dash",
-        layout_tree=tree,
+        layout=tree,
     )
 
 
@@ -120,14 +122,14 @@ def test_legend_at_a_position(
         run_tool,
         path,
         worksheet_name="Sheet 1",
-        legend_type=legend_type,
+        mark_property=legend_type,
         x=80000,
         y=10000,
     )
 
     [zone] = _legends(path, legend_type)
     assert reply.startswith(
-        f"Added {legend_type} legend zone {zone.get('id')} to 'Dash'."
+        f"Added {legend_type} legend item {zone.get('id')} to 'Dash'."
     ), reply
     assert zone.get("name") == "Sheet 1"
     assert zone.get("pane-specification-id") == "0"
@@ -147,8 +149,8 @@ def test_legend_in_a_column(
         run_tool,
         path,
         worksheet_name="Sheet 1",
-        legend_type="color",
-        parent_zone_id="3",
+        mark_property="color",
+        container_id="3",
     )
 
     [zone] = _legends(path)
@@ -165,27 +167,29 @@ def test_legend_on_top_of_the_layout_is_noted(
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    reply = _add(run_tool, path, worksheet_name="Sheet 1", legend_type="color")
+    reply = _add(run_tool, path, worksheet_name="Sheet 1", mark_property="color")
 
     [zone] = _legends(path)
     parent = zone.getparent()
     assert parent is not None
     assert parent.tag == "zones"
-    assert f"Zone {zone.get('id')} lies on top of the layout" in reply
+    assert f"Item {zone.get('id')} lies on top of the layout" in reply
 
 
-def test_legend_type_in_upper_case_is_accepted(
+def test_mark_property_in_upper_case_is_accepted(
     write_twb: WriteTwb, run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    reply = _add(run_tool, path, worksheet_name="Sheet 1", legend_type="COLOR")
+    reply = _add(run_tool, path, worksheet_name="Sheet 1", mark_property="COLOR")
 
     [zone] = _legends(path)
-    assert reply.startswith(f"Added color legend zone {zone.get('id')} to 'Dash'.")
+    assert reply.startswith(f"Added color legend item {zone.get('id')} to 'Dash'.")
 
 
-def test_unknown_legend_type_is_refused(write_twb: WriteTwb, run_tool: RunTool) -> None:
+def test_unknown_mark_property_is_refused(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
     path = write_twb(BASE_TWB)
     _parse_workbook(str(path))
     before = _cached(path)
@@ -194,7 +198,7 @@ def test_unknown_legend_type_is_refused(write_twb: WriteTwb, run_tool: RunTool) 
         ToolFailure,
         match=r"^Invalid legend type 'colour'\. Use: color, size, shape$",
     ):
-        _add(run_tool, path, worksheet_name="Sheet 1", legend_type="colour")
+        _add(run_tool, path, worksheet_name="Sheet 1", mark_property="colour")
     assert _cached(path) == before
 
 
@@ -206,64 +210,81 @@ def test_sheet_without_that_encoding_is_refused(
     before = _cached(path)
 
     with pytest.raises(
-        ToolFailure, match=r"^Worksheet 'Sheet 1' has no size encoding\.$"
+        ToolFailure, match=r"^Worksheet 'Sheet 1' has no field on size\.$"
     ):
-        _add(run_tool, path, worksheet_name="Sheet 1", legend_type="size")
+        _add(run_tool, path, worksheet_name="Sheet 1", mark_property="size")
     assert _cached(path) == before
 
 
 def test_unknown_sheet_is_refused(write_twb: WriteTwb, run_tool: RunTool) -> None:
     path = write_twb(BASE_TWB)
 
-    with pytest.raises(ToolFailure, match=r"^Worksheet 'Nope' not found\.$"):
-        _add(run_tool, path, worksheet_name="Nope", legend_type="color")
+    with pytest.raises(
+        ToolFailure, match=r"^Worksheet 'Nope' not found\. Available: Sheet 1, Sheet 2$"
+    ):
+        _add(run_tool, path, worksheet_name="Nope", mark_property="color")
+
+
+_NEEDS_SHEET = r"^item_type 'legend' needs worksheet_name\.$"
+_NO_FIELD = r"^item_type 'legend' takes no field_name; omit it\.$"
 
 
 @pytest.mark.parametrize(
-    "fields",
+    ("fields", "message"),
     [
         pytest.param(
             {
                 "worksheet_name": "Sheet 1",
                 "field_name": "Region",
-                "legend_type": "color",
+                "mark_property": "color",
             },
+            _NO_FIELD,
             id="field",
         ),
         pytest.param(
-            {"parameter_name": "Threshold", "legend_type": "color"}, id="parameter"
+            {"parameter_name": "Threshold", "mark_property": "color"},
+            _NEEDS_SHEET,
+            id="parameter",
         ),
         pytest.param(
             {
                 "parameter_name": "Threshold",
                 "worksheet_name": "Sheet 1",
-                "legend_type": "color",
+                "mark_property": "color",
             },
+            r"^item_type 'legend' takes no parameter_name; omit it\.$",
             id="parameter_and_sheet",
         ),
-        pytest.param({"legend_type": "color"}, id="without_sheet"),
+        pytest.param({"mark_property": "color"}, _NEEDS_SHEET, id="without_sheet"),
         pytest.param(
-            {"parameter_name": "Threshold", "legend_type": "colour"},
+            {"worksheet_name": "Sheet 1"},
+            r"^item_type 'legend' needs mark_property\.$",
+            id="without_mark_property",
+        ),
+        pytest.param(
+            {"parameter_name": "Threshold", "mark_property": "colour"},
+            _NEEDS_SHEET,
             id="parameter_with_unknown_type",
         ),
         pytest.param(
             {
                 "worksheet_name": "Sheet 1",
                 "field_name": "Region",
-                "legend_type": "colour",
+                "mark_property": "colour",
             },
+            _NO_FIELD,
             id="field_with_unknown_type",
         ),
     ],
 )
 def test_wrong_combinations_are_refused(
-    write_twb: WriteTwb, run_tool: RunTool, fields: dict[str, str]
+    write_twb: WriteTwb, run_tool: RunTool, fields: dict[str, str], message: str
 ) -> None:
     path = write_twb(BASE_TWB)
     _parse_workbook(str(path))
     before = _cached(path)
 
-    with pytest.raises(ToolFailure, match=_COMBINATION):
+    with pytest.raises(ToolFailure, match=message):
         _add(run_tool, path, **fields)
     assert _cached(path) == before
 
@@ -277,7 +298,7 @@ def test_sheet_coloured_by_measure_names(
         )
     )
 
-    _add(run_tool, path, worksheet_name="Sheet 1", legend_type="color")
+    _add(run_tool, path, worksheet_name="Sheet 1", mark_property="color")
 
     [zone] = _legends(path)
     assert zone.get("param") == "[federated.sales].[:Measure Names]"
@@ -294,7 +315,7 @@ def test_the_first_pane_with_the_encoding_counts(
     )
     path = write_twb(BASE_TWB.replace("<panes>", panes, 1))
 
-    _add(run_tool, path, worksheet_name="Sheet 1", legend_type="color")
+    _add(run_tool, path, worksheet_name="Sheet 1", mark_property="color")
 
     [zone] = _legends(path)
     assert zone.get("param") == _AMOUNT
@@ -305,11 +326,11 @@ def test_sheet_not_on_the_dashboard_is_refused(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
-        encoding_type="color",
+        mark_property="color",
         field_name="Amount",
     )
     before = _cached(path)
@@ -318,7 +339,7 @@ def test_sheet_not_on_the_dashboard_is_refused(
         ToolFailure,
         match=r"^Worksheet 'Sheet 2' isn't on 'Dash'; place it on the dashboard first\.$",
     ):
-        _add(run_tool, path, worksheet_name="Sheet 2", legend_type="color")
+        _add(run_tool, path, worksheet_name="Sheet 2", mark_property="color")
     assert _legends(path) == []
     assert _cached(path) == before
 
@@ -328,8 +349,8 @@ def test_the_same_legend_twice_gives_two_zones(
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    _add(run_tool, path, worksheet_name="Sheet 1", legend_type="color")
-    _add(run_tool, path, worksheet_name="Sheet 1", legend_type="color")
+    _add(run_tool, path, worksheet_name="Sheet 1", mark_property="color")
+    _add(run_tool, path, worksheet_name="Sheet 1", mark_property="color")
 
     first, second = _legends(path)
     assert first.get("param") == second.get("param") == _REGION
@@ -346,8 +367,8 @@ def test_legend_node_in_a_column(
         run_tool,
         path,
         {
-            "type": "vert",
-            "children": [_SHEET, {"type": "color-legend", "worksheet": "Sheet 1"}],
+            "type": "vertical_container",
+            "children": [_SHEET, _legend_node("color")],
         },
     )
 
@@ -369,11 +390,8 @@ def test_legend_node_with_a_pixel_size_in_a_row(
         run_tool,
         path,
         {
-            "type": "horz",
-            "children": [
-                _SHEET,
-                {"type": "size-legend", "worksheet": "Sheet 1", "size": "160px"},
-            ],
+            "type": "horizontal_container",
+            "children": [_SHEET, _legend_node("size", size="160px")],
         },
     )
 
@@ -383,20 +401,53 @@ def test_legend_node_with_a_pixel_size_in_a_row(
     assert schema_errors(path) == []
 
 
-def test_legend_node_without_a_worksheet_is_refused(
-    write_twb: WriteTwb, run_tool: RunTool
+@pytest.mark.parametrize(
+    "node",
+    [
+        pytest.param({"type": "legend", "mark_property": "shape"}, id="no_sheet"),
+        pytest.param({"type": "legend", "worksheet_name": "Sheet 1"}, id="no_mark"),
+        pytest.param(
+            {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": 5},
+            id="mark_number",
+        ),
+    ],
+)
+def test_legend_node_missing_an_input_is_refused(
+    write_twb: WriteTwb, run_tool: RunTool, node: dict[str, Any]
 ) -> None:
     path = write_twb(BASE_TWB)
     _parse_workbook(str(path))
     before = _cached(path)
 
-    with pytest.raises(ToolFailure, match=r"^Worksheet 'None' not found\.$"):
+    with pytest.raises(
+        ToolFailure,
+        match=r"^A legend node needs 'worksheet_name' and 'mark_property'\.$",
+    ):
         _build(
             run_tool,
             path,
-            {"type": "vert", "children": [_SHEET, {"type": "shape-legend"}]},
+            {"type": "vertical_container", "children": [_SHEET, node]},
         )
     assert _cached(path) == before
+
+
+def test_legend_node_with_an_unknown_mark_property_is_refused(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    with pytest.raises(
+        ToolFailure,
+        match=r"^Invalid legend type 'colour'\. Use: color, size, shape$",
+    ):
+        _build(
+            run_tool,
+            path,
+            {
+                "type": "vertical_container",
+                "children": [_SHEET, _legend_node("colour")],
+            },
+        )
 
 
 def test_legend_node_of_a_sheet_without_the_encoding_is_refused(
@@ -405,14 +456,14 @@ def test_legend_node_of_a_sheet_without_the_encoding_is_refused(
     path = write_twb(BASE_TWB)
 
     with pytest.raises(
-        ToolFailure, match=r"^Worksheet 'Sheet 1' has no size encoding\.$"
+        ToolFailure, match=r"^Worksheet 'Sheet 1' has no field on size\.$"
     ):
         _build(
             run_tool,
             path,
             {
-                "type": "vert",
-                "children": [_SHEET, {"type": "size-legend", "worksheet": "Sheet 1"}],
+                "type": "vertical_container",
+                "children": [_SHEET, _legend_node("size")],
             },
         )
 
@@ -421,19 +472,19 @@ def test_legend_node_of_a_sheet_without_the_encoding_is_refused(
     ("legend_type", "message"),
     [
         ("colour", r"^Invalid legend type 'colour'\. Use: color, size, shape$"),
-        ("size", r"^Worksheet 'Sheet 1' has no size encoding\.$"),
+        ("size", r"^Worksheet 'Sheet 1' has no field on size\.$"),
     ],
 )
-def test_set_legend_keeps_its_refusals(
+def test_modify_legend_keeps_its_refusals(
     write_twb: WriteTwb, run_tool: RunTool, legend_type: str, message: str
 ) -> None:
     path = write_twb(BASE_TWB)
 
     with pytest.raises(ToolFailure, match=message):
         run_tool(
-            tableau_set_legend,
+            modify_legend,
             SetLegendInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
-            legend_type=legend_type,
+            mark_property=legend_type,
         )

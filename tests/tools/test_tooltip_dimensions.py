@@ -1,4 +1,4 @@
-"""tableau_add_encoding on Tooltip: a dimension is written aggregated, as Tableau draws it.
+"""add_mark_property on Tooltip: a dimension is written aggregated, as Tableau draws it.
 
 Tableau draws nothing for a dimension on Tooltip as ``[none:X:nk]``; the tool writes
 ``attr:`` (derivation ``Attribute``), ``min:`` / ``max:`` when asked, ``usr:`` for an
@@ -18,8 +18,8 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
+from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -66,16 +66,16 @@ def _add(
     run_tool: RunTool,
     path: Path,
     field_name: str,
-    encoding_type: str = "tooltip",
+    mark_property: str = "tooltip",
     aggregation: str | None = None,
     sheet: str = "Sheet 2",
 ) -> str:
     return run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
-        encoding_type=encoding_type,
+        mark_property=mark_property,
         field_name=field_name,
         aggregation=aggregation,
     )
@@ -236,7 +236,7 @@ def test_typed_attr_off_tooltip_is_refused(
     path = write_twb(BASE_TWB)
 
     with pytest.raises(ToolFailure) as caught:
-        _add(run_tool, path, "attr:Region:nk", encoding_type="color")
+        _add(run_tool, path, "attr:Region:nk", mark_property="color")
 
     assert str(caught.value).startswith(
         "Field 'attr:Region:nk' has the unknown prefix 'attr'. Use: none, sum,"
@@ -244,19 +244,19 @@ def test_typed_attr_off_tooltip_is_refused(
 
 
 @pytest.mark.parametrize(
-    ("encoding_type", "tag"), [("color", "color"), ("detail", "lod")]
+    ("mark_property", "tag"), [("color", "color"), ("detail", "lod")]
 )
 def test_other_shelves_keep_none(
     write_twb: Callable[[str], Path],
     run_tool: RunTool,
-    encoding_type: str,
+    mark_property: str,
     tag: str,
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    reply = _add(run_tool, path, "Region", encoding_type=encoding_type)
+    reply = _add(run_tool, path, "Region", mark_property=mark_property)
 
-    assert reply == f"Added {encoding_type} none:Region:nk on 'Sheet 2'."
+    assert reply == f"Added {mark_property} none:Region:nk on 'Sheet 2'."
     assert _columns(path, tag) == ["[federated.sales].[none:Region:nk]"]
 
 
@@ -474,9 +474,9 @@ def test_tooltip_text_set_first_is_repaired(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_set_tooltip,
+        modify_tooltip,
         SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         tooltip_lines=[{"segments": [{"text": "<Region>"}]}],
     )

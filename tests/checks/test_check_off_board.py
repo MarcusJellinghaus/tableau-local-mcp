@@ -52,11 +52,11 @@ def test_legend_and_filter_card_of_an_off_board_sheet_are_problems() -> None:
         ("problem", "dashboard 'Dash'"),
         ("problem", "dashboard 'Dash'"),
     ]
-    assert found[0].message.startswith("zone 6 (color): "), found[0].message
-    assert found[1].message.startswith("zone 7 (filter): "), found[1].message
+    assert found[0].message.startswith("item 6 (color): "), found[0].message
+    assert found[1].message.startswith("item 7 (filter): "), found[1].message
     for finding in found:
         assert "'Sheet 2' isn't on the dashboard" in finding.message
-        assert "place the sheet on the dashboard or remove the zone" in finding.message
+        assert "place the sheet on the dashboard or remove the item" in finding.message
 
 
 def test_legend_of_a_sheet_on_the_dashboard_gives_no_finding() -> None:

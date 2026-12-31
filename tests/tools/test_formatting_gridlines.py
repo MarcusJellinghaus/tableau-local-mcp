@@ -1,4 +1,4 @@
-"""Grid lines in tableau_set_axis: hidden directions as gridline pairs in <table><style>."""
+"""Grid lines in modify_axis: hidden directions as gridline pairs in <table><style>."""
 
 import asyncio
 from collections.abc import Callable
@@ -9,7 +9,7 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
+from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
 from tableau_local_mcp.workbook_io import _check_path
 
 AMOUNT = "[federated.sales].[sum:Amount:qk]"
@@ -21,11 +21,11 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
     return sheet_workbook(["Amount"], ["Region"])
 
 
-def _set_axis(path: Path, **kwargs: Any) -> str:
+def _modify_axis(path: Path, **kwargs: Any) -> str:
     params = SetAxisInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **kwargs}
     )
-    reply: str = asyncio.run(tableau_set_axis(params))
+    reply: str = asyncio.run(modify_axis(params))
     return reply
 
 
@@ -99,13 +99,13 @@ def test_hide_gridlines_without_field_writes_one_unscoped_pair(
     workbook: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     _add_style(workbook, _SCOPED_PAIRS)
-    _set_axis(workbook, hide_gridlines=True)
+    _modify_axis(workbook, hide_gridlines=True)
     assert _gridline_formats(workbook) == _pair()
     assert schema_errors(workbook) == []
 
 
 def test_hide_gridlines_with_field_on_rows_is_scoped_rows(workbook: Path) -> None:
-    _set_axis(workbook, field_name="Amount", hide_gridlines=True)
+    _modify_axis(workbook, field_name="Amount", hide_gridlines=True)
     assert _gridline_formats(workbook) == _pair("rows")
 
 
@@ -113,7 +113,7 @@ def test_hide_gridlines_with_field_on_cols_is_scoped_cols(
     sheet_workbook: Callable[..., Path],
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
-    _set_axis(path, field_name="Amount", hide_gridlines=True)
+    _modify_axis(path, field_name="Amount", hide_gridlines=True)
     assert _gridline_formats(path) == _pair("cols")
 
 
@@ -121,7 +121,7 @@ def test_hide_gridlines_with_field_on_both_shelves_is_rows(
     sheet_workbook: Callable[..., Path],
 ) -> None:
     path = sheet_workbook(["Amount"], ["Amount"])
-    _set_axis(path, field_name="Amount", hide_gridlines=True)
+    _modify_axis(path, field_name="Amount", hide_gridlines=True)
     assert _gridline_formats(path) == _pair("rows")
 
 
@@ -135,7 +135,7 @@ def test_both_directions_hidden_one_by_one_become_one_unscoped_pair(
         "<format attr='line-visibility' scope='cols' value='off'/>"
         "</style-rule>",
     )
-    _set_axis(workbook, field_name="Amount", hide_gridlines=True)
+    _modify_axis(workbook, field_name="Amount", hide_gridlines=True)
     assert _gridline_formats(workbook) == _pair()
 
 
@@ -143,7 +143,7 @@ def test_show_gridlines_without_field_removes_every_gridline_format(
     workbook: Path,
 ) -> None:
     _add_style(workbook, _SCOPED_PAIRS + _OLD_AXIS_LINES)
-    _set_axis(workbook, hide_gridlines=False)
+    _modify_axis(workbook, hide_gridlines=False)
     assert _table(workbook).find("style/style-rule[@element='gridline']") is None
     assert [dict(f.items()) for f in _axis_rule(workbook).findall("format")] == [
         {"attr": "tick-color", "value": "#112233"}
@@ -153,8 +153,8 @@ def test_show_gridlines_without_field_removes_every_gridline_format(
 def test_show_gridlines_with_field_keeps_the_other_direction_hidden(
     workbook: Path,
 ) -> None:
-    _set_axis(workbook, hide_gridlines=True)
-    _set_axis(workbook, field_name="Amount", hide_gridlines=False)
+    _modify_axis(workbook, hide_gridlines=True)
+    _modify_axis(workbook, field_name="Amount", hide_gridlines=False)
     assert _gridline_formats(workbook) == _pair("cols")
 
 
@@ -169,16 +169,16 @@ def test_custom_stroke_size_of_the_other_direction_stays(
         "<format attr='stroke-size' scope='cols' value='2'/>"
         "</style-rule>",
     )
-    _set_axis(workbook, field_name="Amount", hide_gridlines=True)
+    _modify_axis(workbook, field_name="Amount", hide_gridlines=True)
     assert _gridline_formats(workbook) == [custom, *_pair("rows")]
-    _set_axis(workbook, field_name=off_field, hide_gridlines=False)
+    _modify_axis(workbook, field_name=off_field, hide_gridlines=False)
     assert _gridline_formats(workbook) == [custom]
 
 
 @pytest.mark.parametrize("field", [None, "Amount"])
 def test_hide_gridlines_drops_old_axis_lines(workbook: Path, field: str | None) -> None:
     _add_style(workbook, _OLD_AXIS_LINES)
-    _set_axis(workbook, field_name=field, hide_gridlines=True)
+    _modify_axis(workbook, field_name=field, hide_gridlines=True)
     assert [dict(f.items()) for f in _axis_rule(workbook).findall("format")] == [
         {"attr": "tick-color", "value": "#112233"}
     ]
@@ -193,7 +193,7 @@ def test_hide_gridlines_keeps_the_theme_axis_pair(workbook: Path) -> None:
             "scope='rows' value='off'/>"
         )
     )
-    _set_axis(workbook, field_name="Amount", hide_gridlines=True)
+    _modify_axis(workbook, field_name="Amount", hide_gridlines=True)
     assert [dict(f.items()) for f in _axis_rule(workbook).findall("format")] == [
         {"attr": "stroke-size", "value": "0"},
         {"attr": "line-visibility", "value": "off"},
@@ -203,7 +203,7 @@ def test_hide_gridlines_keeps_the_theme_axis_pair(workbook: Path) -> None:
 def test_only_hide_gridlines_writes_no_axis_rule(
     workbook: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
-    reply = _set_axis(workbook, hide_gridlines=True)
+    reply = _modify_axis(workbook, hide_gridlines=True)
     assert reply == "Set axes on 'Sheet 1'."
     assert _gridline_formats(workbook) == _pair()
     assert _table(workbook).find("style/style-rule[@element='axis']") is None

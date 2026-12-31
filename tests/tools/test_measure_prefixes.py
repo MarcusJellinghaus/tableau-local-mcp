@@ -12,43 +12,41 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.actions import AddActionInput, add_action
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
-    tableau_add_reference_line,
+    add_reference_line,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.field_properties import (
     SetFieldPropertiesInput,
-    tableau_set_field_properties,
+    modify_field,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     RemoveWorksheetFilterInput,
-    tableau_add_worksheet_filter,
-    tableau_remove_worksheet_filter,
+    add_worksheet_filter,
+    remove_worksheet_filter,
 )
 from tableau_local_mcp.tools.sets import (
     AddSetInput,
     ModifySetInput,
-    tableau_add_set,
-    tableau_modify_set,
+    add_set,
+    modify_set,
 )
-from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
+from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
+from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    modify_shelves,
+)
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
-    tableau_create_combo_chart,
+    create_combo_chart,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    ReorderShelvesInput,
-    tableau_modify_worksheet,
-    tableau_reorder_shelves,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -179,9 +177,9 @@ def _instances(ws: etree._Element) -> set[str]:
 
 def _create(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         **fields,
     )
@@ -211,9 +209,9 @@ def test_create_worksheet_raw_text_measure_gets_count_distinct(
     run_tool: RunTool, path: Path
 ) -> None:
     run_tool(
-        tableau_set_field_properties,
+        modify_field,
         SetFieldPropertiesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Code",
         role="measure",
     )
@@ -221,9 +219,9 @@ def test_create_worksheet_raw_text_measure_gets_count_distinct(
     assert _sheet(path, "New").findtext("table/rows") == f"{_DS}[ctd:Code:qk]"
 
 
-def test_measure_filter_members_use_sum(run_tool: RunTool, path: Path) -> None:
+def test_measure_values_members_use_sum(run_tool: RunTool, path: Path) -> None:
     """WS-10: a row-level calculation in the Measure Names grid is summed."""
-    _create(run_tool, path, measure_filter=["Net Amount"])
+    _create(run_tool, path, measure_values=["Net Amount"])
     member = _sheet(path, "New").find(".//groupfilter[@function='member']")
     assert member is not None
     assert member.get("member") == f'"{_NET}"'
@@ -254,27 +252,26 @@ def test_typed_prefix_is_corrected_with_a_note(
     assert reply == f"Created worksheet 'New'. {note}"
 
 
-def test_modify_worksheet_sums_row_level(run_tool: RunTool, path: Path) -> None:
+def test_add_rows_sums_row_level(run_tool: RunTool, path: Path) -> None:
     run_tool(
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
-        filepath=str(path),
+        modify_shelves,
+        ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Sheet 1",
         add_rows=["Net Amount"],
-        clear_rows=True,
     )
     ws = _sheet(path, "Sheet 1")
-    assert ws.findtext("table/rows") == _NET
+    assert (ws.findtext("table/rows") or "").endswith(f"{_NET})")
     assert _NET.removeprefix(_DS) in _instances(ws)
 
 
-def test_reorder_shelves_sums_row_level_and_notes_correction(
+def test_modify_shelves_sums_row_level_and_notes_correction(
     run_tool: RunTool, path: Path
 ) -> None:
     reply = run_tool(
-        tableau_reorder_shelves,
-        ReorderShelvesInput,
-        filepath=str(path),
+        modify_shelves,
+        ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Sheet 1",
         rows=["Net Amount", "usr:Net Amount:qk"],
     )
@@ -285,9 +282,9 @@ def test_reorder_shelves_sums_row_level_and_notes_correction(
 
 def test_combo_chart_sums_row_level(run_tool: RunTool, path: Path) -> None:
     run_tool(
-        tableau_create_combo_chart,
+        create_combo_chart,
         CreateComboChartInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         dimensions=["Region"],
         measure_1="Net Amount",
@@ -300,9 +297,9 @@ def test_combo_chart_sums_row_level(run_tool: RunTool, path: Path) -> None:
 
 def test_range_filter_sums_row_level(run_tool: RunTool, path: Path) -> None:
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Net Amount",
         filter_type="quantitative",
@@ -319,9 +316,9 @@ def test_reference_line_sums_row_level_and_notes_correction(
     run_tool: RunTool, path: Path
 ) -> None:
     reply = run_tool(
-        tableau_add_reference_line,
+        add_reference_line,
         AddReferenceLineInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         axis_field="usr:Net Amount:qk",
     )
@@ -335,9 +332,9 @@ def test_tooltip_sums_row_level_and_notes_correction_once(
     run_tool: RunTool, path: Path
 ) -> None:
     reply = run_tool(
-        tableau_set_tooltip,
+        modify_tooltip,
         SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[
             {"segments": [{"text": "<Net Amount>"}]},
@@ -352,9 +349,9 @@ def test_tooltip_sums_row_level_and_notes_correction_once(
 
 def test_action_mapping_sums_row_level(run_tool: RunTool, path: Path) -> None:
     run_tool(
-        tableau_add_action,
+        add_action,
         AddActionInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         action_name="A",
         action_type="filter",
@@ -369,11 +366,11 @@ def test_action_mapping_sums_row_level(run_tool: RunTool, path: Path) -> None:
 
 def _encode(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type="color",
+        mark_property="color",
         field_name="Profit Ratio",
         **fields,
     )
@@ -403,9 +400,9 @@ def test_encoding_without_aggregation_keeps_usr_without_note(
 
 def _sort_by_ratio(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
-        tableau_add_sort,
+        add_sort,
         AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         sort_type="field",
@@ -457,9 +454,9 @@ def test_add_top_n_set_ranks_by_aggregated_expression(
     run_tool: RunTool, path: Path, field: str, expression: str
 ) -> None:
     run_tool(
-        tableau_add_set,
+        add_set,
         AddSetInput,
-        filepath=str(path),
+        file_path=str(path),
         set_name="Top Regions",
         field_name="Region",
         top_n=2,
@@ -473,20 +470,20 @@ def test_modify_top_n_set_ranks_by_aggregated_expression(
     run_tool: RunTool, path: Path, field: str, expression: str
 ) -> None:
     run_tool(
-        tableau_add_set,
+        add_set,
         AddSetInput,
-        filepath=str(path),
+        file_path=str(path),
         set_name="Top Regions",
         field_name="Region",
         top_n=2,
         top_by_field="Amount",
     )
     run_tool(
-        tableau_modify_set,
+        modify_set,
         ModifySetInput,
-        filepath=str(path),
+        file_path=str(path),
         set_name="Top Regions",
-        new_top_by_field=field,
+        top_by_field=field,
     )
     assert _ranking(path) == expression
 
@@ -502,9 +499,9 @@ def test_remove_filter_by_typed_form_finds_old_usr_filter(
     )
     path = write_twb(_xml(filters))
     reply = run_tool(
-        tableau_remove_worksheet_filter,
+        remove_worksheet_filter,
         RemoveWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="usr:Net Amount:qk",
     )
@@ -528,9 +525,9 @@ def test_new_filter_replaces_an_old_usr_filter_of_a_row_level_field(
     )
     path = write_twb(_xml(filters))
     reply = run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
         filter_type="quantitative",
@@ -559,9 +556,9 @@ def test_new_sort_replaces_an_old_usr_sort_of_a_row_level_field(
     sort = f"\n          <natural-sort column='{old}' direction='ASC' />"
     path = write_twb(_xml(sort))
     reply = run_tool(
-        tableau_add_sort,
+        add_sort,
         AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
     )

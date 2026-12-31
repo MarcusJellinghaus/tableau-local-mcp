@@ -8,23 +8,23 @@ from typing import Any
 import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
+from tableau_local_mcp.tools.dashboard_items import (
+    ModifyDashboardItemInput,
+    RemoveDashboardItemInput,
+    modify_dashboard_item,
+    remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 
 _DS = "federated.region_data"
@@ -180,7 +180,7 @@ _ZONES_TWB = f"""<?xml version='1.0' encoding='utf-8'?>
 """
 
 _D_BLOCK = """\
-D 1200×900, also has a Phone layout (2 zones, not shown), zones id kind name x,y w×h (100000 = full width/height):
+D 1200×900, also has a Phone layout (2 items, not shown), items id kind name x,y w×h (100000 = full width/height):
 3 filter Region of Sheet 1 80000,0 20000×20000
 4 container 0,0 80000×100000
   5 title "My heading" 0,0 80000×6000
@@ -200,13 +200,13 @@ def zones_workbook(write_twb: Callable[[str], Path]) -> Path:
 
 
 def _describe(run_tool: Callable[..., str], path: Path, name: str | None = None) -> str:
-    """Run tableau_describe_workbook on path, with the name given.
+    """Run describe_workbook on path, with the name given.
 
     Returns:
         The tool's reply.
     """
     return run_tool(
-        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
+        describe_workbook, DescribeWorkbookInput, file_path=str(path), sheet_name=name
     )
 
 
@@ -220,7 +220,7 @@ def test_dashboard_name_shows_only_its_zone_block_and_actions(
     ), reply
 
 
-def test_zone_id_of_the_reply_works_in_set_dashboard_layout(
+def test_zone_id_of_the_reply_works_in_modify_dashboard_item(
     zones_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     reply = _describe(run_tool, zones_workbook, "D")
@@ -230,15 +230,15 @@ def test_zone_id_of_the_reply_works_in_set_dashboard_layout(
     zone_id = line.split()[0]
 
     moved = run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
-        filepath=str(zones_workbook),
+        modify_dashboard_item,
+        ModifyDashboardItemInput,
+        file_path=str(zones_workbook),
         dashboard_name="D",
-        zone_id=zone_id,
+        item_id=zone_id,
         x=1000,
     )
 
-    assert moved == f"Changed zone {zone_id} on 'D'.", moved
+    assert moved == f"Changed item {zone_id} on 'D'.", moved
     reply = _describe(run_tool, zones_workbook, "D")
     assert f"\n  {zone_id} worksheet Sheet 1 1000,6000 80000×80000\n" in reply, reply
 
@@ -320,7 +320,7 @@ def test_dashboard_name_matching(
 ) -> None:
     reply = _describe(run_tool, zones_workbook, called)
 
-    shown = [ln for ln in reply.splitlines() if "zones id kind name" in ln]
+    shown = [ln for ln in reply.splitlines() if "items id kind name" in ln]
     assert [ln.split(",", 1)[0] for ln in shown] == headers, reply
 
 
@@ -337,16 +337,16 @@ def test_unknown_name_lists_the_available_ones(
 
 
 def _create(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:
-    """Run tableau_create_dashboard for dashboard "New" with Sheet 1 on it.
+    """Run create_dashboard for dashboard "New" with Sheet 1 on it.
 
     Returns:
         The tool's reply.
     """
     sheet = {"worksheet_name": "Sheet 1", "x": 0, "y": 6000, "w": 50000, "h": 94000}
     return run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="New",
         worksheets=[sheet],
         **fields,
@@ -364,7 +364,7 @@ def _sheet_zone_id(reply: str) -> str:
     return found.group(1)
 
 
-_HEADER = "New 1200×900, zones id kind name x,y w×h (100000 = full width/height):"
+_HEADER = "New 1200×900, items id kind name x,y w×h (100000 = full width/height):"
 
 
 # In a column the title keeps one nominal height, 50 of the dashboard's 900 px
@@ -411,38 +411,41 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
     zone_id = _sheet_zone_id(_create(run_tool, path, layout=layout))
 
     moved = run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
-        filepath=str(path),
+        modify_dashboard_item,
+        ModifyDashboardItemInput,
+        file_path=str(path),
         dashboard_name="New",
-        zone_id=zone_id,
+        item_id=zone_id,
         h=50000,
     )
-    assert moved.startswith(f"Changed zone {zone_id} on 'New'."), moved
+    assert moved.startswith(f"Changed item {zone_id} on 'New'."), moved
     removed = run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
-        filepath=str(path),
+        remove_dashboard_item,
+        RemoveDashboardItemInput,
+        file_path=str(path),
         dashboard_name="New",
-        remove_zone_id=zone_id,
+        item_id=zone_id,
     )
-    assert removed == "Modified dashboard 'New'.", removed
+    assert removed == f"Removed item {zone_id} from 'New'.", removed
 
 
-def test_build_layout_tree_reply_lists_the_new_zones(
+def test_modify_dashboard_layout_reply_lists_the_new_zones(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     layout = {
-        "type": "horz",
-        "children": [{"type": "worksheet", "name": "Sheet 1"}, {"type": "blank"}],
+        "type": "horizontal_container",
+        "children": [
+            {"type": "worksheet", "worksheet_name": "Sheet 1"},
+            {"type": "blank"},
+        ],
     }
 
     reply = run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
-        filepath=str(dashboard_workbook),
+        modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
-        layout_tree=layout,
+        layout=layout,
     )
 
     assert reply.startswith("Built layout of 'D'.\nD 1200×900,"), reply
@@ -456,19 +459,19 @@ def test_build_layout_tree_reply_lists_the_new_zones(
     zone_id = _sheet_zone_id(reply)
 
     moved = run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
-        filepath=str(dashboard_workbook),
+        modify_dashboard_item,
+        ModifyDashboardItemInput,
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
-        zone_id=zone_id,
+        item_id=zone_id,
         w=50000,
     )
-    assert moved.startswith(f"Changed zone {zone_id} on 'D'."), moved
+    assert moved.startswith(f"Changed item {zone_id} on 'D'."), moved
     removed = run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
-        filepath=str(dashboard_workbook),
+        remove_dashboard_item,
+        RemoveDashboardItemInput,
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
-        remove_zone_id=zone_id,
+        item_id=zone_id,
     )
-    assert removed == "Modified dashboard 'D'.", removed
+    assert removed == f"Removed item {zone_id} from 'D'.", removed

@@ -104,7 +104,7 @@ def test_sheet_field_of_own_datasource(text: str, short: str) -> None:
 @pytest.mark.parametrize(
     ("ds_param", "message"),
     [
-        (True, "[Plan].[Amount] belongs to 'Plan', not 'Sales'. Set datasource_name."),
+        (True, "[Plan].[Amount] belongs to 'Plan', not 'Sales'. Set data_source_name."),
         (False, "[Plan].[Amount] belongs to 'Plan', not 'Sales'."),
     ],
 )
@@ -326,5 +326,5 @@ def test_matcher_own_only_refuses_other_datasource() -> None:
             root, _ds(root, "federated.a"), "[federated.b].[Amount]", own_only=True
         )
     assert str(caught.value) == (
-        "[federated.b].[Amount] belongs to 'Plan', not 'Sales'. Set datasource_name."
+        "[federated.b].[Amount] belongs to 'Plan', not 'Sales'. Set data_source_name."
     )

@@ -201,20 +201,20 @@ def test_damage_is_found(
         (
             ("id='2' name='Sheet 1'", "id='2' name='Gone'"),
             "zone",
-            "dashboard 'Dash': zone 2 shows unknown sheet 'Gone'",
+            "dashboard 'Dash': item 2 shows unknown sheet 'Gone'",
         ),
-        (("id='3'", "id='2'"), "zone", "duplicate zone id: 2"),
-        (("x='80000'", "x='90000'"), "zone", "zone 3 is outside the dashboard"),
-        (("x='80000'", "x='-1'"), "zone", "zone 3 is outside the dashboard"),
+        (("id='3'", "id='2'"), "zone", "duplicate item id: 2"),
+        (("x='80000'", "x='90000'"), "zone", "item 3 is outside the dashboard"),
+        (("x='80000'", "x='-1'"), "zone", "item 3 is outside the dashboard"),
         (
             (f"param='[{DS}].[none:Product:nk]'", f"param='[{DS}].[none:Region:nk]'"),
             "zone",
-            "zone 3 (filter): [none:Region:nk] is used but",
+            "item 3 (filter): [none:Region:nk] is used but",
         ),
         (
             ("param='[Parameters].[Parameter 1]'", "param='[Parameters].[Rate]'"),
             "zone",
-            "zone 4 (paramctrl): [Rate] is used but",
+            "item 4 (paramctrl): [Rate] is used but",
         ),
         (
             ("type='sheet' worksheet='Sheet 1'", "type='sheet' worksheet='Gone'"),

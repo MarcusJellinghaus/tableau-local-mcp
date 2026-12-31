@@ -1,8 +1,8 @@
-"""The tools that title, size, remove and rename worksheets, and hidden sheets in the overview.
+"""Title, size and rename of modify_worksheet, removing worksheets, hidden sheets.
 
 Overview: hidden sheets are marked. Title: font checks, and hiding and showing the title
 again. Size: what has no form in the workbook is refused, and the mode never goes to
-``<view>``. Remove: the only worksheet stays. Rename: the filepath loses its outer
+``<view>``. Remove: the only worksheet stays. Rename: the file_path loses its outer
 spaces, the sheet names don't.
 """
 
@@ -20,26 +20,22 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
+    ModifyWorksheetInput,
     RemoveWorksheetInput,
-    RenameWorksheetInput,
-    SetWorksheetSizeInput,
-    SetWorksheetTitleInput,
-    tableau_remove_worksheet,
-    tableau_rename_worksheet,
-    tableau_set_worksheet_size,
-    tableau_set_worksheet_title,
+    modify_worksheet,
+    remove_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
 
-def _set_title(path: Path, **args: Any) -> str:
-    params = SetWorksheetTitleInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **args}
+def _modify(path: Path, **args: Any) -> str:
+    params = ModifyWorksheetInput.model_validate(
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **args}
     )
-    reply: str = asyncio.run(tableau_set_worksheet_title(params))
+    reply: str = asyncio.run(modify_worksheet(params))
     return reply
 
 
@@ -59,24 +55,26 @@ def _title_cards(root: etree._Element) -> list[etree._Element]:
 
 def test_font_size_with_unit_is_an_error(dashboard_workbook: Path) -> None:
     with pytest.raises(ToolFailure, match="9pt"):
-        _set_title(dashboard_workbook, title_text="T", font_size="9pt")
+        _modify(dashboard_workbook, title="T", title_font_size="9pt")
     assert _root(dashboard_workbook).find(".//worksheet/layout-options") is None
 
 
 def test_title_of_unknown_worksheet_is_an_error(dashboard_workbook: Path) -> None:
-    with pytest.raises(ToolFailure, match="^Worksheet 'Nope' not found.$"):
-        _set_title(dashboard_workbook, worksheet_name="Nope", title_text="T")
+    with pytest.raises(
+        ToolFailure, match="^Worksheet 'Nope' not found. Available: Sheet 1$"
+    ):
+        _modify(dashboard_workbook, worksheet_name="Nope", title="T")
 
 
 def test_hide_then_set_restores_card_and_zone(dashboard_workbook: Path) -> None:
-    _set_title(dashboard_workbook, title_text="", hide_title=True)
+    _modify(dashboard_workbook, title="", hide_title=True)
     root = _root(dashboard_workbook)
     assert _title_cards(root) == []
     zones = [z for z in root.iter("zone") if z.get("name") == "Sheet 1"]
     assert zones
     assert all(z.get("show-title") == "false" for z in zones)
 
-    _set_title(dashboard_workbook, title_text="Back")
+    _modify(dashboard_workbook, title="Back")
     root = _root(dashboard_workbook)
     assert len(_title_cards(root)) == 1
     assert all(
@@ -84,14 +82,6 @@ def test_hide_then_set_restores_card_and_zone(dashboard_workbook: Path) -> None:
         for z in root.iter("zone")
         if z.get("name") == "Sheet 1"
     )
-
-
-def _set_size(path: Path, **args: Any) -> str:
-    params = SetWorksheetSizeInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **args}
-    )
-    reply: str = asyncio.run(tableau_set_worksheet_size(params))
-    return reply
 
 
 def _view_size_attrs(root: etree._Element) -> list[str]:
@@ -105,7 +95,7 @@ def _view_size_attrs(root: etree._Element) -> list[str]:
 
 def test_fixed_size_is_an_error(dashboard_workbook: Path) -> None:
     with pytest.raises(ToolFailure, match="^A fixed worksheet size has no form"):
-        _set_size(dashboard_workbook, fit="fixed", width=800, height=600)
+        _modify(dashboard_workbook, fit="fixed")
     root = _root(dashboard_workbook)
     assert _view_size_attrs(root) == []
     assert root.find(".//window/viewpoint/zoom") is None
@@ -115,7 +105,7 @@ def test_fixed_size_is_an_error(dashboard_workbook: Path) -> None:
     ("args", "match"),
     [
         ({"fit": "huge"}, "^Invalid fit. Use: standard, fit-width"),
-        ({"worksheet_name": "Nope"}, "^Worksheet 'Nope' not found.$"),
+        ({"worksheet_name": "Nope"}, "^Worksheet 'Nope' not found. Available: "),
     ],
     ids=["unknown_fit", "unknown_worksheet"],
 )
@@ -123,19 +113,19 @@ def test_size_failure_is_an_error(
     dashboard_workbook: Path, args: dict[str, str], match: str
 ) -> None:
     with pytest.raises(ToolFailure, match=match):
-        _set_size(dashboard_workbook, **{"fit": "fit-width", **args})
+        _modify(dashboard_workbook, **{"fit": "fit-width", **args})
     assert _root(dashboard_workbook).find(".//window/viewpoint/zoom") is None
 
 
 def test_size_writes_nothing_to_view(dashboard_workbook: Path) -> None:
-    _set_size(dashboard_workbook, fit="fit-width")
+    _modify(dashboard_workbook, fit="fit-width")
     assert _view_size_attrs(_root(dashboard_workbook)) == []
 
 
 def test_standard_without_zoom_is_a_normal_reply(dashboard_workbook: Path) -> None:
     """Asking for the size the sheet already has is no failure: nothing changes."""
-    reply = _set_size(dashboard_workbook, fit="standard")
-    assert reply == "No change: worksheet 'Sheet 1' already has the standard size."
+    reply = _modify(dashboard_workbook, fit="standard")
+    assert reply == "No change: worksheet 'Sheet 1' already looks like this."
 
 
 def test_removing_the_only_worksheet_is_an_error(
@@ -144,13 +134,13 @@ def test_removing_the_only_worksheet_is_an_error(
     path = sheet_workbook(["Amount"], ["Region"])
     before = etree.tostring(_root(path))
     params = RemoveWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1"}
+        {"file_path": str(path), "worksheet_name": "Sheet 1"}
     )
     with pytest.raises(
         ToolFailure,
         match="^'Sheet 1' is the workbook's only worksheet; a workbook keeps at least one.$",
     ):
-        asyncio.run(tableau_remove_worksheet(params))
+        asyncio.run(remove_worksheet(params))
     assert etree.tostring(_root(path)) == before
 
 
@@ -159,66 +149,57 @@ def test_removing_an_unknown_worksheet_is_an_error(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     params = RemoveWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Nope"}
+        {"file_path": str(path), "worksheet_name": "Nope"}
     )
     with pytest.raises(
         ToolFailure, match="^Worksheet 'Nope' not found.\nAvailable: Sheet 1$"
     ):
-        asyncio.run(tableau_remove_worksheet(params))
+        asyncio.run(remove_worksheet(params))
 
 
 def test_renaming_an_unknown_worksheet_is_an_error(
     sheet_workbook: Callable[..., Path],
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
-    params = RenameWorksheetInput.model_validate(
-        {"filepath": str(path), "old_name": "Nope", "new_name": "Renamed"}
-    )
     with pytest.raises(
         ToolFailure, match="^Worksheet 'Nope' not found. Available: Sheet 1$"
     ):
-        asyncio.run(tableau_rename_worksheet(params))
+        _modify(path, worksheet_name="Nope", new_name="Renamed")
 
 
-def test_rename_strips_the_filepath(sheet_workbook: Callable[..., Path]) -> None:
+def test_rename_strips_the_file_path(sheet_workbook: Callable[..., Path]) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
-    params = RenameWorksheetInput.model_validate(
-        {"filepath": f" {path} ", "old_name": "Sheet 1", "new_name": "Renamed"}
+    params = ModifyWorksheetInput.model_validate(
+        {"file_path": f" {path} ", "worksheet_name": "Sheet 1", "new_name": "Renamed"}
     )
-    assert params.filepath == str(path)
+    assert params.file_path == str(path)
 
-    reply = asyncio.run(tableau_rename_worksheet(params))
-    assert reply.startswith("Renamed worksheet"), reply
+    reply = asyncio.run(modify_worksheet(params))
+    assert reply.startswith("Modified worksheet 'Sheet 1' → 'Renamed'."), reply
     names = [w.get("name") for w in _root(path).findall("./worksheets/worksheet")]
     assert names == ["Renamed"]
 
 
 @pytest.mark.parametrize(
-    ("tool", "model", "args"),
+    "args",
     [
-        pytest.param(
-            tableau_set_worksheet_size,
-            SetWorksheetSizeInput,
-            {"fit": "entire-view"},
-            id="size",
-        ),
-        pytest.param(
-            tableau_set_worksheet_title,
-            SetWorksheetTitleInput,
-            {"title_text": "T"},
-            id="title",
-        ),
+        pytest.param({"fit": "entire-view"}, id="size"),
+        pytest.param({"hidden": False}, id="tab"),
     ],
 )
 def test_new_window_is_visible(
     write_twb: Callable[[str], Path],
     run_tool: Callable[..., str],
-    tool: Any,
-    model: Any,
     args: dict[str, Any],
 ) -> None:
     path = write_twb(_no_sheet_2_window(BASE_TWB))
-    reply = run_tool(tool, model, filepath=str(path), worksheet_name="Sheet 2", **args)
+    reply = run_tool(
+        modify_worksheet,
+        ModifyWorksheetInput,
+        file_path=str(path),
+        worksheet_name="Sheet 2",
+        **args,
+    )
     assert not reply.startswith("Error"), reply
     windows = [
         w
@@ -231,8 +212,8 @@ def test_new_window_is_visible(
 
 def _sheet_names(path: Path) -> list[str]:
     """The worksheet names of the overview, ``(hidden)`` kept after a hidden one."""
-    params = DescribeWorkbookInput.model_validate({"filepath": str(path)})
-    reply: str = asyncio.run(tableau_describe_workbook(params))
+    params = DescribeWorkbookInput.model_validate({"file_path": str(path)})
+    reply: str = asyncio.run(describe_workbook(params))
     sheets = reply.split("\n\n")[-2]
     return [line.split(":", 1)[0] for line in sheets.splitlines()]
 

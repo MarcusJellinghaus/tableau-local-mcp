@@ -1,4 +1,4 @@
-"""Tests of tableau_save_workbook: the save replaces the workbook atomically, or leaves it as it was."""
+"""Tests of save_workbook: the save replaces the workbook atomically, or leaves it as it was."""
 
 import asyncio
 import os
@@ -19,16 +19,15 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state, twb_writer, workbook_io
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.workbook_io import _check_path
 
 
 def _add_field(path: Path, name: str, formula: str) -> str:
     result: str = asyncio.run(
-        calc_fields.tableau_add_calculated_field(
+        calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
-                filepath=str(path), field_name=name, formula=formula
+                file_path=str(path), field_name=name, formula=formula
             )
         )
     )
@@ -37,8 +36,8 @@ def _add_field(path: Path, name: str, formula: str) -> str:
 
 def _save(path: Path, backup: bool = True) -> str:
     result: str = asyncio.run(
-        workbook.tableau_save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=backup)
+        workbook.save_workbook(
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=backup)
         )
     )
     return result
@@ -46,7 +45,7 @@ def _save(path: Path, backup: bool = True) -> str:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.tableau_list_fields(DatasourceSelector(filepath=str(path)))
+        workbook.list_fields(workbook.ListFieldsInput(file_path=str(path)))
     )
     return result
 
@@ -436,5 +435,5 @@ def test_file_mode_is_kept(workbook_path: Path) -> None:
 def test_output_path_is_rejected() -> None:
     with pytest.raises(pydantic.ValidationError):
         workbook.SaveWorkbookInput.model_validate(
-            {"filepath": "sales.twb", "output_path": "other.twb"}
+            {"file_path": "sales.twb", "output_path": "other.twb"}
         )

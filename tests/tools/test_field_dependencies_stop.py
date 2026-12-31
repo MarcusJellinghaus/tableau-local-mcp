@@ -1,4 +1,4 @@
-"""Tests for the stopping point of tableau_get_field_dependencies."""
+"""Tests for the stopping point of list_field_dependencies."""
 
 import re
 from collections.abc import Callable
@@ -10,9 +10,9 @@ from tableau_local_mcp.tools import field_dependencies
 
 def _run(run_tool: Callable[..., str], path: Path, field: str) -> str:
     return run_tool(
-        field_dependencies.tableau_get_field_dependencies,
+        field_dependencies.list_field_dependencies,
         field_dependencies.FieldDependenciesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=field,
     )
 
@@ -64,7 +64,7 @@ def test_long_reply_ends_after_a_complete_datasource(
     reply = _run(run_tool, path, "Amount")
 
     *blocks, stop = reply.split("\n\n")
-    match = re.fullmatch(r"(\d+) of (\d+) shown, filter by datasource_name", stop)
+    match = re.fullmatch(r"(\d+) of (\d+) shown, filter by data_source_name", stop)
     assert match, stop
     assert 0 < int(match[1]) == len(blocks) < count, stop
     assert int(match[2]) == count, stop

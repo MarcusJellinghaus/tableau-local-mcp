@@ -1,4 +1,4 @@
-"""tableau_reorder_shelves resolves every field or changes nothing; shelf nesting; mark types."""
+"""modify_shelves resolves every field or changes nothing; shelf nesting; mark types."""
 
 import asyncio
 import re
@@ -14,24 +14,18 @@ from schema_cases.cases_worksheets import _no_sheet_2_window
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    modify_shelves,
+)
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
-    SetWorksheetTitleInput,
-    tableau_set_worksheet_title,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
     ModifyWorksheetInput,
-    ReorderShelvesInput,
-    SetMarkTypeInput,
-    SwapRowsColsInput,
-    tableau_modify_worksheet,
-    tableau_reorder_shelves,
-    tableau_set_mark_type,
-    tableau_swap_rows_cols,
+    modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -47,10 +41,10 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 
 def _reorder(path: Path, **shelves: list[str]) -> str:
-    params = ReorderShelvesInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **shelves}
+    params = ModifyShelvesInput.model_validate(
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **shelves}
     )
-    reply: str = asyncio.run(tableau_reorder_shelves(params))
+    reply: str = asyncio.run(modify_shelves(params))
     return reply
 
 
@@ -63,7 +57,7 @@ def _shelf_text(path: Path, shelf: str) -> str | None:
 
 def test_plain_name_resolves_to_qualified_ref(workbook: Path) -> None:
     reply = _reorder(workbook, rows=["Region"])
-    assert "Reordered shelves" in reply
+    assert "Modified shelves" in reply
     assert _shelf_text(workbook, "rows") == REGION
 
 
@@ -76,7 +70,7 @@ def test_two_fields_on_one_shelf_are_nested(workbook: Path) -> None:
     "shelves",
     [
         {"rows": ["X"]},
-        {"rows": ["Region"], "cols": ["X"]},
+        {"rows": ["Region"], "columns": ["X"]},
     ],
 )
 def test_unknown_field_is_an_error_and_changes_nothing(
@@ -90,7 +84,7 @@ def test_unknown_field_is_an_error_and_changes_nothing(
 
 def test_bracketed_plain_name_resolves(workbook: Path) -> None:
     reply = _reorder(workbook, rows=["[Region]"])
-    assert "Reordered shelves" in reply
+    assert "Modified shelves" in reply
     assert _shelf_text(workbook, "rows") == REGION
 
 
@@ -124,9 +118,13 @@ def test_unknown_bracketed_field_is_an_error_and_changes_nothing(
     assert _shelf_text(workbook, "cols") == REGION
 
 
-def test_reorder_without_shelves_is_an_error(workbook: Path) -> None:
+def test_modify_shelves_without_changes_is_an_error(workbook: Path) -> None:
     with pytest.raises(
-        ToolFailure, match="^No changes specified. Provide rows or cols.$"
+        ToolFailure,
+        match=(
+            "^No changes specified. Provide rows, columns, add_rows, add_columns,"
+            " swap or measure_values.$"
+        ),
     ):
         _reorder(workbook)
     assert _shelf_text(workbook, "rows") == AMOUNT
@@ -134,76 +132,62 @@ def test_reorder_without_shelves_is_an_error(workbook: Path) -> None:
 
 def test_modify_without_changes_is_an_error(workbook: Path) -> None:
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Sheet 1"}
+        {"file_path": str(workbook), "worksheet_name": "Sheet 1"}
     )
     with pytest.raises(
         ToolFailure,
         match=(
-            "^No changes specified. Provide mark_type, title, add_rows, add_cols,"
-            " clear_rows, clear_cols, measure_filter, or hidden.$"
+            "^No changes specified. Provide new_name, mark_type, fit, hidden, title,"
+            " hide_title or a title_font_\\* input.$"
         ),
     ):
-        asyncio.run(tableau_modify_worksheet(params))
+        asyncio.run(modify_worksheet(params))
 
 
-def test_modify_unknown_field_is_an_error_and_changes_nothing(workbook: Path) -> None:
-    params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Sheet 1", "add_rows": ["X"]}
-    )
+def test_add_rows_unknown_field_is_an_error_and_changes_nothing(
+    workbook: Path,
+) -> None:
     with pytest.raises(ToolFailure, match="^Field 'X' not found in datasource.$"):
-        asyncio.run(tableau_modify_worksheet(params))
+        _reorder(workbook, columns=[], add_rows=["X"])
     assert _shelf_text(workbook, "rows") == AMOUNT
-
-
-def test_modify_unknown_worksheet_lists_the_sheets(workbook: Path) -> None:
-    params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Nope", "mark_type": "Bar"}
-    )
-    with pytest.raises(
-        ToolFailure, match="^Worksheet 'Nope' not found.\nAvailable: Sheet 1$"
-    ):
-        asyncio.run(tableau_modify_worksheet(params))
+    assert _shelf_text(workbook, "cols") == REGION
 
 
 @pytest.mark.parametrize(
     ("tool", "model", "args"),
     [
-        (tableau_reorder_shelves, ReorderShelvesInput, {"rows": ["Region"]}),
-        (tableau_swap_rows_cols, SwapRowsColsInput, {}),
-        (tableau_set_mark_type, SetMarkTypeInput, {"mark_type": "Bar"}),
+        (modify_shelves, ModifyShelvesInput, {"rows": ["Region"]}),
+        (modify_shelves, ModifyShelvesInput, {"swap": True}),
+        (modify_worksheet, ModifyWorksheetInput, {"mark_type": "Bar"}),
+        (modify_worksheet, ModifyWorksheetInput, {"new_name": "Other"}),
     ],
-    ids=["reorder", "swap", "set_mark_type"],
+    ids=["rows", "swap", "mark_type", "new_name"],
 )
-def test_unknown_worksheet_is_an_error(
+def test_unknown_worksheet_lists_the_sheets(
     workbook: Path,
     tool: Callable[..., Coroutine[Any, Any, str]],
     model: type[BaseModel],
     args: dict[str, Any],
 ) -> None:
     params = model.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Nope", **args}
+        {"file_path": str(workbook), "worksheet_name": "Nope", **args}
     )
-    with pytest.raises(ToolFailure, match="^Worksheet 'Nope' not found.$"):
+    with pytest.raises(
+        ToolFailure, match="^Worksheet 'Nope' not found. Available: Sheet 1$"
+    ):
         asyncio.run(tool(params))
 
 
 def test_empty_rows_clear_the_shelf(workbook: Path) -> None:
     reply = _reorder(workbook, rows=[])
-    assert "Reordered shelves" in reply
+    assert "Modified shelves" in reply
     assert _shelf_text(workbook, "rows") is None
     assert _shelf_text(workbook, "cols") == REGION
 
 
 def test_add_rows_to_nested_shelf_nests_again(workbook: Path) -> None:
     _reorder(workbook, rows=["Amount", "Region"])
-    params = ModifyWorksheetInput.model_validate(
-        {
-            "filepath": str(workbook),
-            "worksheet_name": "Sheet 1",
-            "add_rows": ["Order Date"],
-        }
-    )
-    asyncio.run(tableau_modify_worksheet(params))
+    _reorder(workbook, add_rows=["Order Date"])
 
     assert _shelf_text(workbook, "rows") == f"(({AMOUNT} / {REGION}) / {ORDER_DATE})"
 
@@ -228,34 +212,22 @@ _EMPTY_PANES = re.sub(
 
 
 @pytest.mark.parametrize(
-    ("twb", "tool", "model"),
-    [
-        (_PANE_WITHOUT_MARK, tableau_modify_worksheet, ModifyWorksheetInput),
-        (_EMPTY_PANES, tableau_modify_worksheet, ModifyWorksheetInput),
-        (_PANE_WITHOUT_MARK, tableau_set_mark_type, SetMarkTypeInput),
-        (_EMPTY_PANES, tableau_set_mark_type, SetMarkTypeInput),
-    ],
-    ids=[
-        "modify-pane_without_mark",
-        "modify-empty_panes",
-        "set_mark_type-pane_without_mark",
-        "set_mark_type-empty_panes",
-    ],
+    "twb",
+    [_PANE_WITHOUT_MARK, _EMPTY_PANES],
+    ids=["pane_without_mark", "empty_panes"],
 )
 def test_mark_goes_after_the_pane_view(
     write_twb: Callable[[str], Path],
     schema_errors: Callable[[Path], list[str]],
     twb: str,
-    tool: Callable[..., Coroutine[Any, Any, str]],
-    model: type[BaseModel],
 ) -> None:
     """A pane without <mark> gets it after its <view>; an empty <panes> gets one pane."""
     assert twb != BASE_TWB
     path = write_twb(twb)
-    params = model.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "mark_type": "Bar"}
+    params = ModifyWorksheetInput.model_validate(
+        {"file_path": str(path), "worksheet_name": "Sheet 1", "mark_type": "Bar"}
     )
-    asyncio.run(tool(params))
+    asyncio.run(modify_worksheet(params))
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
     panes = root.findall(".//worksheet[@name='Sheet 1']/table/panes")
@@ -272,30 +244,22 @@ def test_set_mark_type_unknown_type_is_an_error_and_changes_nothing(
 ) -> None:
     tree = state.context.workbooks[_check_path(str(workbook))]
     before = etree.tostring(tree)
-    params = SetMarkTypeInput.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Sheet 1", "mark_type": "Blob"}
+    params = ModifyWorksheetInput.model_validate(
+        {"file_path": str(workbook), "worksheet_name": "Sheet 1", "mark_type": "Blob"}
     )
     with pytest.raises(ToolFailure, match="^Invalid mark type 'Blob'"):
-        asyncio.run(tableau_set_mark_type(params))
+        asyncio.run(modify_worksheet(params))
     assert etree.tostring(state.context.workbooks[_check_path(str(workbook))]) == before
 
 
-_NO_ANGLE = "The pie has no angle; add one with tableau_add_encoding (type 'angle')."
-
-
-@pytest.mark.parametrize(
-    ("tool", "model"),
-    [
-        (tableau_set_mark_type, SetMarkTypeInput),
-        (tableau_modify_worksheet, ModifyWorksheetInput),
-    ],
-    ids=["set_mark_type", "modify"],
+_NO_ANGLE = (
+    "The pie has no angle; add one with add_mark_property (mark_property 'angle')."
 )
+
+
 @pytest.mark.parametrize("with_angle", [False, True], ids=["no_angle", "angle"])
 def test_pie_notes_a_missing_angle(
     write_twb: Callable[[str], Path],
-    tool: Callable[..., Coroutine[Any, Any, str]],
-    model: type[BaseModel],
     with_angle: bool,
 ) -> None:
     """A Pie without <wedge-size> draws no slices; the reply says how to add one."""
@@ -303,20 +267,20 @@ def test_pie_notes_a_missing_angle(
     if with_angle:
         angle = AddEncodingInput.model_validate(
             {
-                "filepath": str(path),
+                "file_path": str(path),
                 "worksheet_name": "Sheet 1",
-                "encoding_type": "angle",
+                "mark_property": "angle",
                 "field_name": "Amount",
             }
         )
-        asyncio.run(tableau_add_encoding(angle))
-    params = model.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "mark_type": "Pie"}
+        asyncio.run(add_mark_property(angle))
+    params = ModifyWorksheetInput.model_validate(
+        {"file_path": str(path), "worksheet_name": "Sheet 1", "mark_type": "Pie"}
     )
-    reply = asyncio.run(tool(params))
+    reply = asyncio.run(modify_worksheet(params))
 
     assert reply.endswith(_NO_ANGLE) is not with_angle
-    assert ("tableau_add_encoding" in reply) is not with_angle
+    assert ("add_mark_property" in reply) is not with_angle
 
 
 def _sheet_1(path: Path) -> etree._Element:
@@ -350,9 +314,9 @@ def test_prefixed_ref_gets_its_own_dependency(
 ) -> None:
     """The column-instance is named as the shelf names the field, with its derivation."""
     path = write_twb(BASE_TWB)
-    reply = _reorder(path, cols=[ref])
+    reply = _reorder(path, columns=[ref])
 
-    assert "Reordered shelves" in reply, reply
+    assert "Modified shelves" in reply, reply
     assert _shelf_text(path, "cols") == ref
     instance = "[" + ref.rsplit("].[", 1)[1]
     matches = [
@@ -375,7 +339,7 @@ def test_unknown_prefix_is_an_error_and_changes_nothing(
     path = write_twb(BASE_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
     with pytest.raises(ToolFailure) as caught:
-        _reorder(path, cols=[field])
+        _reorder(path, columns=[field])
 
     assert str(caught.value).startswith(
         f"Field '{field}' has the unknown prefix 'foo'"
@@ -384,24 +348,24 @@ def test_unknown_prefix_is_an_error_and_changes_nothing(
 
 
 def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> None:
-    """A title set here undoes hide_title, as tableau_set_worksheet_title does."""
+    """A title given without hide_title undoes an earlier hide_title."""
     path = write_twb(BASE_TWB)
-    hide = SetWorksheetTitleInput.model_validate(
+    hide = ModifyWorksheetInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Sheet 1",
-            "title_text": "x",
+            "title": "x",
             "hide_title": True,
         }
     )
-    asyncio.run(tableau_set_worksheet_title(hide))
+    asyncio.run(modify_worksheet(hide))
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert root.xpath("//zone[@name='Sheet 1']/@show-title") == ["false"]
 
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "title": "Sales"}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", "title": "Sales"}
     )
-    asyncio.run(tableau_modify_worksheet(params))
+    asyncio.run(modify_worksheet(params))
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
     window = root.find("windows/window[@name='Sheet 1']")
@@ -415,9 +379,9 @@ def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> 
 
 def _set_hidden(path: Path, name: str, hidden: bool) -> str:
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": name, "hidden": hidden}
+        {"file_path": str(path), "worksheet_name": name, "hidden": hidden}
     )
-    reply: str = asyncio.run(tableau_modify_worksheet(params))
+    reply: str = asyncio.run(modify_worksheet(params))
     return reply
 
 
@@ -454,9 +418,9 @@ _FILTER_ZONE_ONLY = BASE_TWB.replace(
 
 def test_hide_then_show_restores_the_workbook(workbook: Path) -> None:
     create = CreateWorksheetInput.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Sheet 2", "rows": ["Region"]}
+        {"file_path": str(workbook), "worksheet_name": "Sheet 2", "rows": ["Region"]}
     )
-    assert "Created worksheet" in asyncio.run(tableau_create_worksheet(create))
+    assert "Created worksheet" in asyncio.run(create_worksheet(create))
     before = _cached_xml(workbook)
 
     _set_hidden(workbook, "Sheet 1", True)
@@ -488,8 +452,18 @@ def test_hiding_is_allowed_while_a_dashboard_is_visible(
     write_twb: Callable[[str], Path], sheet: str, note: bool
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = _set_hidden(path, sheet, True)
+    reply = _hide_shown(path, sheet)
     assert (_NO_DASHBOARD_NOTE in reply) is note, reply
+
+
+def _hide_shown(path: Path, name: str) -> str:
+    """Show the sheet's tab (BASE_TWB hides it), then hide it again.
+
+    Returns:
+        The reply of the hiding call.
+    """
+    _set_hidden(path, name, False)
+    return _set_hidden(path, name, True)
 
 
 def test_a_filter_card_on_a_dashboard_does_not_show_the_sheet(
@@ -497,7 +471,7 @@ def test_a_filter_card_on_a_dashboard_does_not_show_the_sheet(
 ) -> None:
     assert _FILTER_ZONE_ONLY != BASE_TWB
     path = write_twb(_FILTER_ZONE_ONLY)
-    reply = _set_hidden(path, "Sheet 1", True)
+    reply = _hide_shown(path, "Sheet 1")
     assert _NO_DASHBOARD_NOTE in reply, reply
 
 
@@ -506,7 +480,7 @@ def test_a_device_layout_does_not_show_the_sheet(
 ) -> None:
     assert _PHONE_LAYOUT_ONLY != BASE_TWB
     path = write_twb(_PHONE_LAYOUT_ONLY)
-    reply = _set_hidden(path, "Sheet 2", True)
+    reply = _hide_shown(path, "Sheet 2")
     assert _NO_DASHBOARD_NOTE in reply, reply
 
 

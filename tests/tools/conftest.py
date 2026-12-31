@@ -11,11 +11,11 @@ from sheet_name_clash import CLASH_TWB, WINDOW_ORDERS
 
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 
 
@@ -39,24 +39,24 @@ def action_workbook(sheet_workbook: Callable[..., Path]) -> Path:
     for name in ("Sheet 2", "Sheet 3", "Sheet 4"):
         params = CreateWorksheetInput.model_validate(
             {
-                "filepath": str(path),
+                "file_path": str(path),
                 "worksheet_name": name,
                 "rows": ["Amount"],
-                "cols": ["Region"],
+                "columns": ["Region"],
             }
         )
-        reply = asyncio.run(tableau_create_worksheet(params))
+        reply = asyncio.run(create_worksheet(params))
         assert "Created worksheet" in reply, reply
     dashboard = CreateDashboardInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": "Dash",
             "worksheets": [
                 {"worksheet_name": name} for name in ("Sheet 1", "Sheet 2", "Sheet 3")
             ],
         }
     )
-    asyncio.run(tableau_create_dashboard(dashboard))
+    asyncio.run(create_dashboard(dashboard))
     return path
 
 
@@ -66,12 +66,12 @@ def dashboard_workbook(sheet_workbook: Callable[..., Path]) -> Path:
     path = sheet_workbook(["Amount"], ["Region"])
     params = CreateDashboardInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": "D",
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }
     )
-    asyncio.run(tableau_create_dashboard(params))
+    asyncio.run(create_dashboard(params))
     return path
 
 

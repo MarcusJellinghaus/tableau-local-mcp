@@ -154,6 +154,34 @@ def _argument_count(flat: str, open_paren: int) -> int:
     return commas + 1
 
 
+def _is_table_calc_name(name: str) -> bool:
+    """Tell whether a function name is one of a table calculation.
+
+    Returns:
+        True for ``RUNNING_SUM`` or ``index``; False for ``SUM``.
+    """
+    upper = name.upper()
+    return upper in _TABLE_CALCS or upper.startswith(_TABLE_CALC_STARTS)
+
+
+def _calls_table_calc(formula: str) -> bool:
+    """Tell whether a formula calls a table calculation itself.
+
+    Strings, comments and references don't count; the fields a formula uses aren't
+    followed.
+
+    Returns:
+        True for a RUNNING_, WINDOW_, RANK, INDEX, … call; False otherwise, also for
+        a formula that cannot be read.
+    """
+    try:
+        pieces = _split_formula(formula)
+    except ToolFailure:
+        return False
+    code = "".join(text if kind == "code" else " " for kind, text in pieces)
+    return any(_is_table_calc_name(match.group(1)) for match in _CALL_RE.finditer(code))
+
+
 def _is_aggregating_call(name: str, flat: str, open_paren: int) -> bool:
     """Tell whether a call aggregates: an aggregate or table calc, but not MIN/MAX of several values.
 
@@ -165,8 +193,8 @@ def _is_aggregating_call(name: str, flat: str, open_paren: int) -> bool:
         return _argument_count(flat, open_paren) == 1
     return (
         upper in _AGGREGATES
-        or upper in _TABLE_CALCS
-        or upper.startswith(_TABLE_CALC_STARTS + _AGGREGATE_STARTS)
+        or _is_table_calc_name(upper)
+        or upper.startswith(_AGGREGATE_STARTS)
     )
 
 

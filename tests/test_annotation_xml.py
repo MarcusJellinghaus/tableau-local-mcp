@@ -58,10 +58,10 @@ def _corners(
     rows: str = "",
     cols: str = "",
     rows_position: Position | None = None,
-    cols_position: Position | None = None,
+    columns_position: Position | None = None,
 ) -> tuple[str, bool]:
     anno = etree.Element("annotation", {"class": "area"})
-    text = _add_corners(anno, _table(rows, cols), rows_position, cols_position)
+    text = _add_corners(anno, _table(rows, cols), rows_position, columns_position)
     return etree.tostring(anno, encoding="unicode"), text
 
 
@@ -159,7 +159,7 @@ def test_text_field_with_a_colon_in_its_name() -> None:
 
 def test_text_on_columns() -> None:
     """A text field on Columns gives the x-coord; Rows empty."""
-    xml, text = _corners(cols=PRODUCT, cols_position=["Gizmo"])
+    xml, text = _corners(cols=PRODUCT, columns_position=["Gizmo"])
 
     assert xml == _anno(
         _text("x-coord", PRODUCT, "Gizmo", 0),
@@ -176,7 +176,7 @@ def test_text_on_both_shelves() -> None:
         rows=PRODUCT,
         cols=REGION,
         rows_position=["Gizmo"],
-        cols_position=["East", "West"],
+        columns_position=["East", "West"],
     )
 
     assert xml == _anno(
@@ -193,7 +193,7 @@ def test_measure_on_columns_with_text_on_rows() -> None:
         rows=PRODUCT,
         cols=AMOUNT,
         rows_position=["Gizmo"],
-        cols_position=[500, 120],
+        columns_position=[500, 120],
     )
 
     assert xml == _anno(
@@ -211,7 +211,7 @@ def test_two_measures_scatter() -> None:
         rows=QUANTITY,
         cols=AMOUNT,
         rows_position=[1, 5],
-        cols_position=[100, 200],
+        columns_position=[100, 200],
     )
 
     assert xml == _anno(
@@ -238,7 +238,7 @@ def test_measure_on_rows_larger_on_top() -> None:
 
 def test_measure_given_as_text() -> None:
     """Numbers sent as text are read as numbers."""
-    xml, _ = _corners(cols=AMOUNT, cols_position=["120", "80.5"])
+    xml, _ = _corners(cols=AMOUNT, columns_position=["120", "80.5"])
 
     assert xml == _anno(
         _measure("x-coord", AMOUNT, "80.5"),
@@ -325,7 +325,7 @@ def test_missing_measure_position_names_shelf_and_field() -> None:
         _corners(cols=AMOUNT)
 
     assert str(err.value) == (
-        "Columns has 'Amount': give cols_position with two numbers of its axis."
+        "Columns has 'Amount': give columns_position with two numbers of its axis."
     )
 
 
@@ -338,22 +338,22 @@ def test_too_many_text_values_refused() -> None:
 def test_position_for_empty_shelf_refused() -> None:
     """A position for an empty shelf is refused."""
     with pytest.raises(ToolFailure) as err:
-        _corners(rows=PRODUCT, rows_position=["a"], cols_position=["x"])
+        _corners(rows=PRODUCT, rows_position=["a"], columns_position=["x"])
 
-    assert str(err.value) == "Columns is empty: leave cols_position out."
+    assert str(err.value) == "Columns is empty: leave columns_position out."
 
 
 def test_one_number_for_measure_refused() -> None:
     """A measure needs exactly two numbers."""
     with pytest.raises(ToolFailure, match="two numbers of its axis"):
-        _corners(cols=AMOUNT, cols_position=[120])
+        _corners(cols=AMOUNT, columns_position=[120])
 
 
 def test_non_number_for_measure_refused() -> None:
     """A text that is no number is refused for a measure axis."""
     with pytest.raises(ToolFailure) as err:
-        _corners(cols=AMOUNT, cols_position=["abc", 3])
+        _corners(cols=AMOUNT, columns_position=["abc", 3])
 
     assert str(err.value) == (
-        "cols_position for 'Amount' must be numbers of its axis, not 'abc'."
+        "columns_position for 'Amount' must be numbers of its axis, not 'abc'."
     )

@@ -1,4 +1,4 @@
-"""tableau_add_dashboard_filter with parameter_name: a parameter control on a dashboard."""
+"""add_dashboard_item, item_type 'parameter': a parameter control on a dashboard."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -12,18 +12,18 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
-from tableau_local_mcp.tools.parameters import AddParameterInput, tableau_add_parameter
+from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -61,10 +61,11 @@ def _column(path: Path) -> etree._Element:
 
 def _add(run_tool: RunTool, path: Path, dashboard: str, **fields: Any) -> str:
     return run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
-        filepath=str(path),
+        add_dashboard_item,
+        AddDashboardItemInput,
+        file_path=str(path),
         dashboard_name=dashboard,
+        item_type="parameter",
         **fields,
     )
 
@@ -82,41 +83,46 @@ def test_parameter_name_alone_adds_a_minimal_control(
     reply = _add(run_tool, path, "Dash", parameter_name="threshold")
 
     [zone] = _controls(path, "Dash")
-    assert reply.startswith(f"Added parameter control zone {zone.get('id')} to 'Dash'.")
+    assert reply.startswith(f"Added parameter control item {zone.get('id')} to 'Dash'.")
     assert sorted(zone.attrib) == ["h", "id", "param", "type-v2", "w", "x", "y"]
     assert zone.get("param") == _THRESHOLD
     assert len(zone) == 0
     _clean(path, schema_errors)
 
 
+_NEEDS = r"^item_type 'parameter' needs parameter_name\.$"
+
+
 @pytest.mark.parametrize(
-    "fields",
+    ("fields", "message"),
     [
         pytest.param(
-            {"parameter_name": "Threshold", "worksheet_name": "Sheet 1"}, id="sheet"
+            {"parameter_name": "Threshold", "worksheet_name": "Sheet 1"},
+            r"^item_type 'parameter' takes no worksheet_name; omit it\.$",
+            id="sheet",
         ),
         pytest.param(
-            {"parameter_name": "Threshold", "field_name": "Region"}, id="field"
+            {
+                "parameter_name": "Threshold",
+                "field_name": "Region",
+                "worksheet_name": "Sheet 1",
+            },
+            r"^item_type 'parameter' takes no field_name and worksheet_name;"
+            r" omit them\.$",
+            id="field_and_sheet",
         ),
-        pytest.param({"worksheet_name": "Sheet 1"}, id="sheet_without_field"),
-        pytest.param({"field_name": "Region"}, id="field_without_sheet"),
-        pytest.param({}, id="nothing"),
+        pytest.param({"worksheet_name": "Sheet 1"}, _NEEDS, id="sheet_alone"),
+        pytest.param({}, _NEEDS, id="nothing"),
     ],
 )
-def test_one_form_only(
-    write_twb: WriteTwb, run_tool: RunTool, fields: dict[str, str]
+def test_parameter_name_alone(
+    write_twb: WriteTwb, run_tool: RunTool, fields: dict[str, str], message: str
 ) -> None:
     path = write_twb(BASE_TWB)
     _parse_workbook(str(path))
     before = _cached(path)
 
-    with pytest.raises(
-        ToolFailure,
-        match=(
-            r"^Give parameter_name alone, or worksheet_name with field_name"
-            r" or with legend_type\.$"
-        ),
-    ):
+    with pytest.raises(ToolFailure, match=message):
         _add(run_tool, path, "Dash", **fields)
     assert _cached(path) == before
 
@@ -150,28 +156,28 @@ def test_control_in_a_column_keeps_its_own_height(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
         layout="vertical",
         show_title=False,
     )
     run_tool(
-        tableau_add_parameter,
+        add_parameter,
         AddParameterInput,
-        filepath=str(path),
-        param_name="Threshold",
-        datatype="integer",
+        file_path=str(path),
+        parameter_name="Threshold",
+        data_type="integer",
         current_value="5",
     )
     _add(
@@ -179,7 +185,7 @@ def test_control_in_a_column_keeps_its_own_height(
         path,
         "C",
         parameter_name="Threshold",
-        parent_zone_id=_column(path).get("id"),
+        container_id=_column(path).get("id"),
     )
 
     one, two, control = _column(path).findall("zone")

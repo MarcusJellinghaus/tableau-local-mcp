@@ -1,10 +1,10 @@
-"""MCP tools that create, modify, rename and remove dashboards."""
+"""MCP tools that create, modify and remove dashboards."""
 
 from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from tableau_local_mcp.action_xml import (
     _remove_dashboard_actions,
@@ -14,23 +14,26 @@ from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_build import Built, _build_layout
 from tableau_local_mcp.dashboard_fits import _add_viewpoint, _apply_fits
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
-from tableau_local_mcp.dashboard_sizing import _remove_zones, _resize_note, _sheets_in
+from tableau_local_mcp.dashboard_sizing import _resize_note
 from tableau_local_mcp.dashboard_xml import (
-    _SHEET_CONTROLS,
     _check_dashboard_size,
     _check_zone,
     _dashboard_size,
     _edge_notes,
-    _find_dashboard,
     _has_title_zone,
-    _place_zone,
+    _remove_layout_title,
     _set_fixed_size,
     _set_layout_title,
 )
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.sheet_lookup import _dashboard_named
 from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook_for_edit,
+    _store_workbook,
+    _tree_hash,
+)
 from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
 from tableau_local_mcp.xml_helpers import _check_sheet_name
 from tableau_local_mcp.xml_order import (
@@ -39,11 +42,10 @@ from tableau_local_mcp.xml_order import (
     _WORKBOOK_ORDER,
     _add_simple_id,
     _insert_in_order,
-    _zone_kind,
 )
 
 
-class DashboardZoneInput(BaseModel):
+class DashboardZoneInput(ToolInput):
     """Placement of one worksheet on the new dashboard."""
 
     worksheet_name: str = Field(..., description="Name of existing worksheet to place")
@@ -53,10 +55,10 @@ class DashboardZoneInput(BaseModel):
     h: int = Field(default=100000, description="Height, 1-100000")
 
 
-class CreateDashboardInput(BaseModel):
+class CreateDashboardInput(ToolInput):
     """Input for creating a dashboard."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Name for the new dashboard", min_length=1
     )
@@ -68,7 +70,7 @@ class CreateDashboardInput(BaseModel):
     )
     layout: str = Field(
         default="vertical",
-        description="Auto-layout mode: 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each zone)",
+        description="Auto-layout mode, one word (the node tree is modify_dashboard_layout's): 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each worksheet)",
     )
     title: str | None = Field(default=None, description="Dashboard title text")
     show_title: bool = Field(default=True, description="Show the dashboard title")
@@ -81,23 +83,22 @@ def _create_tree(layout: str, sheets: list[str], show_title: bool) -> dict[str, 
     the sheets then share the rest evenly.
 
     Returns:
-        The root node: a ``vert`` or ``horz`` container of the sheets, under a
-        ``vert`` container with the title when ``show_title`` is true.
+        The root node: a vertical or horizontal container of the sheets, under a
+        vertical container with the title when ``show_title`` is true.
     """
-    leaves = [{"type": "worksheet", "name": n} for n in sheets]
-    flow = "vert" if layout == "vertical" else "horz"
+    leaves = [{"type": "worksheet", "worksheet_name": n} for n in sheets]
+    flow = f"{layout}_container"
     if not show_title:
         return {"type": flow, "children": leaves}
-    if flow == "vert":
-        return {"type": "vert", "children": [{"type": "title"}, *leaves]}
+    if layout == "vertical":
+        return {"type": flow, "children": [{"type": "title"}, *leaves]}
     return {
-        "type": "vert",
-        "children": [{"type": "title"}, {"type": "horz", "children": leaves}],
+        "type": "vertical_container",
+        "children": [{"type": "title"}, {"type": flow, "children": leaves}],
     }
 
 
 @mcp.tool(
-    name="tableau_create_dashboard",
     description=(
         "Create a new dashboard with worksheet placements. "
         "Supports vertical stacking, horizontal side-by-side, or custom positioning. "
@@ -105,12 +106,12 @@ def _create_tree(layout: str, sheets: list[str], show_title: bool) -> dict[str, 
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
-    """Create a dashboard with worksheet zones.
+async def create_dashboard(params: CreateDashboardInput) -> str:
+    """Create a dashboard with worksheets.
 
     Returns:
-        A confirmation line, the zone lines of the new dashboard (as
-        tableau_describe_workbook shows them), then a line of notes, if any.
+        A confirmation line, the item lines of the new dashboard (as
+        describe_workbook shows them), then a line of notes, if any.
 
     Raises:
         ToolFailure: If the layout is unknown or a worksheet is not found; the message
@@ -124,7 +125,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     if layout == "custom":
         for i, wz in enumerate(params.worksheets):
             _check_zone(wz.x, wz.y, wz.w, wz.h, prefix=f"worksheets[{i}].")
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
 
@@ -259,222 +260,196 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         "", *built.notes, fit_note, title_note, _edge_notes(zones.iter("zone"))
     )
     zone_block = _format_zone_block(_read_dashboard(root, dash))
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     head = _reply(f"Created dashboard '{name}'.")
     return "\n".join(part for part in (head, zone_block, notes) if part)
 
 
 _TITLE_NOT_SHOWN = (
-    "Title set, but not shown: the dashboard has no title zone. Add one with"
-    ' tableau_add_dashboard_object (object_type "title"), with parent_zone_id to'
+    "Title set, but not shown: the dashboard has no title item. Add one with"
+    ' add_dashboard_item (item_type "title"), with container_id to'
     " place it in a container."
 )
 
 
-class ModifyDashboardInput(BaseModel):
-    """Input for changing a dashboard's size, title or zones."""
-
-    filepath: WorkbookPath
-    dashboard_name: str = Field(..., description="Name of the dashboard")
-    new_width: int | None = Field(
-        default=None, description="New fixed width in pixels, 1-2147483647"
-    )
-    new_height: int | None = Field(
-        default=None, description="New fixed height in pixels, 1-2147483647"
-    )
-    add_worksheet: str | None = Field(
-        default=None, description="Worksheet name to add to the dashboard"
-    )
-    add_ws_x: int = Field(default=0, description="X of added worksheet, 0-100000")
-    add_ws_y: int = Field(default=0, description="Y of added worksheet, 0-100000")
-    add_ws_w: int = Field(
-        default=100000, description="Width of added worksheet, 1-100000"
-    )
-    add_ws_h: int = Field(
-        default=50000, description="Height of added worksheet, 1-100000"
-    )
-    remove_zone_id: str | None = Field(
-        default=None, description="Zone ID to remove from dashboard"
-    )
-    title: str | None = Field(default=None, description="Set dashboard title text")
+_SIZE_TYPES = ("fixed", "automatic", "range")
+# Range input → <size> attribute
+_BOUNDS = {
+    "min_width": "minwidth",
+    "max_width": "maxwidth",
+    "min_height": "minheight",
+    "max_height": "maxheight",
+}
 
 
-@mcp.tool(
-    name="tableau_modify_dashboard",
-    description=(
-        "Modify an existing dashboard: resize, add/remove worksheet zones, "
-        "set title. Removing a sheet's last zone also removes its legends and "
-        "filter cards. Use zone IDs from tableau_describe_workbook."
-    ),
-    annotations=tool_labels(read_only=False, destructive=True, idempotent=False),
-)
-async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
-    """Resize a dashboard, add or remove a zone, or set its title.
+class ModifyDashboardInput(ToolInput):
+    """Input for changing a dashboard's name, title and size."""
+
+    # No str_strip_whitespace: sheet names keep their outer spaces; WorkbookPath strips the path.
+    file_path: WorkbookPath
+    dashboard_name: str = Field(
+        ..., description="Name of the dashboard to modify", min_length=1
+    )
+    new_name: str | None = Field(
+        default=None,
+        description="New name; window, preview and actions follow",
+        min_length=1,
+        max_length=200,
+    )
+    title: str | None = Field(
+        default=None,
+        description="Title text; '' deletes the dashboard's own title",
+    )
+    size_type: str | None = Field(
+        default=None,
+        description=(
+            "Size mode: 'fixed', 'automatic' or 'range'. Left out: fixed with width"
+            " or height, range with a min_* or max_* input"
+        ),
+    )
+    width: int | None = Field(
+        default=None, description="Width in pixels, 1-2147483647 (fixed)"
+    )
+    height: int | None = Field(
+        default=None, description="Height in pixels, 1-2147483647 (fixed)"
+    )
+    min_width: int | None = Field(
+        default=None,
+        description="Min width, 1-2147483647 (range, needs min_height too)",
+    )
+    max_width: int | None = Field(
+        default=None,
+        description="Max width, 1-2147483647 (range, needs max_height too)",
+    )
+    min_height: int | None = Field(
+        default=None,
+        description="Min height, 1-2147483647 (range, needs min_width too)",
+    )
+    max_height: int | None = Field(
+        default=None,
+        description="Max height, 1-2147483647 (range, needs max_width too)",
+    )
+
+
+def _given_bounds(params: ModifyDashboardInput) -> dict[str, int]:
+    """The range inputs the call gives.
 
     Returns:
-        One line: the new zone's id, a removed container's inner zones, the
-        resulting size, and notes on the title and on a zone over the edge.
+        Input name → value, in the order of ``_BOUNDS``.
+    """
+    values = {
+        "min_width": params.min_width,
+        "max_width": params.max_width,
+        "min_height": params.min_height,
+        "max_height": params.max_height,
+    }
+    return {name: value for name, value in values.items() if value is not None}
+
+
+def _size_type(params: ModifyDashboardInput) -> str | None:
+    """The size mode the call asks for, with the size inputs checked against it.
+
+    Without ``size_type``, ``width`` or ``height`` mean fixed and a minimum or
+    maximum means range. An input counts as given only when its value is not None.
+
+    Returns:
+        ``fixed``, ``automatic`` or ``range``; None when the call leaves the size.
 
     Raises:
-        ToolFailure: If the dashboard, worksheet or zone is not found, or no change is
-            given; the message says why.
+        ToolFailure: If ``size_type`` is unknown, or an input doesn't fit the mode.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
+    fixed = params.width is not None or params.height is not None
+    bounds = list(_given_bounds(params))
+    if params.size_type is None:
+        kind = "fixed" if fixed else "range" if bounds else None
+    else:
+        kind = params.size_type.lower()
+        if kind not in _SIZE_TYPES:
+            raise ToolFailure("size_type must be 'fixed', 'automatic' or 'range'.")
+    if fixed and kind != "fixed":
+        raise ToolFailure(f"width and height are for a fixed size, not {kind}.")
+    if bounds and kind != "range":
+        raise ToolFailure(f"{bounds[0]} is for a range size, not {kind}.")
+    return kind
 
-    db = _find_dashboard(root, params.dashboard_name)
-    if db is None:
-        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
-    changed = False
-    added = removed_note = size_note = title_note = edge_note = ""
+def _apply_range(size: etree._Element, params: ModifyDashboardInput) -> None:
+    """Write a range size; bounds left out keep their value on a range dashboard.
 
-    # Resize: a new size is always fixed
-    if params.new_width is not None or params.new_height is not None:
-        _check_dashboard_size("new_width", params.new_width)
-        _check_dashboard_size("new_height", params.new_height)
-        width, height = _set_fixed_size(
-            _dashboard_size(db), params.new_width, params.new_height
-        )
-        size_note = f"Size fixed {width}×{height}."
-        changed = True
-
-    # Add worksheet
-    if params.add_worksheet:
-        # Verify worksheet exists
-        ws_found = False
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.add_worksheet:
-                ws_found = True
-                break
-        if not ws_found:
-            raise ToolFailure(f"Worksheet '{params.add_worksheet}' not found.")
-
-        _check_zone(
-            params.add_ws_x,
-            params.add_ws_y,
-            params.add_ws_w,
-            params.add_ws_h,
-            prefix="add_ws_",
-        )
-        box = (params.add_ws_x, params.add_ws_y, params.add_ws_w, params.add_ws_h)
-        zone, place_notes = _place_zone(
-            root, db, {"name": params.add_worksheet}, box, None, set()
-        )
-        _apply_hidden_titles(root, [zone])
-        edge_note = _reply("", *place_notes)
-        _add_viewpoint(root, params.dashboard_name, params.add_worksheet)
-        added = f"Added zone {zone.get('id')}."
-        changed = True
-
-    # Remove zone: only the dashboard's own zones, not those of its devicelayouts
-    if params.remove_zone_id:
-        own_zones = db.find("zones")
-        candidates = list(own_zones.iter("zone")) if own_zones is not None else []
-        target = next(
-            (z for z in candidates if z.get("id") == params.remove_zone_id), None
-        )
-        if target is None or own_zones is None:
+    Raises:
+        ToolFailure: If a bound is out of range, no bound results, a minimum or
+            maximum is half (a width without its height, or the reverse) or a
+            minimum is above its maximum.
+    """
+    given = _given_bounds(params)
+    for name, value in given.items():
+        _check_dashboard_size(name, value)
+    bounds: dict[str, int] = {}
+    if size.get("sizing-mode") == "range":
+        bounds = {
+            key: int(old)
+            for key in _BOUNDS.values()
+            if (old := size.get(key, "")).isdigit()
+        }
+    bounds |= {_BOUNDS[name]: value for name, value in given.items()}
+    if not bounds:
+        raise ToolFailure(f"range needs at least one of {', '.join(_BOUNDS)}.")
+    # Half a bound makes Tableau fail to show the dashboard.
+    for a, b in (("min_width", "min_height"), ("max_width", "max_height")):
+        missing = [name for name in (a, b) if _BOUNDS[name] not in bounds]
+        if len(missing) == 1:
             raise ToolFailure(
-                f"Zone '{params.remove_zone_id}' not found "
-                f"in dashboard '{params.dashboard_name}'."
+                f"range needs {a} and {b} together; {missing[0]} is missing."
             )
-        # Judged after any add of this call: the add only adds
-        before = set(_sheets_in(own_zones))
-        inside = _count(len(list(target.iter("zone"))) - 1, "zone")
-        if inside:
-            removed_note = (
-                f"Removed zone {params.remove_zone_id} and {inside} inside it."
-            )
-        notes = _remove_zones([target])
-        # Tableau never shows a legend or filter card whose sheet left the board
-        lost = before - set(_sheets_in(own_zones))
-        controls = [
-            z
-            for z in own_zones.iter("zone")
-            if z.get("name") in lost and _zone_kind(z) in _SHEET_CONTROLS
-        ]
-        notes += _remove_zones(controls)
-        controls_note = ""
-        if controls:
-            legends = sum(1 for z in controls if _zone_kind(z) != "filter")
-            counts = (
-                _count(legends, "legend"),
-                _count(len(controls) - legends, "filter card"),
-            )
-            sheets = dict.fromkeys(f"'{z.get('name')}'" for z in controls)
-            controls_note = (
-                f"Also removed {' and '.join(c for c in counts if c)}"
-                f" of {', '.join(sheets)}, which left the dashboard."
-            )
-        removed_note = _reply(removed_note, controls_note, *dict.fromkeys(notes))
-        changed = True
-
-    # Title
-    if params.title is not None:
-        _set_layout_title(db, params.title)
-        if params.title and not _has_title_zone(db):
-            title_note = _TITLE_NOT_SHOWN
-        changed = True
-
-    if not changed:
-        raise ToolFailure("No changes specified.")
-    if size_note:
-        # Counted after the removal, which may take a fixed zone with it
-        size_note = _reply(size_note, _resize_note(db))
-
-    _store_workbook(params.filepath, tree)
-    return _reply(
-        f"Modified dashboard '{db.get('name', params.dashboard_name)}'.",
-        added,
-        removed_note,
-        size_note,
-        title_note,
-        edge_note,
-    )
+    for lo, hi in (("minwidth", "maxwidth"), ("minheight", "maxheight")):
+        if lo in bounds and hi in bounds and bounds[lo] > bounds[hi]:
+            raise ToolFailure(f"{lo} must not exceed {hi}.")
+    # Set in place, so an equal range leaves the XML as it is. Bounds not in the
+    # range are dropped so no old fixed value lingers.
+    for key in _BOUNDS.values():
+        if key in bounds:
+            size.set(key, str(bounds[key]))
+        elif key in size.attrib:
+            del size.attrib[key]
+    size.set("sizing-mode", "range")
 
 
-class RenameDashboardInput(BaseModel):
-    """Input for renaming a dashboard."""
+def _apply_size(db: etree._Element, params: ModifyDashboardInput, kind: str) -> str:
+    """Write the dashboard's size in the mode ``kind``.
 
-    filepath: WorkbookPath
-    old_name: str = Field(..., description="Current dashboard name")
-    new_name: str = Field(..., description="New dashboard name")
-
-
-@mcp.tool(
-    name="tableau_rename_dashboard",
-    description="Rename a dashboard and update its window, preview image and actions.",
-    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
-)
-async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
-    """Rename a dashboard and its window, preview image and actions.
+    The size checks and ``_apply_range`` refuse bad values with their ToolFailure.
 
     Returns:
-        One line naming what was updated besides the dashboard, or ``No change:``
-        when the dashboard already has the new name.
-
-    Raises:
-        ToolFailure: If the dashboard is not found; the message says why.
+        The reply sentence; a fixed size with both sides, since a side not given
+        keeps its value.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
+    size = _dashboard_size(db)
+    if kind == "fixed":
+        _check_dashboard_size("width", params.width)
+        _check_dashboard_size("height", params.height)
+        width, height = _set_fixed_size(size, params.width, params.height)
+        return f"Size fixed {width}×{height}."
+    if kind == "range":
+        _apply_range(size, params)
+    else:
+        for key in _BOUNDS.values():
+            if key in size.attrib:
+                del size.attrib[key]
+        size.set("sizing-mode", "automatic")
+    return f"Size {kind}."
 
-    target = _find_dashboard(root, params.old_name)
-    if target is None:
-        raise ToolFailure(f"Dashboard '{params.old_name}' not found.")
-    old = params.old_name
 
-    # The target is skipped, so a case variant of its own name stays allowed.
-    new_name = _check_sheet_name(root, params.new_name, own=target)
+def _rename_board(root: etree._Element, db: etree._Element, new_name: str) -> str:
+    """Rename the dashboard with its window, preview image and actions.
 
-    if new_name == old:
-        return _reply(f"No change: dashboard '{old}' already has this name.")
-
+    Returns:
+        The note naming what was updated besides the dashboard.
+    """
+    old = db.get("name", "")
     # While the dashboard still has its old name: a worksheet of that name
     # keeps the old previews
     preview = _rename_thumbnails(root, old, new_name)
-    target.set("name", new_name)
+    db.set("name", new_name)
 
     # A worksheet may share the name; its window has class "worksheet".
     window = False
@@ -485,30 +460,83 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
 
     actions = _rename_dashboard_refs(root, old, new_name)
 
-    _store_workbook(params.filepath, tree)
     items = ["window" if window else "", "preview image" if preview else ""]
-    return _reply(
-        f"Renamed dashboard '{old}' → '{new_name}'.",
-        _also("updated", [*items, _count(actions, "action")]),
-    )
+    return _also("updated", [*items, _count(actions, "action")])
 
 
-class RemoveDashboardInput(BaseModel):
+@mcp.tool(
+    description=(
+        "Change a dashboard's name, title or size (fixed, automatic or range)."
+        " Only the inputs given change."
+    ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
+)
+async def modify_dashboard(params: ModifyDashboardInput) -> str:
+    """Change a dashboard's size, title and name, in that order.
+
+    Returns:
+        ``Modified dashboard '<name>'.`` (``'<old>' → '<new>'`` after a rename) with
+        the resulting size and notes, or ``No change:`` when the workbook would stay
+        the same; nothing is stored then.
+
+    Raises:
+        ToolFailure: If no change is given, the dashboard is not found, the new name
+            is taken, or the size inputs don't fit together; the message says why.
+    """
+    changes = params.model_dump(exclude={"file_path", "dashboard_name"})
+    if all(value is None for value in changes.values()):
+        raise ToolFailure(
+            "No changes specified. Provide new_name, title, size_type, width, height"
+            " or a min_* or max_* input."
+        )
+    tree = _parse_workbook_for_edit(params.file_path)
+    root = tree.getroot()
+
+    db = _dashboard_named(root, params.dashboard_name)
+    name = db.get("name", "")
+    kind = _size_type(params)
+    new_name = name
+    if params.new_name is not None:
+        # The dashboard is skipped, so a case variant of its own name stays allowed.
+        new_name = _check_sheet_name(root, params.new_name, own=db)
+
+    before = _tree_hash(tree)
+    notes: list[str] = []
+    if kind is not None:
+        notes += [_apply_size(db, params, kind), _resize_note(db)]
+    if params.title is not None and not params.title.strip():
+        _remove_layout_title(db)
+    elif params.title is not None:
+        _set_layout_title(db, params.title)
+        if not _has_title_zone(db):
+            notes.append(_TITLE_NOT_SHOWN)
+    head = f"Modified dashboard '{name}'."
+    # Last: the steps above name the dashboard by its old name
+    if new_name != name:
+        notes.append(_rename_board(root, db, new_name))
+        head = f"Modified dashboard '{name}' → '{new_name}'."
+
+    if _tree_hash(tree) == before:
+        return _reply(f"No change: dashboard '{name}' already looks like this.")
+    _store_workbook(params.file_path, tree)
+    return _reply(head, *notes)
+
+
+class RemoveDashboardInput(ToolInput):
     """Input for removing a dashboard."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard to remove")
 
 
 @mcp.tool(
-    name="tableau_remove_dashboard",
     description=(
         "Remove a dashboard with its window, device layouts, preview image"
         " and the actions that name it."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
+async def remove_dashboard(params: RemoveDashboardInput) -> str:
     """Remove a dashboard with its window, preview image and actions.
 
     Returns:
@@ -517,7 +545,7 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
     Raises:
         ToolFailure: If the dashboard is not found; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     # Remove dashboard element
@@ -554,7 +582,7 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
     actions = _remove_dashboard_actions(root, params.dashboard_name)
     preview = bool(_remove_thumbnails(root, [params.dashboard_name]))
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     items = ["window" if window else "", _count(actions, "action")]
     return _reply(
         f"Removed dashboard '{params.dashboard_name}'.",

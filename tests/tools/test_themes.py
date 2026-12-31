@@ -1,4 +1,4 @@
-"""tableau_apply_theme: checks every name first, changes nothing without settings."""
+"""modify_workbook_format: checks every name first, changes nothing without settings."""
 
 import asyncio
 import copy
@@ -14,10 +14,10 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
-from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
-from tableau_local_mcp.tools.themes import ApplyThemeInput, tableau_apply_theme
+from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
+from tableau_local_mcp.tools.themes import ApplyThemeInput, modify_workbook_format
 from tableau_local_mcp.workbook_io import _check_path
 
 
@@ -28,23 +28,21 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 
 def _apply(path: Path, **kwargs: Any) -> str:
-    params = ApplyThemeInput.model_validate(
-        {"filepath": str(path), "theme_name": "Test", **kwargs}
-    )
-    reply: str = asyncio.run(tableau_apply_theme(params))
+    params = ApplyThemeInput.model_validate({"file_path": str(path), **kwargs})
+    reply: str = asyncio.run(modify_workbook_format(params))
     return reply
 
 
 def _dashboard(path: Path, name: str, title: str | None = None) -> etree._Element:
     params = CreateDashboardInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": name,
             "worksheets": [{"worksheet_name": "Sheet 1"}],
             "title": title,
         }
     )
-    asyncio.run(tableau_create_dashboard(params))
+    asyncio.run(create_dashboard(params))
     return _find_dashboard(path, name)
 
 
@@ -126,7 +124,7 @@ def _bands(colour: str) -> list[tuple[str, dict[str, str]]]:
             _bands("#222222"),
             id="row-band-without-background",
         ),
-        pytest.param({"text_color": "#FFFFFF"}, [], id="neither"),
+        pytest.param({"font_color": "#FFFFFF"}, [], id="neither"),
     ],
 )
 def test_row_bands(
@@ -153,13 +151,13 @@ def test_background_goes_to_table_pane_header_and_cell(workbook: Path) -> None:
 def test_hide_gridlines_keeps_a_scoped_gridline_pair(workbook: Path) -> None:
     params = SetAxisInput.model_validate(
         {
-            "filepath": str(workbook),
+            "file_path": str(workbook),
             "worksheet_name": "Sheet 1",
             "field_name": "Amount",
             "hide_gridlines": True,
         }
     )
-    asyncio.run(tableau_set_axis(params))
+    asyncio.run(modify_axis(params))
     _apply(workbook, hide_gridlines=True)
     rule = _root(workbook).find(
         ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='gridline']"
@@ -176,14 +174,14 @@ def test_hide_gridlines_keeps_a_scoped_gridline_pair(workbook: Path) -> None:
 def test_text_colour_without_header_colour_colours_headers_and_titles(
     workbook: Path,
 ) -> None:
-    _apply(workbook, text_color="#CCCCCC")
+    _apply(workbook, font_color="#CCCCCC")
     colours = _sheet_formats(workbook, "color")
     assert colours["header"] == ["#CCCCCC"]
     assert colours["title"] == ["#CCCCCC"]
 
 
 def test_header_colour_wins_over_text_colour(workbook: Path) -> None:
-    _apply(workbook, text_color="#CCCCCC", header_font_color="#FFFFFF")
+    _apply(workbook, font_color="#CCCCCC", header_font_color="#FFFFFF")
     colours = _sheet_formats(workbook, "color")
     assert colours["header"] == ["#FFFFFF"]
     assert colours["title"] == ["#FFFFFF"]
@@ -237,9 +235,9 @@ def _title_rule(dash: etree._Element) -> bytes | None:
 @pytest.mark.parametrize(
     ("kwargs", "expected"),
     [
-        pytest.param({"text_color": "#ffffff"}, _WHITE_TITLE, id="text-colour"),
+        pytest.param({"font_color": "#ffffff"}, _WHITE_TITLE, id="text-colour"),
         pytest.param(
-            {"text_color": "#cccccc", "header_font_color": "#ffffff"},
+            {"font_color": "#cccccc", "header_font_color": "#ffffff"},
             _WHITE_TITLE,
             id="header-before-text",
         ),
@@ -258,16 +256,16 @@ def test_dashboard_title_colour(
     assert _title_rule(_find_dashboard(workbook, "Dash")) == expected
 
 
-def test_second_call_without_text_colour_removes_title_colour(workbook: Path) -> None:
+def test_second_call_without_text_colour_keeps_title_colour(workbook: Path) -> None:
     _dashboard(workbook, "Dash")
     _apply(
         workbook,
         dashboard_name="Dash",
         dashboard_background_color="#0b5345",
-        text_color="#ffffff",
+        font_color="#ffffff",
     )
     _apply(workbook, dashboard_name="Dash", dashboard_background_color="#0b5345")
-    assert _title_rule(_find_dashboard(workbook, "Dash")) is None
+    assert _title_rule(_find_dashboard(workbook, "Dash")) == _WHITE_TITLE
 
 
 def test_without_dashboard_background_title_is_untouched(workbook: Path) -> None:
@@ -276,13 +274,13 @@ def test_without_dashboard_background_title_is_untouched(workbook: Path) -> None
         workbook,
         dashboard_name="Dash",
         dashboard_background_color="#0b5345",
-        text_color="#ffffff",
+        font_color="#ffffff",
     )
     _apply(
         workbook,
         dashboard_name="Dash",
         background_color="#111111",
-        text_color="#000000",
+        font_color="#000000",
     )
     assert _title_rule(_find_dashboard(workbook, "Dash")) == _WHITE_TITLE
 
@@ -296,7 +294,7 @@ def test_title_runs_keep_their_colour(workbook: Path) -> None:
         workbook,
         dashboard_name="Dash",
         dashboard_background_color="#0b5345",
-        text_color="#ffffff",
+        font_color="#ffffff",
     )
     dash = _find_dashboard(workbook, "Dash")
     run = dash.find("layout-options/title/formatted-text/run")
@@ -346,7 +344,7 @@ def test_dashboard_without_colour_gets_no_style(workbook: Path) -> None:
     style = dash.find("style")
     if style is not None:
         dash.remove(style)
-    _apply(workbook, dashboard_name="Dash", font_family="Inter")
+    _apply(workbook, dashboard_name="Dash", font_name="Inter")
     assert _find_dashboard(workbook, "Dash").find("style") is None
 
 
@@ -361,7 +359,7 @@ def test_no_settings_is_an_error_and_changes_nothing(workbook: Path) -> None:
 
 
 def test_header_font_alone_is_a_setting(workbook: Path) -> None:
-    _apply(workbook, header_font_family="Inter")
+    _apply(workbook, header_font_name="Inter")
     ws = _root(workbook).find(".//worksheet[@name='Sheet 1']")
     assert ws is not None
     assert (
@@ -416,7 +414,7 @@ def test_errors_change_nothing(
         pytest.param({"mark_color": "zz"}, "zz", id="mark-not-hex"),
     ],
 )
-def test_invalid_colour_is_an_error_and_purges_nothing(
+def test_invalid_colour_is_an_error_and_changes_nothing(
     workbook: Path, kwargs: dict[str, Any], value: str
 ) -> None:
     _apply(workbook, background_color="#111111")
@@ -451,11 +449,12 @@ def test_dashboard_name_alone_is_no_theme_property(workbook: Path) -> None:
     assert _dump(workbook) == before
 
 
-def test_dashboard_colour_alone_purges_sheet_backgrounds(workbook: Path) -> None:
+def test_dashboard_colour_alone_keeps_sheet_backgrounds(workbook: Path) -> None:
     _dashboard(workbook, "Dash")
     _apply(workbook, background_color="#111111")
+    before = _sheet_formats(workbook, "background-color")
     _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
-    assert _sheet_backgrounds(workbook) == []
+    assert _sheet_formats(workbook, "background-color") == before
     assert _dashboard_colour(_find_dashboard(workbook, "Dash")) == "#222222"
 
 
@@ -503,7 +502,7 @@ def test_mark_palette_names_sheets_without_color_encoding(
     path = write_twb(BASE_TWB)
     reply = _apply(path, mark_palette="tableau10_0")
     assert reply == (
-        "Applied theme to 2 worksheets. Sheets without a color encoding: Sheet 2."
+        "Applied theme to 2 worksheets. Sheets without a field on Color: Sheet 2."
     )
     root = _root(path)
     assert (
@@ -547,7 +546,7 @@ def test_mark_palette_alone_without_color_encoding_is_an_error(
     before = _dump(path)
     with pytest.raises(
         ToolFailure,
-        match=r"^No targeted worksheet has a color encoding for mark_palette\.$",
+        match=r"^No targeted worksheet has a field on Color for mark_palette\.$",
     ):
         _apply(path, mark_palette="tableau10_0", worksheet_names=["Sheet 2"])
     assert _dump(path) == before

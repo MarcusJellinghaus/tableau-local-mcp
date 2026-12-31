@@ -8,19 +8,17 @@ from lxml import etree
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    modify_shelves,
+)
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
-    tableau_create_combo_chart,
+    create_combo_chart,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    ReorderShelvesInput,
-    tableau_modify_worksheet,
-    tableau_reorder_shelves,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -36,16 +34,16 @@ def _shelf(path: Path, sheet: str, tag: str) -> str | None:
     return root.findtext(f".//worksheet[@name='{sheet}']/table/{tag}")
 
 
-@pytest.mark.parametrize("tag", ["rows", "cols"])
+@pytest.mark.parametrize(("shelf", "tag"), [("rows", "rows"), ("columns", "cols")])
 def test_create_joins_measures_after_a_dimension(
-    write_twb: Callable[[str], Path], run_tool: RunTool, tag: str
+    write_twb: Callable[[str], Path], run_tool: RunTool, shelf: str, tag: str
 ) -> None:
     path = write_twb(BASE_TWB)
-    fields = {tag: ["Region", "Amount", "Profit Ratio"]}
+    fields = {shelf: ["Region", "Amount", "Profit Ratio"]}
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         **fields,
     )
@@ -76,23 +74,23 @@ def test_create_joins_only_fields_with_an_axis(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=rows,
     )
     assert _shelf(path, "New", "rows") == expected
 
 
-def test_reorder_joins_a_numeric_parameter_to_a_measure(
+def test_rows_join_a_numeric_parameter_to_a_measure(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_reorder_shelves,
-        ReorderShelvesInput,
-        filepath=str(path),
+        modify_shelves,
+        ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Sheet 1",
         rows=["Amount", "[Parameters].[Threshold]"],
     )
@@ -106,9 +104,9 @@ def test_combo_nests_continuous_dates_on_columns(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_create_combo_chart,
+        create_combo_chart,
         CreateComboChartInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Combo",
         dimensions=["tmn:Order Date:qk", "tyr:Order Date:qk"],
         measure_1="Amount",
@@ -124,9 +122,9 @@ _OD = "[federated.sales].[none:Order Date:ok]"
 
 def _modify(path: Path, run_tool: RunTool, **args: object) -> None:
     run_tool(
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
-        filepath=str(path),
+        modify_shelves,
+        ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Sheet 2",
         **args,
     )
@@ -162,9 +160,18 @@ def test_modify_joins_measures_to_the_end_of_the_shelf(
     assert _shelf(path, "Sheet 2", "rows") == expected
 
 
-def test_modify_joins_measures_on_a_cleared_shelf(
+def test_modify_joins_measures_on_a_replaced_shelf(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    _modify(path, run_tool, clear_cols=True, add_cols=["Amount", "Profit Ratio"])
+    _modify(path, run_tool, columns=["Amount", "Profit Ratio"])
+    assert _shelf(path, "Sheet 2", "cols") == f"({_AMOUNT} + {_RATIO})"
+
+
+def test_add_columns_joins_measures_on_an_empty_shelf(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _modify(path, run_tool, columns=[])
+    _modify(path, run_tool, add_columns=["Amount", "Profit Ratio"])
     assert _shelf(path, "Sheet 2", "cols") == f"({_AMOUNT} + {_RATIO})"

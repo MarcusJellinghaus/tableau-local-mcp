@@ -17,22 +17,22 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.actions import (
     AddActionInput,
     ListActionsInput,
-    tableau_add_action,
-    tableau_list_actions,
+    add_action,
+    list_actions,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
+    ModifyDashboardInput,
     RemoveDashboardInput,
-    RenameDashboardInput,
-    tableau_create_dashboard,
-    tableau_remove_dashboard,
-    tableau_rename_dashboard,
+    create_dashboard,
+    modify_dashboard,
+    remove_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
+    ModifyWorksheetInput,
     RemoveWorksheetInput,
-    RenameWorksheetInput,
-    tableau_remove_worksheet,
-    tableau_rename_worksheet,
+    modify_worksheet,
+    remove_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 from tableau_local_mcp.xml_order import (
@@ -87,7 +87,7 @@ def _insert(
 
 def _add(path: Path, **kwargs: Any) -> None:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": "A",
         "action_type": "filter",
@@ -95,23 +95,23 @@ def _add(path: Path, **kwargs: Any) -> None:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
+    asyncio.run(add_action(AddActionInput.model_validate(fields)))
 
 
 def _rename(path: Path, old: str, new: str) -> str:
-    params = RenameDashboardInput.model_validate(
-        {"filepath": str(path), "old_name": old, "new_name": new}
+    params = ModifyDashboardInput.model_validate(
+        {"file_path": str(path), "dashboard_name": old, "new_name": new}
     )
-    reply: str = asyncio.run(tableau_rename_dashboard(params))
-    assert reply.startswith("Renamed dashboard"), reply
+    reply: str = asyncio.run(modify_dashboard(params))
+    assert reply.startswith(f"Modified dashboard '{old}' → '{new}'."), reply
     return reply
 
 
 def _remove(path: Path, name: str) -> str:
     params = RemoveDashboardInput.model_validate(
-        {"filepath": str(path), "dashboard_name": name}
+        {"file_path": str(path), "dashboard_name": name}
     )
-    reply: str = asyncio.run(tableau_remove_dashboard(params))
+    reply: str = asyncio.run(remove_dashboard(params))
     assert reply.startswith("Removed dashboard"), reply
     return reply
 
@@ -289,18 +289,18 @@ def test_datasource_actions_are_untouched(action_workbook: Path) -> None:
 
 
 def _rename_ws(path: Path, old: str, new: str) -> str:
-    params = RenameWorksheetInput.model_validate(
-        {"filepath": str(path), "old_name": old, "new_name": new}
+    params = ModifyWorksheetInput.model_validate(
+        {"file_path": str(path), "worksheet_name": old, "new_name": new}
     )
-    reply: str = asyncio.run(tableau_rename_worksheet(params))
+    reply: str = asyncio.run(modify_worksheet(params))
     return reply
 
 
 def _remove_ws(path: Path, name: str) -> str:
     params = RemoveWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": name}
+        {"file_path": str(path), "worksheet_name": name}
     )
-    reply: str = asyncio.run(tableau_remove_worksheet(params))
+    reply: str = asyncio.run(remove_worksheet(params))
     assert reply.startswith("Removed worksheet"), reply
     return reply
 
@@ -322,7 +322,7 @@ def test_rename_ws_updates_source_worksheet(
 ) -> None:
     _insert(action_workbook, tag, source={"dashboard": "Dash", "worksheet": "Sheet 1"})
     assert _rename_ws(action_workbook, "Sheet 1", "First").startswith(
-        "Renamed worksheet"
+        "Modified worksheet 'Sheet 1' → 'First'."
     )
     assert _source(_hand(action_workbook)).get("worksheet") == "First"
     assert schema_errors(action_workbook) == []
@@ -342,8 +342,8 @@ def test_rename_ws_updates_exclude_sheet_and_exclude(
 def test_rename_ws_listing_shows_new_source(action_workbook: Path) -> None:
     _add(action_workbook)
     _rename_ws(action_workbook, "Sheet 1", "First")
-    params = ListActionsInput.model_validate({"filepath": str(action_workbook)})
-    reply = asyncio.run(tableau_list_actions(params))
+    params = ListActionsInput.model_validate({"file_path": str(action_workbook)})
+    reply = asyncio.run(list_actions(params))
     assert "; First → Sheet 2" in reply.splitlines()[1], reply
 
 
@@ -374,7 +374,9 @@ def test_rename_ws_to_comma_name_in_exclude_fails(action_workbook: Path) -> None
     with pytest.raises(ToolFailure, match="^Worksheet name 'A,B' has a comma"):
         _rename_ws(action_workbook, "Sheet 3", "A,B")
     assert etree.tostring(_root(action_workbook)) == before
-    assert _rename_ws(action_workbook, "Sheet 4", "A,B").startswith("Renamed worksheet")
+    assert _rename_ws(action_workbook, "Sheet 4", "A,B").startswith(
+        "Modified worksheet 'Sheet 4' → 'A,B'."
+    )
 
 
 def test_rename_unknown_ws_is_error(action_workbook: Path) -> None:
@@ -505,12 +507,12 @@ def test_remove_last_sheet_of_dashboard_keeps_nav_to_it(
 ) -> None:
     params = CreateDashboardInput.model_validate(
         {
-            "filepath": str(action_workbook),
+            "file_path": str(action_workbook),
             "dashboard_name": "D2",
             "worksheets": [{"worksheet_name": "Sheet 4"}],
         }
     )
-    asyncio.run(tableau_create_dashboard(params))
+    asyncio.run(create_dashboard(params))
     _insert(action_workbook, "nav-action", source={"worksheet": "Sheet 1"}, target="D2")
     reply = _remove_ws(action_workbook, "Sheet 4")
     assert _param_values(_hand(action_workbook)) == ["D2"]

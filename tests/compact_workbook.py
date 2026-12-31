@@ -4,14 +4,14 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 
 # Fields beside the calculated ones and the numbered fields
@@ -131,23 +131,23 @@ def build_compact_workbook(
     for i in range(sheets):
         params = CreateWorksheetInput.model_validate(
             {
-                "filepath": str(path),
+                "file_path": str(path),
                 "worksheet_name": f"Sheet {i}",
                 "rows": ["Region"],
-                "cols": [f"Field Number {i}"],
+                "columns": [f"Field Number {i}"],
             }
         )
-        reply = asyncio.run(tableau_create_worksheet(params))
+        reply = asyncio.run(create_worksheet(params))
         assert "Created worksheet" in reply, reply
         colour = AddEncodingInput.model_validate(
             {
-                "filepath": str(path),
+                "file_path": str(path),
                 "worksheet_name": f"Sheet {i}",
-                "encoding_type": "color",
+                "mark_property": "color",
                 "field_name": "Amount",
             }
         )
-        reply = asyncio.run(tableau_add_encoding(colour))
+        reply = asyncio.run(add_mark_property(colour))
         assert reply.startswith("Added color"), reply
     _add_filters(path, sheets)
     return path
@@ -172,7 +172,7 @@ def _add_filters(path: Path, sheets: int) -> None:
     ]
     for fields in filters[:sheets]:
         params = AddWorksheetFilterInput.model_validate(
-            {"filepath": str(path), **fields}
+            {"file_path": str(path), **fields}
         )
-        reply = asyncio.run(tableau_add_worksheet_filter(params))
+        reply = asyncio.run(add_worksheet_filter(params))
         assert reply.startswith("Added filter"), reply

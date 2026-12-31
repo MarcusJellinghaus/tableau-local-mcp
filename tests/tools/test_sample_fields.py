@@ -8,7 +8,6 @@ from typing import Any
 import pytest
 from lxml import etree
 
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import (
     actions,
     annotations,
@@ -19,9 +18,9 @@ from tableau_local_mcp.tools import (
     formatting,
     tooltips,
     workbook,
+    worksheet_shelves,
     worksheets_combo,
     worksheets_create,
-    worksheets_modify,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -66,9 +65,9 @@ def _shelf(path: Path, sheet: str, shelf: str) -> str:
 
 def _create(run_tool: Run, path: Path, name: str, **fields: Any) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=name,
         **fields,
     )
@@ -93,7 +92,7 @@ def test_create_worksheet_with_all_four_fields(
         path,
         "All",
         rows=["Product", "Order Date"],
-        cols=["Amount"],
+        columns=["Amount"],
         color="Region",
     )
 
@@ -112,13 +111,13 @@ def test_create_worksheet_with_all_four_fields(
     assert _connection(path) == before
 
 
-def test_create_worksheet_measure_filter_uses_sum(
+def test_create_worksheet_measure_values_uses_sum(
     sample: Callable[..., Path], run_tool: Run
 ) -> None:
     path = sample()
     before = _connection(path)
 
-    _create(run_tool, path, "Grid", measure_filter=["Amount"])
+    _create(run_tool, path, "Grid", measure_values=["Amount"])
 
     members = [
         g.get("member")
@@ -134,7 +133,7 @@ def test_explicit_avg_prefix_gets_measure_column(
 ) -> None:
     path = sample()
 
-    _create(run_tool, path, "Avg", cols=["avg:Amount:qk"])
+    _create(run_tool, path, "Avg", columns=["avg:Amount:qk"])
 
     assert _shelf(path, "Avg", "cols") == f"[{DS}].[avg:Amount:qk]"
     assert _dep_column(path, "Avg", "[Amount]")["role"] == "measure"
@@ -145,9 +144,9 @@ def test_combo_chart(sample: Callable[..., Path], run_tool: Run) -> None:
     before = _connection(path)
 
     run_tool(
-        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.create_combo_chart,
         worksheets_combo.CreateComboChartInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Combo",
         dimensions=["Order Date"],
         measure_1="Amount",
@@ -163,16 +162,16 @@ def test_combo_chart(sample: Callable[..., Path], run_tool: Run) -> None:
     assert _connection(path) == before
 
 
-def test_modify_worksheet(sample: Callable[..., Path], run_tool: Run) -> None:
+def test_add_columns(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
     run_tool(
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
-        filepath=str(path),
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        add_cols=["Amount"],
+        add_columns=["Amount"],
     )
 
     assert _shelf(path, "Sheet 1", "cols") == f"[{DS}].[sum:Amount:qk]"
@@ -180,17 +179,17 @@ def test_modify_worksheet(sample: Callable[..., Path], run_tool: Run) -> None:
     assert _connection(path) == before
 
 
-def test_reorder_shelves(sample: Callable[..., Path], run_tool: Run) -> None:
+def test_replace_shelves(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
     run_tool(
-        worksheets_modify.tableau_reorder_shelves,
-        worksheets_modify.ReorderShelvesInput,
-        filepath=str(path),
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Sheet 1",
         rows=["Order Date"],
-        cols=["Amount"],
+        columns=["Amount"],
     )
 
     assert _shelf(path, "Sheet 1", "rows") == f"[{DS}].[none:Order Date:ok]"
@@ -200,24 +199,26 @@ def test_reorder_shelves(sample: Callable[..., Path], run_tool: Run) -> None:
     assert _connection(path) == before
 
 
-def _add_encoding(run_tool: Run, path: Path, enc: str, field: str, **more: Any) -> str:
+def _add_mark_property(
+    run_tool: Run, path: Path, enc: str, field: str, **more: Any
+) -> str:
     reply = run_tool(
-        encodings.tableau_add_encoding,
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type=enc,
+        mark_property=enc,
         field_name=field,
         **more,
     )
     return reply
 
 
-def test_add_encoding_with_avg(sample: Callable[..., Path], run_tool: Run) -> None:
+def test_add_mark_property_with_avg(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
-    _add_encoding(run_tool, path, "size", "Amount", aggregation="avg")
+    _add_mark_property(run_tool, path, "size", "Amount", aggregation="avg")
 
     size = _sheet(path, "Sheet 1").find("table/panes/pane/encodings/size")
     assert size is not None
@@ -231,9 +232,9 @@ def test_add_worksheet_filter(sample: Callable[..., Path], run_tool: Run) -> Non
     before = _connection(path)
 
     run_tool(
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Amount",
         filter_type="quantitative",
@@ -253,9 +254,9 @@ def test_add_reference_line(sample: Callable[..., Path], run_tool: Run) -> None:
     before = _connection(path)
 
     run_tool(
-        annotations.tableau_add_reference_line,
+        annotations.add_reference_line,
         annotations.AddReferenceLineInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         axis_field="Amount",
     )
@@ -270,18 +271,18 @@ def test_add_action_field_mapping(sample: Callable[..., Path], run_tool: Run) ->
     path = sample()
     _create(run_tool, path, "Sheet 2", rows=["Region"])
     run_tool(
-        dashboards.tableau_create_dashboard,
+        dashboards.create_dashboard,
         dashboards.CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
     )
     before = _connection(path)
 
     run_tool(
-        actions.tableau_add_action,
+        actions.add_action,
         actions.AddActionInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         action_name="Filter by date",
         action_type="filter",
@@ -298,14 +299,14 @@ def test_add_action_field_mapping(sample: Callable[..., Path], run_tool: Run) ->
     assert _connection(path) == before
 
 
-def test_set_tooltip(sample: Callable[..., Path], run_tool: Run) -> None:
+def test_modify_tooltip(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
     run_tool(
-        tooltips.tableau_set_tooltip,
+        tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
     )
@@ -316,23 +317,23 @@ def test_set_tooltip(sample: Callable[..., Path], run_tool: Run) -> None:
 
 
 @pytest.mark.parametrize("field", ["Amount", "sum:Amount:qk"])
-def test_set_axis_on_raw_measure(
+def test_modify_axis_on_raw_measure(
     sample: Callable[..., Path], run_tool: Run, field: str
 ) -> None:
     path = sample()
     run_tool(
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
-        filepath=str(path),
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        add_cols=["Amount"],
+        add_columns=["Amount"],
     )
     before = _connection(path)
 
     run_tool(
-        formatting.tableau_set_axis,
+        formatting.modify_axis,
         formatting.SetAxisInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
         title="Total",
@@ -351,8 +352,8 @@ def test_name_with_bracket_gets_one_dependency_column(
     path = sample(("name='Amount'", "name='Size [cm]'"))
     before = _connection(path)
 
-    _add_encoding(run_tool, path, "detail", "sum:Size [cm]:qk")
-    _add_encoding(run_tool, path, "color", "sum:Size [cm]:qk")
+    _add_mark_property(run_tool, path, "detail", "sum:Size [cm]:qk")
+    _add_mark_property(run_tool, path, "color", "sum:Size [cm]:qk")
 
     column = _dep_column(path, "Sheet 1", "[Size [cm]]]")
     assert (column["role"], column["type"]) == ("measure", "quantitative")
@@ -366,25 +367,25 @@ def test_role_change_shows_in_references(
     """New references use the converted role; existing sheets keep their old copy (known limit)."""
     path = sample()
     run_tool(
-        field_properties.tableau_set_field_properties,
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Amount",
         role="dimension",
     )
 
     _create(run_tool, path, "Dim", rows=["Amount"])
     run_tool(
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
-        filepath=str(path),
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Sheet 1",
-        add_cols=["Amount"],
+        add_columns=["Amount"],
     )
     run_tool(
-        tooltips.tableau_set_tooltip,
+        tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
     )
@@ -397,9 +398,9 @@ def test_role_change_shows_in_references(
 
 
 def _field_rows(run_tool: Run, path: Path) -> list[tuple[str, str]]:
-    """The (name, role) of each name in the groups of tableau_list_fields, in reply order."""
+    """The (name, role) of each name in the groups of list_fields, in reply order."""
     reply = run_tool(
-        workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
+        workbook.list_fields, workbook.ListFieldsInput, file_path=str(path)
     )
     rows: list[tuple[str, str]] = []
     for line in reply.splitlines():
@@ -426,9 +427,9 @@ def test_list_fields_lists_each_field_once(
     assert set(before) == expected
 
     run_tool(
-        field_properties.tableau_set_field_properties,
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Order Date",
         hidden=True,
     )
@@ -503,10 +504,10 @@ def test_duplicate_worksheet_window_is_not_maximized(
     assert source.get("maximized") == "true"
 
     run_tool(
-        worksheets_create.tableau_duplicate_worksheet,
+        worksheets_create.duplicate_worksheet,
         worksheets_create.DuplicateWorksheetInput,
-        filepath=str(path),
-        source_worksheet="Sheet 1",
+        file_path=str(path),
+        worksheet_name="Sheet 1",
         new_name="Copy",
         hidden=hidden,
     )

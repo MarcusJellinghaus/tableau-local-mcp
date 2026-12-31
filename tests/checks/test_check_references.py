@@ -157,10 +157,10 @@ def test_datasource_action_is_checked(damage: Damage) -> None:
     kind = "datasource-action"
     assert _has(found, kind, "action 'Ds': unknown sheet or dashboard 'Gone'")
     assert _has(found, kind, "action 'Ds': [none:Gone:nk] is used but")
-    # tableau_remove_action leaves the actions of a datasource alone.
+    # remove_action leaves the actions of a datasource alone.
     lines = [line(f) for f in found if f.owner == "action 'Ds'"]
     assert len(lines) == 2
-    assert not any("tableau_remove_action" in text for text in lines), lines
+    assert not any("remove_action" in text for text in lines), lines
 
 
 @pytest.mark.parametrize(

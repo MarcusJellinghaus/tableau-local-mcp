@@ -15,8 +15,8 @@ from tableau_local_mcp import state
 from tableau_local_mcp.field_lookup import _resolve_field_full
 from tableau_local_mcp.tools import (
     field_properties,
+    worksheet_shelves,
     worksheets_create,
-    worksheets_modify,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import (
@@ -121,7 +121,7 @@ def test_find_datasource_without_a_name_refuses_two_datasources() -> None:
     )
     with pytest.raises(
         ToolFailure,
-        match=r"^Multiple datasources found\. Please specify datasource_name\."
+        match=r"^Multiple datasources found\. Please specify data_source_name\."
         r" Available: one, Two$",
     ):
         _find_datasource(tree, None)
@@ -337,21 +337,21 @@ def test_find_column_in_ds_name_with_bracket() -> None:
     ("tool", "model", "args", "message"),
     [
         (
-            field_properties.tableau_set_field_properties,
+            field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
             {"field_name": "Goal", "hidden": True},
             r"^Field 'Goal' not found\.",
         ),
         (
-            field_properties.tableau_set_field_properties,
+            field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
             {"field_name": "Threshold", "description": "x"},
             r"^'Threshold' is a parameter\.",
         ),
         (
-            worksheets_create.tableau_create_worksheet,
+            worksheets_create.create_worksheet,
             worksheets_create.CreateWorksheetInput,
-            {"worksheet_name": "New", "rows": ["Goal"], "cols": []},
+            {"worksheet_name": "New", "rows": ["Goal"], "columns": []},
             r"^Could not resolve fields: Goal",
         ),
     ],
@@ -367,7 +367,7 @@ def test_name_only_a_copy_uses_is_an_error_and_changes_nothing(
     path = write_twb(COPIES_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
     params = model.model_validate(
-        {"filepath": str(path), "datasource_name": "Sales", **args}
+        {"file_path": str(path), "data_source_name": "Sales", **args}
     )
 
     with pytest.raises(ToolFailure, match=message):
@@ -376,16 +376,16 @@ def test_name_only_a_copy_uses_is_an_error_and_changes_nothing(
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
 
-def test_reorder_shelves_keeps_parameter_ref(
+def test_modify_shelves_keeps_parameter_ref(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     """A qualified parameter ref goes on the shelf as written, not resolved in Sales."""
     path = write_twb(COPIES_TWB)
 
     run_tool(
-        worksheets_modify.tableau_reorder_shelves,
-        worksheets_modify.ReorderShelvesInput,
-        filepath=str(path),
+        worksheet_shelves.modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        file_path=str(path),
         worksheet_name="Sheet 1",
         rows=["[Parameters].[Parameter 1]"],
     )

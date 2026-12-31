@@ -3,23 +3,28 @@
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.field_refs import _field_matcher
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.field_refs import _field_matcher, _stored_field_name
+from tableau_local_mcp.models_common import (
+    RemoveAll,
+    ToolInput,
+    WorkbookPath,
+    _removal_target,
+)
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 
-class AddDatasourceFilterInput(BaseModel):
+class AddDatasourceFilterInput(ToolInput):
     """Input for adding a datasource-level filter."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     field_name: str = Field(
@@ -69,7 +74,6 @@ def _check_unused_inputs(params: AddDatasourceFilterInput) -> None:
 
 
 @mcp.tool(
-    name="tableau_add_datasource_filter",
     annotations=ToolAnnotations(
         title="Add a Datasource Filter",
         readOnlyHint=False,
@@ -78,7 +82,7 @@ def _check_unused_inputs(params: AddDatasourceFilterInput) -> None:
         openWorldHint=False,
     ),
 )
-async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str:
+async def add_data_source_filter(params: AddDatasourceFilterInput) -> str:
     """Add a pre-filter at the datasource level.
 
     Datasource filters apply to ALL worksheets using this datasource. Supports
@@ -86,7 +90,7 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
     (include, exclude, range) are an error.
 
     Args:
-        params: Contains filepath, datasource_name, field_name, and filter criteria.
+        params: Contains file_path, data_source_name, field_name, and filter criteria.
 
     Returns:
         One line: added or replaced, the field, and that the filter applies to all
@@ -96,9 +100,9 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
         ToolFailure: If the criteria are missing or don't fit, or the field is not
             found; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     _check_unused_inputs(params)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     # Validate everything before the tree changes
     if not (
@@ -161,7 +165,7 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
         if params.max_value:
             etree.SubElement(filter_elem, "max").text = params.max_value
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     verb = "Replaced" if replaced else "Added"
     return _reply(
         f"{verb} datasource filter on '{params.field_name}'; applies to all "
@@ -169,48 +173,61 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
     )
 
 
-class RemoveDatasourceFilterInput(BaseModel):
+class RemoveDatasourceFilterInput(ToolInput):
     """Input for removing datasource filters."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     field_name: str | None = Field(
-        default=None,
-        description="Field name to remove filter for. If omitted, removes all.",
+        default=None, description="Field whose filter to remove"
     )
-    datasource_name: str | None = Field(
+    remove_all: RemoveAll = False
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto if only one)"
     )
 
 
 @mcp.tool(
-    name="tableau_remove_datasource_filter",
-    description="Remove a datasource-level filter. Specify field_name for a specific filter, or omit to remove all.",
+    description=(
+        "Remove a datasource-level filter: give field_name, or remove_all=true for "
+        "all filters of the one datasource."
+    ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_datasource_filter(params: RemoveDatasourceFilterInput) -> str:
+async def remove_data_source_filter(params: RemoveDatasourceFilterInput) -> str:
     """Remove datasource filters.
 
     Returns:
         One line: the number of removed filters and the datasource.
 
     Raises:
-        ToolFailure: If the datasource is not found or no filter matches; the
-            message says why.
+        ToolFailure: If the datasource is not found, no filter matches, or not
+            exactly one of field_name and remove_all is given; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
-    matches = _field_matcher(tree.getroot(), ds, params.field_name or "", own_only=True)
+    tree = _parse_workbook_for_edit(params.file_path)
+    root = tree.getroot()
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
+    filters = ds.findall("filter")
+    names = (_stored_field_name(root, ds, f.get("column", "")) for f in filters)
+    target = _removal_target(
+        params.field_name,
+        params.remove_all,
+        list(dict.fromkeys(names)),
+        f"filters of '{ds_caption}'",
+        "field_name",
+        nothing="No matching datasource filters found.",
+    )
+    matches = _field_matcher(root, ds, target or "", own_only=True)
 
     removed = 0
-    for filt in ds.findall("filter"):
-        if params.field_name is None or matches(filt.get("column", "")):
+    for filt in filters:
+        if target is None or matches(filt.get("column", "")):
             ds.remove(filt)
             removed += 1
 
     if removed == 0:
         raise ToolFailure("No matching datasource filters found.")
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed {_count(removed, 'datasource filter')} from '{ds_caption}'."
     )

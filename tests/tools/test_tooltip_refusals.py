@@ -1,4 +1,4 @@
-"""tableau_add_encoding on Tooltip refuses the fields Tableau draws no chart with there.
+"""add_mark_property on Tooltip refuses the fields Tableau draws no chart with there.
 
 A bin, a date part, a set, a group and a measure without aggregation empty the chart on
 Tooltip, in every notation and also with aggregation switched off. The tool refuses them,
@@ -14,14 +14,14 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.groups_bins import (
     AddBinInput,
     AddGroupInput,
-    tableau_add_bin,
-    tableau_add_group,
+    add_bin,
+    add_group,
 )
-from tableau_local_mcp.tools.sets import AddSetInput, tableau_add_set
+from tableau_local_mcp.tools.sets import AddSetInput, add_set
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -61,24 +61,24 @@ def _setup(
     """Write the workbook and add the bin, the group and the set of the tests."""
     path = write_twb(twb)
     run_tool(
-        tableau_add_bin,
+        add_bin,
         AddBinInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Amount",
         bin_size=250,
     )
     run_tool(
-        tableau_add_group,
+        add_group,
         AddGroupInput,
-        filepath=str(path),
+        file_path=str(path),
         group_name="Region Group",
         field_name="Region",
         groups={"A": ["West"]},
     )
     run_tool(
-        tableau_add_set,
+        add_set,
         AddSetInput,
-        filepath=str(path),
+        file_path=str(path),
         set_name="Two Regions",
         field_name="Region",
         members=["West", "East"],
@@ -91,15 +91,15 @@ def _add(
     path: Path,
     field_name: str,
     aggregation: str | None = None,
-    encoding_type: str = "tooltip",
+    mark_property: str = "tooltip",
     sheet: str = "Sheet 2",
 ) -> str:
     return run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
-        encoding_type=encoding_type,
+        mark_property=mark_property,
         field_name=field_name,
         aggregation=aggregation,
     )
@@ -122,8 +122,8 @@ def test_bin_message(write_twb: Callable[[str], Path], run_tool: RunTool) -> Non
 
     assert _refusal(run_tool, path, "Amount (bin)") == (
         f"'Amount (bin)' is a bin, {_NO_CHART} Write its formula out in a calculated "
-        "field with tableau_add_calculated_field: ATTR(FLOOR([Amount] / 250) * 250) "
-        "with datatype integer, or put the bin on Detail, which splits the marks. "
+        "field with add_calculated_field: ATTR(FLOOR([Amount] / 250) * 250) "
+        "with data_type integer, or put the bin on Detail, which splits the marks. "
         "A calculated field ATTR([Amount (bin)]) fails too."
     )
 
@@ -133,7 +133,7 @@ def test_set_message(write_twb: Callable[[str], Path], run_tool: RunTool) -> Non
 
     assert _refusal(run_tool, path, "Two Regions") == (
         f"'Two Regions' is a set, {_NO_CHART} Use a calculated field "
-        "ATTR([Two Regions]) with datatype boolean (tableau_add_calculated_field), "
+        "ATTR([Two Regions]) with data_type boolean (add_calculated_field), "
         "or put the set on Detail."
     )
 
@@ -143,7 +143,7 @@ def test_group_message(write_twb: Callable[[str], Path], run_tool: RunTool) -> N
 
     assert _refusal(run_tool, path, "Region Group") == (
         f"'Region Group' is a group, {_NO_CHART} Use a calculated field "
-        "ATTR([Region Group]) with datatype string (tableau_add_calculated_field), "
+        "ATTR([Region Group]) with data_type string (add_calculated_field), "
         "or put the group on Detail."
     )
 
@@ -153,8 +153,8 @@ def test_date_part_message(write_twb: Callable[[str], Path], run_tool: RunTool) 
 
     assert _refusal(run_tool, path, "tmn:Order Date:ok") == (
         f"'Order Date' is a date part, {_NO_CHART} Use a calculated field "
-        "(tableau_add_calculated_field), e.g. ATTR(DATETRUNC('month', [Order Date])) "
-        "with datatype date or ATTR(YEAR([Order Date])) with datatype integer, "
+        "(add_calculated_field), e.g. ATTR(DATETRUNC('month', [Order Date])) "
+        "with data_type date or ATTR(YEAR([Order Date])) with data_type integer, "
         "or put the date itself on Tooltip."
     )
 
@@ -180,7 +180,7 @@ def test_bin_sized_by_a_parameter(
 
     assert (
         "ATTR(FLOOR([Amount] / [Parameters].[Parameter 1]) * [Parameters].[Parameter 1])"
-        " with datatype real," in message
+        " with data_type real," in message
     )
     assert "None" not in message
 
@@ -190,7 +190,7 @@ def test_bin_with_fractional_size_names_real(
 ) -> None:
     path = write_twb(_with_bin("decimals='1' peg='0' size='0.5'"))
 
-    assert "ATTR(FLOOR([Amount] / 0.5) * 0.5) with datatype real," in _refusal(
+    assert "ATTR(FLOOR([Amount] / 0.5) * 0.5) with data_type real," in _refusal(
         run_tool, path, "Amount (bin)"
     )
 
@@ -256,6 +256,6 @@ def test_bin_on_detail_is_added(
 ) -> None:
     path = _setup(write_twb, run_tool)
 
-    reply = _add(run_tool, path, "Amount (bin)", encoding_type="detail")
+    reply = _add(run_tool, path, "Amount (bin)", mark_property="detail")
 
     assert reply.startswith("Added detail ")

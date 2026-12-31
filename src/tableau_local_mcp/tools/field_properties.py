@@ -1,10 +1,10 @@
-"""MCP tool tableau_set_field_properties: a field's name, description, hidden state, aggregation, role and geographic role."""
+"""MCP tool modify_field: a field's name, description, hidden state, aggregation, role and geographic role."""
 
 from typing import Annotated, Literal
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BeforeValidator, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_columns import _editable_column
@@ -13,7 +13,7 @@ from tableau_local_mcp.field_rename import _rename_field, _Renamed
 from tableau_local_mcp.field_uses import _find_uses
 from tableau_local_mcp.formula_fields import _parameters_ds
 from tableau_local_mcp.formula_text import _unbracket
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
@@ -75,8 +75,7 @@ def _target_column(
         return col
     if _find_set(target_ds, field_name) is not None:
         raise ToolFailure(
-            f"'{field_name}' is a set. {_ONLY_FIELDS}; change a set with"
-            " tableau_modify_set."
+            f"'{field_name}' is a set. {_ONLY_FIELDS}; change a set with modify_set."
         )
     params = _parameters_ds(tree.getroot())
     if params is not None and (
@@ -84,7 +83,7 @@ def _target_column(
     ):
         raise ToolFailure(
             f"'{field_name}' is a parameter. {_ONLY_FIELDS}; change a parameter with"
-            " tableau_modify_parameter."
+            " modify_parameter."
         )
     raise ToolFailure(f"Field '{field_name}' not found.")
 
@@ -150,17 +149,22 @@ def _lower(value: object) -> object:
 
 _Lower = BeforeValidator(_lower)
 
-_PROPERTIES = ("new_name", "description", "hidden", "aggregation", "role", "geo_role")
+_PROPERTIES = (
+    "new_name",
+    "description",
+    "hidden",
+    "aggregation",
+    "role",
+    "geographic_role",
+)
 
 
-class SetFieldPropertiesInput(BaseModel):
+class SetFieldPropertiesInput(ToolInput):
     """Input for changing a field's name and properties."""
 
-    model_config = ConfigDict(extra="forbid")
-
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     field_name: str = Field(..., description="Field to change")
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None, description="Datasource (auto if only one)"
     )
     new_name: str | None = Field(default=None, description="New name of the field")
@@ -188,7 +192,7 @@ class SetFieldPropertiesInput(BaseModel):
     role: Annotated[Literal["dimension", "measure"], _Lower] | None = Field(
         default=None, description="Dimension or measure"
     )
-    geo_role: (
+    geographic_role: (
         Annotated[
             Literal[
                 "country",
@@ -279,19 +283,19 @@ def _set_role(col: etree._Element, role: str) -> str:
     return _change("role", old, role)
 
 
-def _set_geo_role(col: etree._Element, geo_role: str) -> str:
+def _set_geographic_role(col: etree._Element, geographic_role: str) -> str:
     """Set or remove a field's geographic role.
 
     Returns:
         The change, e.g. ``geographic role (not set) → state``.
     """
     old = _read_back(col.get("semantic-role"), _GEO_ROLES)
-    if geo_role == "none":
+    if geographic_role == "none":
         if "semantic-role" in col.attrib:
             del col.attrib["semantic-role"]
         return _change("geographic role", old, _NOT_SET)
-    col.set("semantic-role", _GEO_ROLES[geo_role])
-    return _change("geographic role", old, geo_role)
+    col.set("semantic-role", _GEO_ROLES[geographic_role])
+    return _change("geographic role", old, geographic_role)
 
 
 def _rename_notes(renamed: _Renamed) -> list[str]:
@@ -320,7 +324,6 @@ def _rename_notes(renamed: _Renamed) -> list[str]:
 
 
 @mcp.tool(
-    name="tableau_set_field_properties",
     description=(
         "Change a field's name, description, hidden state, default aggregation, role"
         " (dimension or measure) or geographic role. Only the given properties change;"
@@ -330,7 +333,7 @@ def _rename_notes(renamed: _Renamed) -> list[str]:
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_set_field_properties(params: SetFieldPropertiesInput) -> str:
+async def modify_field(params: SetFieldPropertiesInput) -> str:
     """Change the given properties of a field, the name included.
 
     Returns:
@@ -342,13 +345,13 @@ async def tableau_set_field_properties(params: SetFieldPropertiesInput) -> str:
             the field to hide directly, or the new name is refused; the message says
             why. The workbook is then unchanged.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     if all(getattr(params, name) is None for name in _PROPERTIES):
         raise ToolFailure(
             f"Give at least one property to change: {', '.join(_PROPERTIES)}."
         )
     root = tree.getroot()
-    col = _target_column(tree, params.datasource_name, params.field_name)
+    col = _target_column(tree, params.data_source_name, params.field_name)
     ds = next(col.iterancestors("datasource"))
     label = col.get("caption", "") or _unbracket(col.get("name", ""))
     if params.hidden:
@@ -370,8 +373,8 @@ async def tableau_set_field_properties(params: SetFieldPropertiesInput) -> str:
         parts.append(_change("aggregation", old, params.aggregation))
     if params.role is not None:
         parts.append(_set_role(col, params.role))
-    if params.geo_role is not None:
-        parts.append(_set_geo_role(col, params.geo_role))
+    if params.geographic_role is not None:
+        parts.append(_set_geographic_role(col, params.geographic_role))
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Changed field '{label}': {', '.join(parts)}.", *notes)
