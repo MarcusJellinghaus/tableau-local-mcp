@@ -13,9 +13,14 @@ from tableau_local_mcp.datasource_info import (
     _real_connections,
     _shown_value,
 )
-from tableau_local_mcp.describe.datasources import FieldInfo, _read_fields
+from tableau_local_mcp.describe.datasources import (
+    CalcInfo,
+    FieldInfo,
+    _read_calcs,
+    _read_fields,
+)
 from tableau_local_mcp.describe.field_parts import _detail_lines
-from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
+from tableau_local_mcp.models_common import DatasourceInput, WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
 from tableau_local_mcp.workbook_io import (
@@ -29,6 +34,15 @@ from tableau_local_mcp.workbook_io import (
 from tableau_local_mcp.xml_helpers import _find_datasource
 
 
+class ListFieldsInput(DatasourceInput):
+    """Input for listing the fields of a datasource."""
+
+    field_name: str | None = Field(
+        default=None,
+        description="Show details of the fields whose caption or internal name contains this text",
+    )
+
+
 @mcp.tool(
     name="tableau_list_fields",
     annotations=ToolAnnotations(
@@ -39,54 +53,67 @@ from tableau_local_mcp.xml_helpers import _find_datasource
         openWorldHint=False,
     ),
 )
-async def tableau_list_fields(params: DatasourceSelector) -> str:
+async def tableau_list_fields(params: ListFieldsInput) -> str:
     """List the fields of a datasource: an overview, or the details of the fields named.
 
-    Without `name`: the field names grouped by role and data type, calculated fields in
-    groups of their own, and one line counting the fields per number format. With `name`:
-    each field whose caption or internal name contains it, with its internal name, role,
-    data type, whether it is calculated, its number format and, when set, hidden, folder,
-    description, aliases, group members and compute using. Fields with equal captions
-    show their internal names. Each field appears once; a field stored only as a raw
-    connection column has the role and type Tableau gives it by default. Formulas are
-    listed by tableau_list_calculated_fields.
+    Without `field_name`: the field names grouped by role and data type, calculated
+    fields in groups of their own, then bins (`<name> (bin of <field>)`) and groups
+    (`<name> (group of <field>)`), and one line counting the fields per number format.
+    With `field_name`: each field whose caption or internal name contains it, with its
+    internal name, role, data type, whether it is calculated and its number format; a
+    calculated field adds its full formula, a bin its field and size or size parameter,
+    a group its field; and, when set, hidden, folder, description, aliases, group
+    members and compute using. Formulas show fields by caption where the caption leads
+    back to the field, so they work as input again. Fields with equal captions show
+    their internal names. Each field appears once; a field stored only as a raw
+    connection column has the role and type Tableau gives it by default.
 
     Args:
-        params (DatasourceSelector): filepath, optional datasource_name and name.
+        params (ListFieldsInput): filepath, optional datasource_name and field_name.
 
     Returns:
         str: Plain lines; a long reply ends after a complete name with "N of M shown,
-        filter by name".
+        filter by field_name".
     """
     tree = _parse_workbook(params.filepath)
+    root = tree.getroot()
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
     fields = _read_fields(ds)
     if not fields:
         return f"No columns found in datasource '{ds_caption}'."
+    calcs = {c.internal: c for c in _read_calcs(root, ds)}
 
-    if params.name:
-        needle = params.name
+    if params.field_name:
+        needle = params.field_name
         matches = [f for f in fields if _matches(needle, f.caption, f.key)]
         if not matches:
             return f"No field in '{ds_caption}' matches '{needle}'."
-        root = tree.getroot()
+        entries = []
+        for f in matches:
+            lines = [_field_details(f)]
+            if calc := calcs.get(f.internal):
+                lines.append(_calc_details(calc))
+            entries.append("\n".join([*lines, *_detail_lines(root, ds, f.key)]))
         return _fit(
-            [
-                "\n".join([_field_details(f), *_detail_lines(root, ds, f.key)])
-                for f in matches
-            ],
+            entries,
             head=f"{ds_caption}: {len(matches)} of {len(fields)} fields match '{needle}'",
-            hint="name",
+            hint="field_name",
         )
 
     groups: dict[str, list[str]] = {}
+    sourced: dict[str, list[str]] = {"bins": [], "groups": []}
     formats: dict[str, int] = {}
     for f in fields:
-        group = f"{'calculated ' if f.calculated else ''}{f.role}s, {f.datatype}"
-        groups.setdefault(group, []).append(f.label)
+        calc = calcs.get(f.internal)
+        if calc is not None and calc.kind != "calculated":
+            sourced[f"{calc.kind}s"].append(f"{f.label} ({calc.kind} of {calc.source})")
+        else:
+            group = f"{'calculated ' if f.calculated else ''}{f.role}s, {f.datatype}"
+            groups.setdefault(group, []).append(f.label)
         if fmt := f.number_format:
             formats[fmt] = formats.get(fmt, 0) + 1
+    groups.update({group: names for group, names in sourced.items() if names})
 
     head = f"{ds_caption}: {len(fields)} fields"
     if formats:
@@ -94,7 +121,7 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
         head += "\nnumber formats: " + ", ".join(
             f"{_quoted(f)} ({n})" for f, n in ranked
         )
-    return _fit_groups(list(groups.items()), head=head, hint="name")
+    return _fit_groups(list(groups.items()), head=head, hint="field_name")
 
 
 def _field_details(field: FieldInfo) -> str:
@@ -111,6 +138,20 @@ def _field_details(field: FieldInfo) -> str:
     if fmt := field.number_format:
         parts.append(f"format {_quoted(fmt)}")
     return f"{_quoted(field.label)}: {', '.join(parts)}"
+
+
+def _calc_details(calc: CalcInfo) -> str:
+    """Return what a calculated field, bin or group is made of.
+
+    Returns:
+        ``formula: …`` with the full formula, ``bin of F, size S`` or ``group of F``.
+    """
+    if calc.kind == "calculated":
+        return f"formula: {calc.formula}"
+    parts = [f"{calc.kind} of {calc.source}"]
+    if calc.bin_size:
+        parts.append(calc.bin_size)
+    return ", ".join(parts)
 
 
 class ModifyConnectionInput(BaseModel):

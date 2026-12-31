@@ -1699,47 +1699,6 @@
       "type": "object"
     }
   },
-  "tableau_list_calculated_fields": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true,
-      "title": "List Calculated Fields with Formulas"
-    },
-    "inputSchema": {
-      "$defs": {
-        "DatasourceSelector": {
-          "additionalProperties": false,
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/DatasourceSelector"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
   "tableau_list_custom_sql": {
     "annotations": {
       "destructiveHint": false,
@@ -1789,17 +1748,17 @@
     },
     "inputSchema": {
       "$defs": {
-        "DatasourceSelector": {
+        "ListFieldsInput": {
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
               "type": "string"
             },
-            "filepath": {
-              "minLength": 1,
+            "field_name": {
               "type": "string"
             },
-            "name": {
+            "filepath": {
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -1811,7 +1770,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/DatasourceSelector"
+          "$ref": "#/$defs/ListFieldsInput"
         }
       },
       "required": [

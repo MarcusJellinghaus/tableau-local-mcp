@@ -8,7 +8,6 @@ from typing import Any
 import pytest
 from lxml import etree
 
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import (
     actions,
     annotations,
@@ -399,7 +398,7 @@ def test_role_change_shows_in_references(
 def _field_rows(run_tool: Run, path: Path) -> list[tuple[str, str]]:
     """The (name, role) of each name in the groups of tableau_list_fields, in reply order."""
     reply = run_tool(
-        workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
+        workbook.tableau_list_fields, workbook.ListFieldsInput, filepath=str(path)
     )
     rows: list[tuple[str, str]] = []
     for line in reply.splitlines():

@@ -23,7 +23,6 @@ from pydantic import BaseModel
 import tableau_local_mcp.tools
 from tableau_local_mcp import app, server, state  # noqa: F401
 from tableau_local_mcp.hyper_engine import _resolve_hyper_path
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, hyper, workbook
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -75,7 +74,7 @@ def _assert_refused(reply: str, path: str, reason: str) -> None:
 
 def _list_fields(path: str) -> str:
     reply: str = asyncio.run(
-        workbook.tableau_list_fields(DatasourceSelector(filepath=path))
+        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=path))
     )
     return reply
 

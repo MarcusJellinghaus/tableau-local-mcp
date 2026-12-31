@@ -14,7 +14,6 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import hyper_engine
 from tableau_local_mcp.checks.run import check_file
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import (
     describe_workbook,
     hyper,
@@ -116,7 +115,7 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
         filepath=str(path),
     )
     fields = run_tool(
-        workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
+        workbook.tableau_list_fields, workbook.ListFieldsInput, filepath=str(path)
     )
     groups = overview.split("\n\n")
     assert groups[1].startswith("Dashboard Overview, "), overview

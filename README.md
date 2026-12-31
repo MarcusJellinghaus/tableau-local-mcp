@@ -46,12 +46,11 @@ This MCP Server provides an extensive set of 71 tools, plus `tableau_query_hyper
 
 ### Metadata & Inspection Tools
 - `tableau_describe_workbook`: An overview of the workbook: the Tableau release, each datasource with its connections and extract, one line per dashboard or story (title, size, sheets, filter cards, actions), one line per worksheet (shelves, marks, encodings, filters; hidden, and the datasource when there are several), and the number of fields, calculated fields and parameters. With `name`, a worksheet's details with fields in short form, reference line ids and shared filters, or a dashboard's zones with ids and positions and its actions.
-- `tableau_list_fields`: List a datasource's field names, grouped by role and data type, with a count per number format; `name` shows each matching field's internal name, role, type and format.
+- `tableau_list_fields`: List a datasource's field names, grouped by role and data type, with bins, groups and a count per number format; `field_name` shows each matching field's internal name, role, type, format and, for a calculated field, bin or group, its formula or source field.
 - `tableau_get_field_dependencies`: List every place a field, parameter or set is used, also through formulas; an unknown name is an error.
 - `tableau_list_tooltips`: One line with how many worksheets use the default tooltip, plus the names of those with a custom tooltip or no view; with `worksheet_name`, that sheet's tooltip text and Viz in Tooltip sheets.
 
 ### Calculated Fields & Parameters
-- `tableau_list_calculated_fields`: List the names of a datasource's calculated fields, bins and groups; with `name`, the internal name, type and full formula of each match.
 - `tableau_add_calculated_field`: Add a calculated field, also a table calculation (running total, rank, moving average, percent of total); `compute_using` names the fields it computes along.
 - `tableau_modify_calculated_field`: Change the formula, data type or `compute_using` of an existing calculated field; its name, other settings and uses stay.
 - `tableau_remove_calculated_field`: Remove a calculated field from a datasource.

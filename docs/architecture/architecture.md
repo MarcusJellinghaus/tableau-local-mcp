@@ -129,8 +129,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_connection_text`) and datasources (`_datasource_names`). `describe/field_parts.py` reads
   the parts of a field beside name and type: hidden flag, description, aliases (also of
   parameter values), folder, group members, and hierarchies in a folder, for the command;
-  `_detail_lines` writes the lines `tableau_list_fields` and `tableau_list_calculated_fields`
-  show below the details of a field named, compute using included. `describe/markdown.py` writes the
+  `_detail_lines` writes the lines `tableau_list_fields` shows below the details of a field
+  named, compute using included. `describe/markdown.py` writes the
   command's Markdown (`_describe_markdown`): one item per line, never cut, in file order where
   the order is part of the design, else by name; `describe/markdown_sheets.py` writes its
   worksheet, dashboard and action sections, fields by caption and zones without ids.
@@ -287,7 +287,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   writes every reference of a formula with its field's stored internal name and raises
   `ToolFailure` for an unknown or ambiguous one; `_shown_formula` (a stored formula with
   references by caption where each caption leads back to its field, for
-  `tableau_list_calculated_fields`); for new fields `_sanitize_field_name`
+  `tableau_list_fields`); for new fields `_sanitize_field_name`
   (`[Calculation_<name>]`, every character outside `a-zA-Z0-9_` as `_`),
   `_unique_internal_name` (that name, numbered `_2`, `_3` when a known field has it, ignoring
   case), `_check_new_field_name` (the shared display-name check: outer spaces removed, blank or

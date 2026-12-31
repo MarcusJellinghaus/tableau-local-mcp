@@ -12,7 +12,6 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.fingerprints import fingerprint_names
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.workbook_io import _check_path, _parse_file, find_fingerprints
 
@@ -59,7 +58,9 @@ def test_save_without_edits_writes_nothing(damage: Damage) -> None:
     path = damage(*fingerprint())
     before = path.read_bytes()
     mtime_ns = path.stat().st_mtime_ns
-    asyncio.run(workbook.tableau_list_fields(DatasourceSelector(filepath=str(path))))
+    asyncio.run(
+        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=str(path)))
+    )
 
     reply = _save(path)
 

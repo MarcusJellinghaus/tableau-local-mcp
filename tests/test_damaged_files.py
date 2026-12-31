@@ -13,7 +13,6 @@ from conftest import MINIMAL_TWB
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import hyper_engine
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import hyper, workbook
 
 # Each level repeats the one below ten times: lxml refuses the document as a whole.
@@ -27,7 +26,7 @@ _ENTITY_BOMB = (
 
 def _list_fields(filepath: str) -> str:
     reply: str = asyncio.run(
-        workbook.tableau_list_fields(DatasourceSelector(filepath=filepath))
+        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=filepath))
     )
     return reply
 

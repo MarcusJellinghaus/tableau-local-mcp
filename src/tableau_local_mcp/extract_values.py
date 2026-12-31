@@ -291,7 +291,7 @@ def _extract_column(
     if hits:
         raise ToolFailure(
             f"'{field}' is a calculated field, bin, group or set: its values aren't "
-            "stored in the extract. See tableau_list_calculated_fields."
+            "stored in the extract. See tableau_list_fields."
         )
     captions: list[str] = []
     for ds, columns in mapped.items():

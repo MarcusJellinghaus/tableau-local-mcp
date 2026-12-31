@@ -9,8 +9,8 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import COPIES_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields as cf
+from tableau_local_mcp.tools import workbook
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -84,13 +84,13 @@ def _remove(run_tool: RunTool, path: Path, field_name: str) -> str:
     )
 
 
-def test_list_calculated_fields_skips_copies(
+def test_list_fields_skips_the_calculated_fields_of_copies(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(COPIES_TWB)
     reply = run_tool(
-        cf.tableau_list_calculated_fields,
-        DatasourceSelector,
+        workbook.tableau_list_fields,
+        workbook.ListFieldsInput,
         filepath=str(path),
         datasource_name="Sales",
     )
@@ -124,17 +124,6 @@ def test_add_refuses_a_control_character_in_the_formula(
             formula="REGEXP_MATCH([A], '\b')",
             data_type="boolean",
         )
-
-
-def test_list_without_calculated_fields_is_a_normal_reply(
-    write_twb: Callable[[str], Path], run_tool: RunTool
-) -> None:
-    path = write_twb(_SALES_TWB)
-    reply = run_tool(
-        cf.tableau_list_calculated_fields, DatasourceSelector, filepath=str(path)
-    )
-
-    assert reply == "No calculated fields found in datasource 'Sales'."
 
 
 def test_own_field_with_the_name_of_a_copy(

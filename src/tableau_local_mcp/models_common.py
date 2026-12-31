@@ -19,7 +19,7 @@ class ReadWorkbookInput(BaseModel):
     filepath: WorkbookPath
 
 
-class DatasourceSelector(BaseModel):
+class DatasourceInput(BaseModel):
     """Input that requires selecting a datasource within a workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
@@ -27,6 +27,11 @@ class DatasourceSelector(BaseModel):
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
+
+
+class DatasourceSelector(DatasourceInput):
+    """Input of the list tools that show the details of the items named."""
+
     name: str | None = Field(
         default=None,
         description="Show details of the items whose caption or internal name contains this text",

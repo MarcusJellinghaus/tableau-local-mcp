@@ -19,7 +19,6 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state, twb_writer, workbook_io
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -46,7 +45,7 @@ def _save(path: Path, backup: bool = True) -> str:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.tableau_list_fields(DatasourceSelector(filepath=str(path)))
+        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=str(path)))
     )
     return result
 

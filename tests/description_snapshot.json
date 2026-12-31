@@ -347,14 +347,6 @@
         "ListActionsInput.filepath": "Workbook path, relative to the project folder"
       }
     },
-    "tableau_list_calculated_fields": {
-      "description": "List the calculated fields of a datasource: an overview, or the details of the fields named.\n\nBins and groups count as calculated fields, as in tableau_describe_workbook.\nWithout `name`: the names in three groups, calculated fields, bins (`<name> (bin of\n<field>)`) and groups (`<name> (group of <field>)`). With `name`: each field whose\ncaption or internal name contains it, with its internal name and data type; a\ncalculated field adds its full formula, a bin its size or size parameter, and, when\nset, hidden, folder, description, aliases, group members and compute using. Formulas\nshow fields by caption where the caption leads back to the field, so they work as\ninput again. Fields with equal captions show their internal names.",
-      "parameters": {
-        "DatasourceSelector.datasource_name": "Datasource name (auto-selected if only one)",
-        "DatasourceSelector.filepath": "Workbook path, relative to the project folder",
-        "DatasourceSelector.name": "Show details of the items whose caption or internal name contains this text"
-      }
-    },
     "tableau_list_custom_sql": {
       "description": "List the Custom SQL queries of a workbook in full, per datasource. Initial SQL, which Tableau runs when it connects, is listed with its length only.",
       "parameters": {
@@ -363,11 +355,11 @@
       }
     },
     "tableau_list_fields": {
-      "description": "List the fields of a datasource: an overview, or the details of the fields named.\n\nWithout `name`: the field names grouped by role and data type, calculated fields in\ngroups of their own, and one line counting the fields per number format. With `name`:\neach field whose caption or internal name contains it, with its internal name, role,\ndata type, whether it is calculated, its number format and, when set, hidden, folder,\ndescription, aliases, group members and compute using. Fields with equal captions\nshow their internal names. Each field appears once; a field stored only as a raw\nconnection column has the role and type Tableau gives it by default. Formulas are\nlisted by tableau_list_calculated_fields.",
+      "description": "List the fields of a datasource: an overview, or the details of the fields named.\n\nWithout `field_name`: the field names grouped by role and data type, calculated\nfields in groups of their own, then bins (`<name> (bin of <field>)`) and groups\n(`<name> (group of <field>)`), and one line counting the fields per number format.\nWith `field_name`: each field whose caption or internal name contains it, with its\ninternal name, role, data type, whether it is calculated and its number format; a\ncalculated field adds its full formula, a bin its field and size or size parameter,\na group its field; and, when set, hidden, folder, description, aliases, group\nmembers and compute using. Formulas show fields by caption where the caption leads\nback to the field, so they work as input again. Fields with equal captions show\ntheir internal names. Each field appears once; a field stored only as a raw\nconnection column has the role and type Tableau gives it by default.",
       "parameters": {
-        "DatasourceSelector.datasource_name": "Datasource name (auto-selected if only one)",
-        "DatasourceSelector.filepath": "Workbook path, relative to the project folder",
-        "DatasourceSelector.name": "Show details of the items whose caption or internal name contains this text"
+        "ListFieldsInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "ListFieldsInput.field_name": "Show details of the fields whose caption or internal name contains this text",
+        "ListFieldsInput.filepath": "Workbook path, relative to the project folder"
       }
     },
     "tableau_list_filters": {

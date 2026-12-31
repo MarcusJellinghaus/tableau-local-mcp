@@ -21,7 +21,7 @@ from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.tools import hyper as hyper_tools
 from tableau_local_mcp.workbook_io import _check_path
 
-EXPECTED_TOOL_COUNT = 67
+EXPECTED_TOOL_COUNT = 66
 QUERY_TOOL = "tableau_query_hyper"
 DELETE_SQL = 'WITH x AS (SELECT 1) DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
@@ -63,9 +63,7 @@ def _with_profit(xml: bytes) -> bytes:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.tableau_list_fields(
-            models_common.DatasourceSelector(filepath=str(path))
-        )
+        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=str(path)))
     )
     return result
 
@@ -150,9 +148,7 @@ def test_all_tools_are_registered_with_prefix_and_description_with_sql_queries()
 
 def test_list_fields(twb_path: Path) -> None:
     result = asyncio.run(
-        workbook.tableau_list_fields(
-            models_common.DatasourceSelector(filepath=str(twb_path))
-        )
+        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=str(twb_path)))
     )
     assert "Amount" in result
     assert "Region" in result

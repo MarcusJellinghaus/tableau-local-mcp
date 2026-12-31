@@ -177,8 +177,8 @@ def test_reading_tool_reply_is_cut_with_read_hint(
     path = _long_formula_workbook(write_twb, run_tool)
     result = _call(
         app.mcp,
-        "tableau_list_calculated_fields",
-        {"params": {"filepath": str(path), "name": "Profit Ratio"}},
+        "tableau_list_fields",
+        {"params": {"filepath": str(path), "field_name": "Profit Ratio"}},
     )
     assert not result.isError
     text = _text(result)

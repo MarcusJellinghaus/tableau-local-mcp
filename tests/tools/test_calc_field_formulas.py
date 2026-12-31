@@ -12,7 +12,6 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.checks.package import package_changes
 from tableau_local_mcp.checks.run import check_file
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import groups_bins, workbook
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -274,10 +273,10 @@ def test_datasource_without_physical_fields_writes_unknown_references_with_warni
 
 def _listed(run_tool: Run, path: Path, name: str) -> str:
     return run_tool(
-        cf.tableau_list_calculated_fields,
-        DatasourceSelector,
+        workbook.tableau_list_fields,
+        workbook.ListFieldsInput,
         filepath=str(path),
-        name=name,
+        field_name=name,
     )
 
 
@@ -297,7 +296,7 @@ def test_listed_formula_uses_captions_and_works_as_input(
     shown = 'IF [Amount incl. VAT] > 1000 THEN "large" ELSE "small" END'
     listed = _listed(run_tool, path, "Large order")
     assert listed.splitlines()[1:] == [
-        "Large order: internal [Calculation_Large_order], string",
+        "Large order: internal [Calculation_Large_order], calculated dimension, string",
         f"formula: {shown}",
     ], listed
 
@@ -321,7 +320,8 @@ def test_listed_bin_formula_uses_the_caption(
 
     listed = _listed(run_tool, path, "(bin)")
     assert listed.splitlines()[1:] == [
-        "Amount incl. VAT (bin): internal [Amount incl. VAT (bin)], integer, "
-        "bin of Amount incl. VAT, size 100"
+        "Amount incl. VAT (bin): internal [Amount incl. VAT (bin)], calculated "
+        "dimension, integer",
+        "bin of Amount incl. VAT, size 100",
     ], listed
     assert "[Calculation_Amount_incl__VAT]" not in listed

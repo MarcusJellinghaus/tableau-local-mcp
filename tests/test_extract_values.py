@@ -258,7 +258,7 @@ def test_field_not_stored_in_the_extract_is_refused(kind: str) -> None:
 
     assert _refusal(root, "Margin") == (
         "'Margin' is a calculated field, bin, group or set: its values aren't stored"
-        " in the extract. See tableau_list_calculated_fields."
+        " in the extract. See tableau_list_fields."
     )
 
 

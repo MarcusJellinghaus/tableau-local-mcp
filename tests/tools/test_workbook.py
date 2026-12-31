@@ -13,7 +13,6 @@ from schema_cases.schema_case import COPIES_TWB
 
 from tableau_local_mcp.checks.package import package_changes
 from tableau_local_mcp.checks.run import check_file
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, formatting
 from tableau_local_mcp.tools import workbook as wb
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -93,10 +92,10 @@ def test_edit_and_save_under_an_upper_case_extension(
 def _amount_details(run_tool: Callable[..., str], path: Path) -> str:
     reply = run_tool(
         wb.tableau_list_fields,
-        DatasourceSelector,
+        wb.ListFieldsInput,
         filepath=str(path),
         datasource_name="Sales",
-        name="Amount",
+        field_name="Amount",
     )
     return next(line for line in reply.splitlines() if line.startswith("Amount:"))
 
@@ -146,7 +145,7 @@ def test_list_fields_skips_copies_and_keeps_connection_columns(
 
     reply = run_tool(
         wb.tableau_list_fields,
-        DatasourceSelector,
+        wb.ListFieldsInput,
         filepath=str(path),
         datasource_name="Sales",
     )
@@ -242,7 +241,7 @@ def test_modify_connection_without_changes_is_a_failure(
 @pytest.mark.parametrize(
     ("tool", "model", "fields"),
     [
-        (wb.tableau_list_fields, DatasourceSelector, {}),
+        (wb.tableau_list_fields, wb.ListFieldsInput, {}),
         (wb.tableau_modify_connection, wb.ModifyConnectionInput, {"server": "s"}),
         (
             wb.tableau_set_datasource_caption,

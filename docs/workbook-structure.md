@@ -233,8 +233,7 @@ How to read these tables:
 |---|---|---|
 | Workbook | `describe_workbook()` | `check_workbook()` looks for damage |
 | Data source | `describe_workbook()` | `list_custom_sql()` for its SQL |
-| Field | `list_fields()` | `list_fields(name?)` |
-| Calculated field, group, bin | `list_calculated_fields()` | `list_calculated_fields(name?)` |
+| Field, calculated field, group, bin | `list_fields()` | `list_fields(field_name?)` |
 | Set | `list_sets()` | `list_sets(name?)` |
 | Parameter | `list_parameters()` | `list_parameters(name?)` |
 | Worksheet | `describe_workbook()` | `describe_workbook(name?)`, `list_tooltips(worksheet_name?)` |

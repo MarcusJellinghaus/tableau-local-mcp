@@ -1,6 +1,6 @@
-"""Tests for the details of a field named in tableau_list_fields and tableau_list_calculated_fields.
+"""Tests for the details of a field named in tableau_list_fields.
 
-Each detail is set with the tool a user calls, then read back with ``name``.
+Each detail is set with the tool a user calls, then read back with ``field_name``.
 """
 
 from collections.abc import Callable
@@ -46,17 +46,10 @@ def path(write_twb: Callable[[str], Path]) -> Path:
 
 def _fields(run_tool: Run, path: Path, **fields: str) -> list[str]:
     reply = run_tool(
-        workbook.tableau_list_fields, DatasourceSelector, filepath=str(path), **fields
-    )
-    return reply.splitlines()
-
-
-def _calcs(run_tool: Run, path: Path, name: str) -> list[str]:
-    reply = run_tool(
-        calc_fields.tableau_list_calculated_fields,
-        DatasourceSelector,
+        workbook.tableau_list_fields,
+        workbook.ListFieldsInput,
         filepath=str(path),
-        name=name,
+        **fields,
     )
     return reply.splitlines()
 
@@ -86,13 +79,13 @@ def test_a_hidden_field_says_hidden(run_tool: Run, path: Path) -> None:
         hidden=True,
     )
 
-    assert _fields(run_tool, path, name="Region")[1:] == [_REGION, "hidden"]
+    assert _fields(run_tool, path, field_name="Region")[1:] == [_REGION, "hidden"]
 
 
 def test_the_description_is_shown_in_quotes(run_tool: Run, path: Path) -> None:
     _describe(run_tool, path, "Region", "Sales region")
 
-    assert _fields(run_tool, path, name="Region")[1:] == [
+    assert _fields(run_tool, path, field_name="Region")[1:] == [
         _REGION,
         'description: "Sales region"',
     ]
@@ -108,7 +101,7 @@ def test_aliases_are_shown_value_to_alias(run_tool: Run, path: Path) -> None:
         aliases={"West": "Westen", "East": "Ost"},
     )
 
-    assert _fields(run_tool, path, name="Region")[1:] == [
+    assert _fields(run_tool, path, field_name="Region")[1:] == [
         _REGION,
         "aliases (2): East → Ost, West → Westen",
     ]
@@ -124,13 +117,13 @@ def test_the_folder_is_named(run_tool: Run, path: Path) -> None:
         field_names=["Region"],
     )
 
-    assert _fields(run_tool, path, name="Region")[1:] == [
+    assert _fields(run_tool, path, field_name="Region")[1:] == [
         _REGION,
         "folder: Geography",
     ]
 
 
-def test_group_members_read_the_same_in_both_tools(run_tool: Run, path: Path) -> None:
+def test_a_group_names_its_field_and_members(run_tool: Run, path: Path) -> None:
     _set(
         run_tool,
         groups_bins.tableau_add_group,
@@ -140,13 +133,14 @@ def test_group_members_read_the_same_in_both_tools(run_tool: Run, path: Path) ->
         field_name="Region",
         groups={"East+West": ["West", "East"], "North": ["North"]},
     )
-    members = ["group East+West (2): East, West", "group North (1): North"]
 
-    in_fields = _fields(run_tool, path, name="Region Groups")
-    in_calcs = _calcs(run_tool, path, "Region Groups")
+    lines = _fields(run_tool, path, field_name="Region Groups")
 
-    assert in_fields[2:] == members, in_fields
-    assert in_calcs[2:] == members, in_calcs
+    assert lines[2:] == [
+        "group of Region",
+        "group East+West (2): East, West",
+        "group North (1): North",
+    ], lines
 
 
 @pytest.mark.parametrize(
@@ -169,7 +163,7 @@ def test_compute_using_names_the_addressing_fields(
         compute_using=compute_using,
     )
 
-    lines = _calcs(run_tool, path, "Running")
+    lines = _fields(run_tool, path, field_name="Running")
 
     assert lines[-1] == shown, lines
     assert lines[2].startswith("formula: "), lines
@@ -181,7 +175,7 @@ def test_every_match_gets_its_details_below_its_own_line(
     _describe(run_tool, path, "Ship Mode", "How it ships")
     _describe(run_tool, path, "Ship Date", "When it ships")
 
-    assert _fields(run_tool, path, name="Ship") == [
+    assert _fields(run_tool, path, field_name="Ship") == [
         "Sales: 2 of 5 fields match 'Ship'",
         "Ship Mode: internal [Ship Mode], dimension, string",
         'description: "How it ships"',
@@ -193,7 +187,7 @@ def test_every_match_gets_its_details_below_its_own_line(
 def test_a_field_without_details_keeps_its_short_reply(
     run_tool: Run, path: Path
 ) -> None:
-    assert _fields(run_tool, path, name="Category") == [
+    assert _fields(run_tool, path, field_name="Category") == [
         "Sales: 1 of 5 fields match 'Category'",
         "Category: internal [Category], dimension, string",
     ]
@@ -217,7 +211,7 @@ def test_a_long_alias_list_wraps(run_tool: Run, path: Path) -> None:
         aliases=aliases,
     )
 
-    lines = _fields(run_tool, path, name="Region")
+    lines = _fields(run_tool, path, field_name="Region")
 
     assert lines[2].startswith("aliases (300): Value 000 → Alias number 000, "), lines
     assert len(lines) > 4, lines

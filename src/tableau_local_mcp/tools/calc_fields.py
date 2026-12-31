@@ -1,4 +1,4 @@
-"""MCP tools that list, add, change and remove calculated fields in a datasource."""
+"""MCP tools that add, change and remove calculated fields in a datasource."""
 
 from typing import Literal
 
@@ -8,8 +8,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.describe.datasources import CalcInfo, _field_label, _read_calcs
-from tableau_local_mcp.describe.field_parts import _detail_lines
+from tableau_local_mcp.describe.datasources import _field_label
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.formula_fields import (
     _Field,
@@ -25,13 +24,10 @@ from tableau_local_mcp.formula_text import (
     _calls_table_calc,
     _escape_name,
     _is_name_chain,
-    _unbracket,
 )
-from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
-from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
 from tableau_local_mcp.workbook_io import (
-    _parse_workbook,
     _parse_workbook_for_edit,
     _store_workbook,
 )
@@ -43,93 +39,6 @@ from tableau_local_mcp.xml_helpers import (
     _own_columns,
 )
 from tableau_local_mcp.xml_order import _insert_in_ds_order
-
-
-@mcp.tool(
-    name="tableau_list_calculated_fields",
-    annotations=ToolAnnotations(
-        title="List Calculated Fields with Formulas",
-        readOnlyHint=True,
-        destructiveHint=False,
-        idempotentHint=True,
-        openWorldHint=False,
-    ),
-)
-async def tableau_list_calculated_fields(params: DatasourceSelector) -> str:
-    """List the calculated fields of a datasource: an overview, or the details of the fields named.
-
-    Bins and groups count as calculated fields, as in tableau_describe_workbook.
-    Without `name`: the names in three groups, calculated fields, bins (`<name> (bin of
-    <field>)`) and groups (`<name> (group of <field>)`). With `name`: each field whose
-    caption or internal name contains it, with its internal name and data type; a
-    calculated field adds its full formula, a bin its size or size parameter, and, when
-    set, hidden, folder, description, aliases, group members and compute using. Formulas
-    show fields by caption where the caption leads back to the field, so they work as
-    input again. Fields with equal captions show their internal names.
-
-    Args:
-        params (DatasourceSelector): filepath, optional datasource_name and name.
-
-    Returns:
-        str: Plain lines; a long reply ends after a complete name with "N of M shown,
-        filter by name".
-    """
-    tree = _parse_workbook(params.filepath)
-    root = tree.getroot()
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
-
-    calcs = _read_calcs(root, ds)
-    if not calcs:
-        return f"No calculated fields found in datasource '{ds_caption}'."
-
-    if params.name:
-        needle = params.name
-        hits = [c for c in calcs if _matches(needle, c.label, c.internal)]
-        if not hits:
-            return f"No calculated field in '{ds_caption}' matches '{needle}'."
-        return _fit(
-            [
-                "\n".join(
-                    [_calc_details(c), *_detail_lines(root, ds, _unbracket(c.internal))]
-                )
-                for c in hits
-            ],
-            head=(
-                f"{ds_caption}: {len(hits)} of {len(calcs)} calculated fields "
-                f"match '{needle}'"
-            ),
-            hint="name",
-        )
-
-    groups: dict[str, list[str]] = {"calculated fields": [], "bins": [], "groups": []}
-    for c in calcs:
-        if c.kind == "calculated":
-            groups["calculated fields"].append(c.label)
-        else:
-            groups[f"{c.kind}s"].append(f"{c.label} ({c.kind} of {c.source})")
-    return _fit_groups(
-        [(group, names) for group, names in groups.items() if names],
-        head=f"{ds_caption}: {len(calcs)} calculated fields",
-        hint="name",
-    )
-
-
-def _calc_details(calc: CalcInfo) -> str:
-    """Return the details of one calculated field, bin or group.
-
-    Returns:
-        ``label: internal [name], datatype``, then ``, bin of F, size S`` for a bin,
-        ``, group of F`` for a group, or a ``formula: …`` line with the full formula.
-    """
-    parts = [f"internal {calc.internal}", calc.datatype]
-    if calc.kind != "calculated":
-        parts.append(f"{calc.kind} of {calc.source}")
-    if calc.bin_size:
-        parts.append(calc.bin_size)
-    text = f"{_quoted(calc.label)}: {', '.join(parts)}"
-    if calc.kind == "calculated":
-        text += f"\nformula: {calc.formula}"
-    return text
 
 
 class AddCalculatedFieldInput(BaseModel):
