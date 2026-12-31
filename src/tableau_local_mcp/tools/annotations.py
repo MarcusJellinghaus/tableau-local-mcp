@@ -490,11 +490,13 @@ class AddTotalsInput(ToolInput):
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to add totals to", min_length=1
     )
-    row_totals: bool = Field(
-        default=False, description="Whether to show Grand Totals for rows"
+    row_totals: bool | None = Field(
+        default=None,
+        description="Grand Totals for rows: true adds, false removes, left out keeps",
     )
-    col_totals: bool = Field(
-        default=False, description="Whether to show Grand Totals for columns"
+    col_totals: bool | None = Field(
+        default=None,
+        description="Grand Totals for columns: true adds, false removes, left out keeps",
     )
 
 
@@ -505,19 +507,23 @@ class AddTotalsInput(ToolInput):
     ),
 )
 async def tableau_add_totals(params: AddTotalsInput) -> str:
-    """Set or clear the grand totals of a worksheet.
+    """Add or remove the grand totals of a worksheet; give row_totals, col_totals or both.
 
     Sets the ``total`` attribute of the Columns shelf (row totals) and of the Rows
-    shelf (column totals); an option that is False removes its attribute. A missing
-    shelf is created at its place in the table only to set a total.
+    shelf (column totals): True adds it, False removes it, a side left out stays. A
+    missing shelf is created at its place in the table only to set a total.
 
     Returns:
-        One line with the resulting state of the row and the column totals, or
-        "No change: ..." when there were no totals to remove.
+        One line naming the sides switched on or off, or "No change: ..." when
+        there were no totals to remove.
 
     Raises:
-        ToolFailure: If the worksheet or its table is missing; the message says why.
+        ToolFailure: If neither side is given or the worksheet or its table is
+            missing; the message says why.
     """
+    if params.row_totals is None and params.col_totals is None:
+        raise ToolFailure("Nothing to change: give row_totals or col_totals.")
+
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
 
@@ -533,8 +539,16 @@ async def tableau_add_totals(params: AddTotalsInput) -> str:
     if table is None:
         raise ToolFailure(f"Worksheet '{params.worksheet_name}' has no <table> object.")
 
-    removed = False
-    for tag, on in (("cols", params.row_totals), ("rows", params.col_totals)):
+    given = [
+        (tag, side, on)
+        for tag, side, on in (
+            ("cols", "row", params.row_totals),
+            ("rows", "column", params.col_totals),
+        )
+        if on is not None
+    ]
+    changes = False
+    for tag, _, on in given:
         shelf = table.find(tag)
         if shelf is None:
             if not on:
@@ -542,20 +556,17 @@ async def tableau_add_totals(params: AddTotalsInput) -> str:
             shelf = _insert_in_order(table, tag, _TABLE_ORDER)
         if on:
             shelf.set("total", "true")
+            changes = True
         elif shelf.get("total") is not None:
             del shelf.attrib["total"]
-            removed = True
+            changes = True
 
-    if not (params.row_totals or params.col_totals or removed):
-        return _reply(f"No change: '{params.worksheet_name}' has no grand totals.")
+    if not changes:
+        side = f"{given[0][1]} " if len(given) == 1 else ""
+        return _reply(
+            f"No change: '{params.worksheet_name}' has no {side}grand totals."
+        )
 
     _store_workbook(params.filepath, tree)
-    return _reply(
-        f"Grand totals on '{params.worksheet_name}': "
-        f"rows {_on_off(params.row_totals)}, columns {_on_off(params.col_totals)}."
-    )
-
-
-def _on_off(on: bool) -> str:
-    """Return "on" or "off" for a total's state."""
-    return "on" if on else "off"
+    states = ", ".join(f"{side}s {'on' if on else 'off'}" for _, side, on in given)
+    return _reply(f"Grand totals on '{params.worksheet_name}': {states}.")

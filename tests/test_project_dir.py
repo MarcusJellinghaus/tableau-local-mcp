@@ -30,6 +30,7 @@ Tool = Callable[[Any], Coroutine[Any, Any, str]]
 
 # Real inputs for tools that answer before touching the path.
 EXTRA_ARGS: dict[str, dict[str, Any]] = {
+    "tableau_add_totals": {"worksheet_name": "Sheet 1", "row_totals": True},
     "tableau_set_axis": {"worksheet_name": "Sheet 1", "title": "T"},
     "tableau_set_worksheet_format": {"worksheet_name": "Sheet 1", "font_size": "10"},
     "tableau_modify_worksheet": {"worksheet_name": "Sheet 1", "title": "T"},

@@ -188,11 +188,11 @@
       }
     },
     "tableau_add_totals": {
-      "description": "Set or clear the grand totals of a worksheet.\n\nSets the ``total`` attribute of the Columns shelf (row totals) and of the Rows\nshelf (column totals); an option that is False removes its attribute. A missing\nshelf is created at its place in the table only to set a total.",
+      "description": "Add or remove the grand totals of a worksheet; give row_totals, col_totals or both.\n\nSets the ``total`` attribute of the Columns shelf (row totals) and of the Rows\nshelf (column totals): True adds it, False removes it, a side left out stays. A\nmissing shelf is created at its place in the table only to set a total.",
       "parameters": {
-        "AddTotalsInput.col_totals": "Whether to show Grand Totals for columns",
+        "AddTotalsInput.col_totals": "Grand Totals for columns: true adds, false removes, left out keeps",
         "AddTotalsInput.filepath": "Workbook path, relative to the project folder",
-        "AddTotalsInput.row_totals": "Whether to show Grand Totals for rows",
+        "AddTotalsInput.row_totals": "Grand Totals for rows: true adds, false removes, left out keeps",
         "AddTotalsInput.worksheet_name": "Name of the worksheet to add totals to"
       }
     },
@@ -212,7 +212,7 @@
       }
     },
     "tableau_apply_theme": {
-      "description": "Apply colours and fonts to worksheets and, with dashboard_name, a dashboard.\n\nWithout row_band_color, rows are banded in the background colour: no visible bands.",
+      "description": "Apply colours and fonts to worksheets and, with dashboard_name, a dashboard.\n\nOnly the settings given are replaced; all others stay. Without row_band_color,\nbackground_color also bands the rows in it: no visible bands. Without\nbackground_color, dashboard_background_color also colours the sheet title areas.",
       "parameters": {
         "ApplyThemeInput.background_color": "Sheet background, #RRGGBB or #AARRGGBB; with dashboard_name also its sheet title areas.",
         "ApplyThemeInput.border_color": "Cell and header border colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",

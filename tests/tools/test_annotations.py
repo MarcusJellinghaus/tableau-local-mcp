@@ -500,7 +500,7 @@ def _totals(path: Path, **kwargs: Any) -> str:
 
 def test_both_totals_false_leaves_no_subtotals(workbook: Path) -> None:
     _totals(workbook, row_totals=True, col_totals=True)
-    _totals(workbook)
+    _totals(workbook, row_totals=False, col_totals=False)
     table = _table(workbook)
     assert table.find("subtotals") is None
     for tag in ("rows", "cols"):
@@ -510,8 +510,9 @@ def test_both_totals_false_leaves_no_subtotals(workbook: Path) -> None:
 
 
 def test_both_totals_false_without_totals_changes_nothing(workbook: Path) -> None:
+    off = {"row_totals": False, "col_totals": False}
     _totals(workbook, row_totals=True)
-    _totals(workbook)
+    _totals(workbook, **off)
     before = _dump(workbook)
-    assert _totals(workbook) == "No change: 'Sheet 1' has no grand totals."
+    assert _totals(workbook, **off) == "No change: 'Sheet 1' has no grand totals."
     assert _dump(workbook) == before

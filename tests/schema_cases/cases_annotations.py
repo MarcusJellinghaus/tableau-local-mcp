@@ -190,7 +190,7 @@ CASES = [
         "add_totals-both_false",
         annotations.tableau_add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1"},
+        {"worksheet_name": "Sheet 1", "row_totals": False, "col_totals": False},
         xpath=(
             "//worksheet[@name='Sheet 1']/table[rows][cols]"
             "[not(rows/@total)][not(cols/@total)][not(subtotals)]"

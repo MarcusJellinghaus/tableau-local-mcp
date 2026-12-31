@@ -144,7 +144,9 @@ def _remove_format(style: etree._Element, element: str, attr: str) -> None:
 async def tableau_apply_theme(params: ApplyThemeInput) -> str:
     """Apply colours and fonts to worksheets and, with dashboard_name, a dashboard.
 
-    Without row_band_color, rows are banded in the background colour: no visible bands.
+    Only the settings given are replaced; all others stay. Without row_band_color,
+    background_color also bands the rows in it: no visible bands. Without
+    background_color, dashboard_background_color also colours the sheet title areas.
 
     Returns:
         One line: the number of styled worksheets, the sheets mark_palette skipped
@@ -166,26 +168,22 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
         value: str,
         **extra: str,
     ) -> None:
-        """Set a <format> tag, matching by attr + any extra qualifiers.
+        """Set a <format> tag, matching by attr and exactly the extra qualifiers.
 
-        Without a ``scope`` qualifier only an unscoped format matches, so a scoped
-        one (one direction's grid lines, say) is never overwritten.
+        A narrower format (one field's, the totals', one direction's grid lines) is
+        a setting of its own and is never overwritten.
         """
-        query = f"format[@attr='{attr}']"
-        for k, v in extra.items():
-            query += f"[@{k}='{v}']"
+        props: dict[str, str] = {"attr": attr, **extra}
         fmt = next(
             (
                 f
-                for f in rule.findall(query)
-                if "scope" in extra or f.get("scope") is None
+                for f in rule.findall("format")
+                if {k: v for k, v in f.items() if k != "value"} == props
             ),
             None,
         )
         if fmt is None:
-            props: dict[str, str] = {"attr": attr, "value": value}
-            props.update(extra)
-            etree.SubElement(rule, "format", props)
+            etree.SubElement(rule, "format", {**props, "value": value})
         else:
             fmt.set("value", value)
 
@@ -258,23 +256,7 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                 "No targeted worksheet has a color encoding for mark_palette."
             )
 
-    # ── PASS 1: Purge old color formats ──────────────────────────
-    # band-size goes with band-color: left in place, a second identical call would
-    # write the table's background after it and change the XML.
-    purge_attrs = {"background-color", "band-color", "band-size", "color"}
-    for ws in target_ws:
-        table = ws.find("table")
-        if table is None:
-            continue
-        style = table.find("style")
-        if style is None:
-            continue
-        for rule in style.findall("style-rule"):
-            for fmt in list(rule.findall("format")):
-                if fmt.get("attr") in purge_attrs:
-                    rule.remove(fmt)
-
-    # ── PASS 2: Inject new styles ────────────────────────────────
+    # ── Sheet styles: only the formats of the settings given ─────
     title_color = params.header_font_color or params.text_color
     for ws in target_ws:
         table = ws.find("table")
@@ -376,8 +358,6 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             _remove_format(ds, "dashboard", "background-color")
             if title_color:
                 _set_fmt(_style_rule(ds, "dash-title"), "color", title_color)
-            else:
-                _remove_format(ds, "dash-title", "color")
         _set_fmt(_style_rule(ds, "dash-subtitle"), "background-color", title_bg)
 
     _store_workbook(params.filepath, tree)

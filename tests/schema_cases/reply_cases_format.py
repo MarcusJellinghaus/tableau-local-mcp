@@ -138,7 +138,7 @@ REPLY_CASES_FORMAT = [
         annotations.tableau_add_totals,
         annotations.AddTotalsInput,
         {"worksheet_name": "Sheet 1", "row_totals": True},
-        expect=("Grand totals on 'Sheet 1': rows on, columns off.",),
+        expect=("Grand totals on 'Sheet 1': rows on.",),
     ),
     ReplyCase(
         "add_totals-both_on",
@@ -149,7 +149,7 @@ REPLY_CASES_FORMAT = [
         "add_totals-only_removes",
         annotations.tableau_add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1"},
+        {"worksheet_name": "Sheet 1", "row_totals": False, "col_totals": False},
         setup=(_BOTH_TOTALS,),
         expect=("Grand totals on 'Sheet 1': rows off, columns off.",),
         absent=("added", "Added"),
@@ -158,7 +158,7 @@ REPLY_CASES_FORMAT = [
         "add_totals-no_change",
         annotations.tableau_add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1"},
+        {"worksheet_name": "Sheet 1", "row_totals": False, "col_totals": False},
         expect=("No change: 'Sheet 1' has no grand totals.",),
     ),
 ]

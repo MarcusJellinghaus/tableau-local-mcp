@@ -258,7 +258,7 @@ def test_dashboard_title_colour(
     assert _title_rule(_find_dashboard(workbook, "Dash")) == expected
 
 
-def test_second_call_without_text_colour_removes_title_colour(workbook: Path) -> None:
+def test_second_call_without_text_colour_keeps_title_colour(workbook: Path) -> None:
     _dashboard(workbook, "Dash")
     _apply(
         workbook,
@@ -267,7 +267,7 @@ def test_second_call_without_text_colour_removes_title_colour(workbook: Path) ->
         text_color="#ffffff",
     )
     _apply(workbook, dashboard_name="Dash", dashboard_background_color="#0b5345")
-    assert _title_rule(_find_dashboard(workbook, "Dash")) is None
+    assert _title_rule(_find_dashboard(workbook, "Dash")) == _WHITE_TITLE
 
 
 def test_without_dashboard_background_title_is_untouched(workbook: Path) -> None:
@@ -416,7 +416,7 @@ def test_errors_change_nothing(
         pytest.param({"mark_color": "zz"}, "zz", id="mark-not-hex"),
     ],
 )
-def test_invalid_colour_is_an_error_and_purges_nothing(
+def test_invalid_colour_is_an_error_and_changes_nothing(
     workbook: Path, kwargs: dict[str, Any], value: str
 ) -> None:
     _apply(workbook, background_color="#111111")
@@ -451,11 +451,12 @@ def test_dashboard_name_alone_is_no_theme_property(workbook: Path) -> None:
     assert _dump(workbook) == before
 
 
-def test_dashboard_colour_alone_purges_sheet_backgrounds(workbook: Path) -> None:
+def test_dashboard_colour_alone_keeps_sheet_backgrounds(workbook: Path) -> None:
     _dashboard(workbook, "Dash")
     _apply(workbook, background_color="#111111")
+    before = _sheet_formats(workbook, "background-color")
     _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
-    assert _sheet_backgrounds(workbook) == []
+    assert _sheet_formats(workbook, "background-color") == before
     assert _dashboard_colour(_find_dashboard(workbook, "Dash")) == "#222222"
 
 
