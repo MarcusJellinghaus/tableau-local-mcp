@@ -43,7 +43,8 @@ def test_modify_item_without_changes_is_an_error(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     before = _xml(dashboard_workbook)
-    with pytest.raises(ToolFailure, match=r"^No layout changes specified\.$"):
+    message = r"^No changes specified\. Give x, y, w, h, url or background_color\.$"
+    with pytest.raises(ToolFailure, match=message):
         run_tool(
             modify_dashboard_item,
             ModifyDashboardItemInput,

@@ -2163,6 +2163,9 @@
         "ModifyDashboardItemInput": {
           "additionalProperties": false,
           "properties": {
+            "background_color": {
+              "type": "string"
+            },
             "dashboard_name": {
               "type": "string"
             },
@@ -2177,6 +2180,9 @@
               "type": "string"
             },
             "item_name": {
+              "type": "string"
+            },
+            "url": {
               "type": "string"
             },
             "w": {

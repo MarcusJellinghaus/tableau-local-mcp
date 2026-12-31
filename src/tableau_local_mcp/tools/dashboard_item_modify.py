@@ -1,5 +1,6 @@
 """MCP tool that changes one dashboard item."""
 
+from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import Field
 
@@ -7,6 +8,7 @@ from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_sizing import _in_flow, _set_child_size
 from tableau_local_mcp.dashboard_xml import (
     _CONTAINER_TYPES,
+    _check_color,
     _check_zone,
     _edge_notes,
     _ignored_note,
@@ -17,9 +19,18 @@ from tableau_local_mcp.sheet_lookup import _dashboard_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_order import _zone_kind
 
+# zone kind -> the content inputs it takes; a kind not listed takes none
+_CONTENT_INPUTS: dict[str, frozenset[str]] = {
+    "text": frozenset({"background_color"}),
+    "title": frozenset({"background_color"}),
+    "blank": frozenset({"background_color"}),
+    "image": frozenset({"background_color", "url"}),
+    "web": frozenset({"background_color", "url"}),
+}
+
 
 class ModifyDashboardItemInput(ToolInput):
-    """Input for moving or resizing one item of a dashboard."""
+    """Input for changing one item of a dashboard."""
 
     file_path: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
@@ -45,35 +56,122 @@ class ModifyDashboardItemInput(ToolInput):
             "New height, 1-100000; in a vertical_container a fixed pixel height"
         ),
     )
+    url: str | None = Field(default=None, description="image, web: the new URL")
+    background_color: str | None = Field(
+        default=None,
+        description="text, title, blank, image, web: #RRGGBB; 'none' removes it",
+    )
+
+
+def _check_content(zone: etree._Element, changes: dict[str, str]) -> None:
+    """Refuse content inputs the item's type doesn't take, then unusable values.
+
+    Raises:
+        ToolFailure: If an input doesn't fit the zone's kind, the url is empty or the
+            background colour is neither ``'none'`` nor ``#RRGGBB``.
+    """
+    kind = _zone_kind(zone)
+    unused = [n for n in changes if n not in _CONTENT_INPUTS.get(kind, frozenset())]
+    if unused:
+        # Containers are named as the item types the tools take
+        label = _CONTAINER_TYPES.get(kind, kind)
+        raise ToolFailure(
+            f"Item {zone.get('id')} has the type '{label}'"
+            f" and takes no {' or '.join(unused)}."
+        )
+    if "url" in changes and not changes["url"].strip():
+        raise ToolFailure("url is empty; to delete the item use remove_dashboard_item.")
+    color = changes.get("background_color")
+    if color is not None and color != "none":
+        _check_color(color)
+
+
+def _set_background(zone: etree._Element, value: str) -> None:
+    """Set the background colour of a zone, or remove it with ``'none'``.
+
+    The other formats of the zone's style stay.
+    """
+    style = zone.find("zone-style")
+    fmt = None if style is None else style.find("format[@attr='background-color']")
+    if value == "none":
+        if style is not None and fmt is not None:
+            style.remove(fmt)
+        return
+    if fmt is None:
+        if style is None:
+            # The schema wants <zone-style> as the zone's last child
+            style = etree.SubElement(zone, "zone-style")
+        fmt = etree.SubElement(style, "format", attr="background-color")
+    fmt.set("value", value)
+
+
+def _set_url(zone: etree._Element, kind: str, url: str) -> None:
+    """Write the address an image or web zone shows.
+
+    An image's ``url`` attribute is its click link and stays.
+    """
+    for name in ("param", "image-file-url") if kind == "image" else ("url",):
+        zone.set(name, url)
+
+
+def _device_note(db: etree._Element, zone: etree._Element) -> str:
+    """Name the device layouts holding their own copy of the item.
+
+    A copy has the same id and kind.
+
+    Returns:
+        The note, or ``""`` when no device layout has a copy.
+    """
+    item_id, kind = zone.get("id"), _zone_kind(zone)
+    names = [
+        layout.get("name", "")
+        for layout in db.findall("devicelayouts/devicelayout")
+        if any(
+            z.get("id") == item_id and _zone_kind(z) == kind
+            for z in layout.iterfind("zones//zone")
+        )
+    ]
+    if not names:
+        return ""
+    return (
+        f"Not changed: the copy of item {item_id} in the {' and '.join(names)}"
+        " device layout."
+    )
 
 
 @mcp.tool(
     description=(
-        "Move and resize one item of a dashboard, given by its id or name. In a"
-        " horizontal_container or vertical_container only the value along it"
+        "Change one item of a dashboard, given by its id or name: move and resize"
+        " it, set the url of an image or web item, or the background_color of a"
+        " text, title, blank, image or web item. Inputs left out stay as they are."
+        " In a horizontal_container or vertical_container only the value along it"
         " counts (w in a row, h in a column) and becomes a fixed pixel size; the"
-        " siblings share the rest. It changes no text, link or colour of an item."
-        " The whole layout is replaced with modify_dashboard_layout."
+        " siblings share the rest. The whole layout is replaced with"
+        " modify_dashboard_layout."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def modify_dashboard_item(params: ModifyDashboardItemInput) -> str:
-    """Move or resize a dashboard item found by ID or name.
+    """Move, resize or change a dashboard item found by ID or name.
 
     A name finds the item showing that worksheet first (not its filter cards or
     legends), else the first item with the name. In a ``horz`` or ``vert``
     container only ``w`` or ``h`` counts: it becomes a fixed pixel size, and the
-    siblings share the rest.
+    siblings share the rest. ``url`` and ``background_color`` are written into the
+    item where it is; ``_CONTENT_INPUTS`` says which item types take them. Inputs
+    left out stay as they are. Device layouts are not changed.
 
     Returns:
         One line with the changed item's id, plus notes on values without effect,
-        the sizes and fits written in a container, and an item over the edge.
+        the sizes and fits written in a container, an item over the edge and a copy
+        of the item in a device layout.
 
     Raises:
         ToolFailure: If the dashboard or item is not found, not exactly one of item_id
-            and item_name is given, no change is given, an item in a container lacks
-            the value along it, or its size overflows a fixed-size dashboard; the
-            message says why.
+            and item_name is given, no change is given, the item's type doesn't take
+            a given input, a value is empty or out of range, an item being placed in
+            a container lacks the value along it, or its size overflows a fixed-size
+            dashboard; the message says why.
     """
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
@@ -112,25 +210,45 @@ async def modify_dashboard_item(params: ModifyDashboardItemInput) -> str:
         for k, v in zip("xywh", (params.x, params.y, params.w, params.h), strict=True)
         if v is not None
     }
-    if not given:
-        raise ToolFailure("No layout changes specified.")
+    changes = {
+        name: value
+        for name, value in (
+            ("url", params.url),
+            ("background_color", params.background_color),
+        )
+        if value is not None
+    }
+    if not given and not changes:
+        raise ToolFailure(
+            "No changes specified. Give x, y, w, h, url or background_color."
+        )
+    _check_content(target, changes)
     item_id = target.get("id", identifier)
-    direction = _in_flow(target)
+    kind = _zone_kind(target)
     notes: list[str] = []
-    if direction is None:
-        for key, value in given.items():
-            target.set(key, str(value))
-    else:
-        # Tableau sizes a child of a container only along the container
-        axis = "w" if direction == "horz" else "h"
-        if axis not in given:
-            raise ToolFailure(
-                f"Item {item_id} is in a {_CONTAINER_TYPES[direction]}: only {axis}"
-                " counts there."
-            )
-        notes.append(_ignored_note([key for key in given if key != axis], direction))
-        notes += _set_child_size(root, db, target, given[axis])
-    notes.append(_edge_notes([target]))
+    if given:
+        direction = _in_flow(target)
+        if direction is None:
+            for key, value in given.items():
+                target.set(key, str(value))
+        else:
+            # Tableau sizes a child of a container only along the container
+            axis = "w" if direction == "horz" else "h"
+            if axis not in given:
+                raise ToolFailure(
+                    f"Item {item_id} is in a {_CONTAINER_TYPES[direction]}: only {axis}"
+                    " counts there."
+                )
+            notes.append(_ignored_note([k for k in given if k != axis], direction))
+            notes += _set_child_size(root, db, target, given[axis])
+        notes.append(_edge_notes([target]))
+    if "url" in changes:
+        _set_url(target, kind, changes["url"])
+    if "background_color" in changes:
+        _set_background(target, changes["background_color"])
+    # A title's text and font are shared with the device layouts
+    if changes and (kind != "title" or "background_color" in changes):
+        notes.append(_device_note(db, target))
 
     _store_workbook(params.file_path, tree)
     return _reply(f"Changed item {item_id} on '{board}'.", *notes)

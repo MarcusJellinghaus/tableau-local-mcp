@@ -83,7 +83,10 @@ def _zone_name(
         )
     if kind == "parameter":
         return _field_caption(root, zone.get("param", ""))
-    if kind in ("image", "web"):
+    if kind == "image":
+        # An image's url is its click link, not the picture
+        return zone.get("image-file-url") or zone.get("param") or ""
+    if kind == "web":
         return zone.get("url") or zone.get("image-file-url") or zone.get("param") or ""
     return zone.get("name", "")
 

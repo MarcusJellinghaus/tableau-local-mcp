@@ -163,6 +163,18 @@ def test_image_and_web_names_are_their_urls() -> None:
     ]
 
 
+def test_image_with_a_link_is_named_by_its_image_address() -> None:
+    layout = _layout(
+        "<dashboard name='D'><zones>"
+        "<zone id='1' type-v2='bitmap' url='https://example.com' param='logo.png'"
+        " image-file-url='file.png' x='0' y='0' w='1' h='1'/>"
+        "<zone id='2' type-v2='bitmap' url='https://example.com' param='logo.png'"
+        " x='0' y='0' w='1' h='1'/>"
+        "</zones></dashboard>"
+    )
+    assert [z.name for z in layout.zones] == ["file.png", "logo.png"]
+
+
 @pytest.mark.parametrize(
     ("attrs", "hidden"),
     [

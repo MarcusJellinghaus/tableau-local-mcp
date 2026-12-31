@@ -231,6 +231,8 @@ def test_each_type_with_its_inputs_at_its_default_size(
         ({"item_type": "worksheet"}, "item_type 'worksheet' needs worksheet_name."),
         ({"item_type": "image"}, "item_type 'image' needs url."),
         ({"item_type": "image", "url": ""}, "item_type 'image' needs url."),
+        ({"item_type": "image", "url": "  "}, "item_type 'image' needs url."),
+        ({"item_type": "web", "url": "  "}, "item_type 'web' needs url."),
         ({"item_type": "text"}, "item_type 'text' needs text."),
         (
             {"item_type": "chart"},

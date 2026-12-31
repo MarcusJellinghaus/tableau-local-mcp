@@ -225,7 +225,7 @@ def _check_values(kind: str, params: AddDashboardItemInput) -> None:
         raise ToolFailure(
             "item_type 'text' needs text; for an empty area use item_type 'blank'."
         )
-    if kind in ("image", "web") and not params.url:
+    if kind in ("image", "web") and not (params.url or "").strip():
         raise ToolFailure(f"item_type '{kind}' needs url.")
     if params.background_color is not None:
         _check_color(params.background_color)
