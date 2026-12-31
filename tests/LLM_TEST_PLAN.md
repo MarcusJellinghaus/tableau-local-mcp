@@ -245,6 +245,8 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | DASH-11 | Rename Sheet 1 in demo.twbx to Products. Save. | Setup: DASH-10 after its first save. Zone, viewpoint, window and action all use the new name, and the placeholder for the field Product is unchanged | core | |
 | DASH-12 | Change the headline of the dashboard in this workbook to "Sales 2026". Save. | Only the title differs. Floating zones, phone layout and all actions equal the original | full | sample `dashboard` |
 | DASH-13 | On Overview in demo.twbx, show what the colours of Sheet 1 mean. Save. | Setup: DASH-01 with Region on Sheet 1's Color. One zone `type-v2='color'` named Sheet 1 whose `param` is the sheet's colour reference `[federated.…].[none:Region:nk]`. It doesn't cover the chart | full | |
+| DASH-14 | Change the note at the bottom of Overview in demo.twbx to "Figures in USD". Save. | Setup: DASH-01 plus a text zone "Figures in EUR" in 14 pt. The same zone shows the new text, still 14 pt, same place and size; no second text zone | full | |
+| DASH-15 | Make the note at the bottom of Overview in demo.twbx red on a light yellow background. Save. | Setup: as in DASH-14. The same zone has the same text, still 14 pt, with a red font and a light yellow background | full | |
 
 ### CONN: connections and Custom SQL
 
@@ -374,7 +376,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Datasource filters | `add_data_source_filter`, `remove_data_source_filter` | FILT-04, FILT-05 |
 | Sorts | `add_sort`, `remove_sort` | FILT-06, FILT-07 |
 | Dashboards | `create_dashboard`, `modify_dashboard`, `remove_dashboard` | DASH-01, DASH-02, DASH-04, DASH-05, DASH-06, DASH-12, ODD-04 |
-| Dashboard content and layout | `add_dashboard_item`, `remove_dashboard_item`, `modify_dashboard_layout`, `modify_dashboard_item` | DASH-03, DASH-06, DASH-07, DASH-08, DASH-13, PAR-06 |
+| Dashboard content and layout | `add_dashboard_item`, `remove_dashboard_item`, `modify_dashboard_layout`, `modify_dashboard_item` | DASH-03, DASH-06, DASH-07, DASH-08, DASH-13, DASH-14, DASH-15, PAR-06 |
 | Actions | `list_actions`, `add_action`, `remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
 | Connection | `modify_connection`, `modify_data_source`, `list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
 | Check | `check_workbook` | DMG-06 |
