@@ -247,6 +247,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `action_xml.py`: building workbook actions and reading what they refer to
 - `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings, the
   captions of a highlight's fields) and its listing line, for the listing tools
+- `action_fields.py`: resolving the fields of a filter's mappings and of a highlight
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: window, uuid,
   mark types, `_datasource_note` (names the datasource a tool picked itself among several),
   table / pane child order, first pane, mark labels, title hiding, cards on the window's
@@ -369,6 +370,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   colour entry. A set that shares its stored name with a field takes only `InOut` instances,
   and leaves the bare-name entries to the field. Story-point values stay. The reply line names
   the folders and hierarchies the field was removed from
+- `parameter_action.py`: the checks of a change-parameter action (the one form of the field on
+  every source sheet, the aggregation, the types) and the XML after its source
 - `value_places.py`: every place that names a value of a field (filters and sets, colours,
   sorts, nested groups, aliases; not story points), and `_follow_labels`, which renames or
   cleans up a group's labels there and syncs the group's copies, for `modify_group`;
@@ -421,7 +424,7 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `workbook_io` → `state`, `workbook_io` → `twb_writer` and `fingerprints`, `fingerprint_command` →
 `workbook_io`, `csv_workbook` → `twb_writer`, `formula_text` and `xml_helpers`,
 `dashboard_xml` → `xml_helpers`, `dashboard_layout_xml` → `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` →
-`action_xml` and `reply_stop`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
+`action_xml` and `reply_stop`, `action_fields` → `action_xml` and `field_refs`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
 `field_columns` → `xml_helpers`, `palette_xml` → `xml_helpers` (`_table_style_rule`,
 `_ref_datasource`, `_field_caption`, `_ds_label`, `_is_continuous`, `_ref_parts`),
 `formula_text` (`_unbracket`) and `filter_xml` (`_sheet_measures`),
@@ -440,7 +443,8 @@ and `replies`,
 `xml_order` and `formula_text`, `field_removal` → `field_uses`, `field_reading`, `field_lookup`,
 `formula_fields`, `value_places`, `set_xml` and `xml_helpers`, `value_places` → `field_uses`,
 `field_reading`, `field_lookup`, `field_refs`, `set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`,
-`xml_order` and `formula_text`, `dashboard_xml` and
+`xml_order` and `formula_text`, `parameter_action` → `action_xml`, `field_uses`,
+`field_reading`, `field_lookup`, `field_refs`, `xml_helpers` and `formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `extract_values` → `formula_fields` and
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`, `palette_xml`,
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop`, `value_keys` and `formula_text`,

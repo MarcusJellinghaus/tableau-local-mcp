@@ -24,6 +24,9 @@
               "default": "select",
               "type": "string"
             },
+            "aggregation": {
+              "type": "string"
+            },
             "dashboard_name": {
               "minLength": 1,
               "type": "string"
@@ -31,6 +34,9 @@
             "field_mappings": {
               "additionalProperties": true,
               "type": "object"
+            },
+            "field_name": {
+              "type": "string"
             },
             "file_path": {
               "minLength": 1,
@@ -41,6 +47,9 @@
                 "type": "string"
               },
               "type": "array"
+            },
+            "parameter_name": {
+              "type": "string"
             },
             "source_worksheets": {
               "items": {

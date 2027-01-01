@@ -8,6 +8,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import ConfigDict, Field, field_validator
 
 from tableau_local_mcp.action_describe import _action_line, _describe_action
+from tableau_local_mcp.action_fields import _highlight_captions, _mapping_pairs
 from tableau_local_mcp.action_xml import (
     _add_command,
     _add_link,
@@ -17,12 +18,14 @@ from tableau_local_mcp.action_xml import (
     _join_exclude,
     _mapping_expression,
     _new_action,
-    _side_datasource,
     _workbook_actions,
 )
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
+from tableau_local_mcp.parameter_action import (
+    _parameter_source,
+    _write_parameter_action,
+)
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.sheet_lookup import _dashboard_named, _named
@@ -47,7 +50,7 @@ class AddActionInput(ToolInput):
     )
     action_type: str = Field(
         ...,
-        description="Type of action: 'filter', 'highlight', 'url', or 'go-to-sheet'",
+        description="Type of action: 'filter', 'highlight', 'url', 'go-to-sheet', or 'change-parameter'",
     )
     source_worksheets: list[str] = Field(
         ...,
@@ -61,6 +64,17 @@ class AddActionInput(ToolInput):
     target_sheet_name: str | None = Field(
         default=None,
         description="go-to-sheet: worksheet, dashboard or story to open",
+    )
+    parameter_name: str | None = Field(
+        default=None, description="change-parameter: parameter to set"
+    )
+    field_name: str | None = Field(
+        default=None,
+        description="change-parameter: field whose value it takes",
+    )
+    aggregation: str | None = Field(
+        default=None,
+        description="change-parameter: sum, avg, min, max, count, countd, median, none. Default: as on the sheet.",
     )
     activation: str = Field(
         default="select",
@@ -90,7 +104,7 @@ class AddActionInput(ToolInput):
         Raises:
             ValueError: If it is not.
         """
-        allowed = {"filter", "highlight", "url", "go-to-sheet"}
+        allowed = {"filter", "highlight", "url", "go-to-sheet", "change-parameter"}
         if v not in allowed:
             raise ValueError(
                 f"action_type must be one of: {', '.join(sorted(allowed))}"
@@ -126,6 +140,25 @@ def _check_unused_inputs(params: AddActionInput) -> None:
     if params.highlight_fields and kind != "highlight":
         name = "URL" if kind == "url" else kind
         raise ToolFailure(f"highlight_fields is not used by {name} actions; omit it.")
+    if kind == "change-parameter":
+        for field in (
+            "target_worksheets",
+            "target_sheet_name",
+            "field_mappings",
+            "url",
+        ):
+            if getattr(params, field):
+                raise ToolFailure(
+                    f"{field} is not used by change-parameter actions; omit it."
+                )
+        for field in ("parameter_name", "field_name"):
+            if not getattr(params, field):
+                raise ToolFailure(f"{field} is required for change-parameter actions.")
+        return
+    for field in ("parameter_name", "field_name", "aggregation"):
+        if getattr(params, field):
+            name = "URL" if kind == "url" else kind
+            raise ToolFailure(f"{field} is not used by {name} actions; omit it.")
     if kind == "go-to-sheet":
         for field in ("target_worksheets", "field_mappings", "url"):
             if getattr(params, field):
@@ -220,133 +253,6 @@ def _target_sheet(root: etree._Element, name: str, dashboard: etree._Element) ->
     return found.get("name", "")
 
 
-def _mapping_pairs(
-    root: etree._Element,
-    field_mappings: dict[Any, Any],
-    sources: list[str],
-    targets: list[str],
-) -> tuple[list[tuple[str, str]], list[str]]:
-    """Resolve field mappings to (source, target) qualified refs.
-
-    Source fields are looked up in the datasource of the source sheets, target
-    fields in that of the target sheets. A field may name its datasource, as in
-    ``[federated.a].[none:Region:nk]``; it must be the one of its side.
-
-    Returns:
-        (the pairs, the source fields' captions — their name when they have none),
-        both in input order.
-
-    Raises:
-        ToolFailure: If a key or value is no string, a field is unknown or a set,
-            names an unknown or the other datasource, or has an unknown prefix; the
-            message says why. `_side_datasource` raises it for sheets of one side on
-            different datasources.
-    """
-    for key, value in field_mappings.items():
-        if not isinstance(key, str) or not isinstance(value, str):
-            raise ToolFailure(
-                f"field_mappings must map field names to field names;"
-                f" got {key!r}: {value!r}."
-            )
-    src_ds, src_name = _side_datasource(root, sources)
-    tgt_ds, tgt_name = _side_datasource(root, targets)
-    pairs: list[tuple[str, str]] = []
-    captions: list[str] = []
-    for source_field, target_field in field_mappings.items():
-        source = _resolve_sheet_field(root, source_field, src_ds, ds_param=False)
-        if source is None:
-            raise ToolFailure(
-                f"Field '{source_field}' not found in datasource '{src_name}'."
-            )
-        target = _resolve_sheet_field(root, target_field, tgt_ds, ds_param=False)
-        if target is None:
-            raise ToolFailure(
-                f"Field '{target_field}' not found in datasource '{tgt_name}'."
-            )
-        for info in (source, target):
-            if info["column_elem"].tag == "group":
-                label = info["column_elem"].get("caption") or info["internal_name"]
-                raise ToolFailure(
-                    f"'{label}' is a set; an action maps fields. "
-                    "Map the field the set is built on."
-                )
-        pairs.append((source["qualified_ref"], target["qualified_ref"]))
-        captions.append(source["column_elem"].get("caption") or source["internal_name"])
-    return pairs, captions
-
-
-# Date part derivations a highlight can name; Tableau writes them as MONTH(Order Date)
-_DATE_PARTS = ("Year", "Quarter", "Month", "Week", "Day")
-
-
-def _highlight_captions(
-    root: etree._Element, fields: list[str], sources: list[str], targets: list[str]
-) -> tuple[list[str], list[str]]:
-    """Resolve the fields of a highlight to the captions Tableau writes; return (captions, notes).
-
-    Fields are looked up in the datasource of the source sheets. A field's caption, or
-    its name without one, is written; a date only as a date part, e.g. ``MONTH(Order
-    Date)`` for ``mn:Order Date:ok``. Tableau splits ``field-captions`` at commas, so a
-    caption with one cannot be written. A note names each field that no source or
-    target sheet has in its view, by caption, in whatever datasource the sheet uses.
-
-    Returns:
-        The captions without duplicates, in input order, and the notes.
-
-    Raises:
-        ToolFailure: If a field is unknown, a set, a measure, a date that is no date
-            part, or its caption has a comma; `_side_datasource` raises it for source
-            sheets on different datasources.
-    """
-    ds, ds_name = _side_datasource(root, sources)
-    worksheets = {
-        ws.get("name", ""): ws for ws in root.findall("./worksheets/worksheet")
-    }
-    # A highlight matches fields by caption, so sheets on other datasources count too
-    used = {
-        col.get("caption") or str(col.get("name", ""))[1:-1]
-        for name in sources + targets
-        if name in worksheets
-        for col in worksheets[name].findall("table/view/datasource-dependencies/column")
-    }
-    captions: list[str] = []
-    notes: list[str] = []
-    for field in fields:
-        info = _resolve_sheet_field(root, field, ds, ds_param=False)
-        if info is None:
-            raise ToolFailure(f"Field '{field}' not found in datasource '{ds_name}'.")
-        col = info["column_elem"]
-        label = col.get("caption") or info["internal_name"]
-        if col.tag == "group":
-            raise ToolFailure(
-                f"'{label}' is a set; a highlight uses fields. "
-                "Use the field the set is built on."
-            )
-        if col.get("role") == "measure":
-            raise ToolFailure(f"'{label}' is a measure; a highlight uses dimensions.")
-        if "," in label:
-            raise ToolFailure(
-                f"'{label}' has a comma in its caption, so a highlight cannot name it."
-                " Rename the field."
-            )
-        caption = label
-        if col.get("datatype") in ("date", "datetime"):
-            if info["derivation"] not in _DATE_PARTS:
-                raise ToolFailure(
-                    f"'{field}' is a date; give a date part such as mn:{label}:ok."
-                )
-            caption = f"{info['derivation'].upper()}({label})"
-        if caption in captions:
-            continue
-        captions.append(caption)
-        if label not in used:
-            notes.append(
-                f"No source or target sheet uses '{label}', so the highlight has"
-                " no effect there yet."
-            )
-    return captions, list(dict.fromkeys(notes))
-
-
 @mcp.tool(
     annotations=tool_labels(
         read_only=False,
@@ -356,7 +262,7 @@ def _highlight_captions(
     ),
 )
 async def add_action(params: AddActionInput) -> str:
-    """Add a filter, highlight, URL, or go-to-sheet action to a dashboard.
+    """Add a filter, highlight, URL, go-to-sheet, or change-parameter action to a dashboard.
 
     A URL is written unchanged, placeholders such as ``<Category>`` included.
     Field mappings go into one ``<link>`` before ``<command>``: source fields are
@@ -371,7 +277,8 @@ async def add_action(params: AddActionInput) -> str:
     Args:
         params: Contains file_path, dashboard_name, action_name, action_type,
             source/target worksheets, activation mode, and optional field
-            mappings, URL template or target sheet.
+            mappings, URL template, target sheet, or parameter, field and
+            aggregation.
 
     Returns:
         str: One line naming the action; remove_action takes that name.
@@ -403,6 +310,17 @@ async def add_action(params: AddActionInput) -> str:
         if params.target_sheet_name
         else ""
     )
+    parameter_source = (
+        _parameter_source(
+            root,
+            source_ws_actual,
+            params.parameter_name or "",
+            params.field_name or "",
+            params.aggregation or None,
+        )
+        if params.action_type == "change-parameter"
+        else None
+    )
 
     if any(
         a.get("caption", "").lower() == params.action_name.lower()
@@ -433,6 +351,14 @@ async def add_action(params: AddActionInput) -> str:
         _add_source(action, db_name_actual, dashboard_sheets, source_ws_actual)
         _add_params(action, [("sheet", target_sheet)])
         _add_manifest_entry(root, "NavigationAction")
+    elif parameter_source is not None:
+        action = _new_action(
+            root, params.action_name, params.activation, tag="edit-parameter-action"
+        )
+        _add_source(action, db_name_actual, dashboard_sheets, source_ws_actual)
+        _write_parameter_action(action, parameter_source)
+        _add_manifest_entry(root, "ParameterAction")
+        _add_manifest_entry(root, "ParameterActionClearSelection")
     else:
         exclude = _join_exclude(sorted(set(dashboard_sheets) - set(target_ws_actual)))
         action = _new_action(root, params.action_name, params.activation)
@@ -537,8 +463,8 @@ async def list_actions(params: ListActionsInput) -> str:
     Lists the filter, highlight, URL, go-to-sheet, change-parameter and
     change-set-values actions of the workbook, not those of a datasource. Each
     line reads ``<name>: <type>, <activation>; <sources> → <targets>`` followed
-    by what the action sets (``Parameter Rate``, ``Set Top``, any other param as
-    ``<name> <value>``), ``fields <source> → <target>`` (a highlight's fields
+    by what the action sets (``Parameter Rate``, ``Aggregation sum``, ``Set Top``,
+    any other param as ``<name> <value>``), ``fields <source> → <target>`` (a highlight's fields
     as ``fields <a>, <b>``), ``url <url>`` and
     ``clearing <text>``, each part left out when empty. The name is the one
     ``remove_action`` takes; an action without one reads ``Action <i>``.

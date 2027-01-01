@@ -33,6 +33,9 @@ _PARAM_LABELS = {
     "source-field": "Field",
 }
 
+# agg-type values that the tools name differently
+_AGG_WORDS = {"attr": "none", "average": "avg", "count-d": "countd"}
+
 
 def _action_info(action: etree._Element) -> tuple[str, str]:
     """Return (type, url) of an action.
@@ -141,10 +144,11 @@ def _action_details(
     written as "Field", and any other param by its name and value. ``sheet``,
     ``source-field`` and ``target-parameter`` are verified against a workbook made
     in Tableau; the other names are not, which is why an unknown param is shown
-    rather than dropped.
+    rather than dropped. A parameter action's ``agg-type`` follows as
+    "Aggregation", in the words the tools take.
 
     Returns:
-        The pairs in param order; [] for an ``<action>``.
+        The pairs in param order, then the aggregation; [] for an ``<action>``.
     """
     if action.tag == "action":
         return []
@@ -157,6 +161,10 @@ def _action_details(
         if name in ("target-parameter", "target-group"):
             value = _ref_caption(root, value)
         details.append((_PARAM_LABELS.get(name, name), value))
+    agg = action.find("agg-type")
+    if agg is not None:
+        agg_type = agg.get("type", "")
+        details.append(("Aggregation", _AGG_WORDS.get(agg_type, agg_type)))
     return details
 
 
