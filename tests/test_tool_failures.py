@@ -221,6 +221,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         {"worksheet_name": "Nope"},
         "not found",
     ),
+    ("read_xml", "read_xml", {}, "worksheet_name"),
     (
         "describe_workbook",
         "describe_workbook",

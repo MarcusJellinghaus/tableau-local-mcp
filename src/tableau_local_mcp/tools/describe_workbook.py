@@ -1,5 +1,6 @@
 """MCP tool that describes a workbook: an overview, or the details of a sheet or dashboard."""
 
+import zipfile
 from typing import Any
 
 from lxml import etree
@@ -31,7 +32,13 @@ from tableau_local_mcp.filter_groups import _shared_sheets, _view_filters
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count
 from tableau_local_mcp.reply_stop import _fit, _fits, _quoted, _stop_line
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.state import context
+from tableau_local_mcp.workbook_io import (
+    _UNREADABLE,
+    _check_path,
+    _file_stamp,
+    _parse_workbook,
+)
 from tableau_local_mcp.worksheet_view import (
     _analyze_worksheet,
     _detail_block,
@@ -54,6 +61,9 @@ _VERBS = {
     "parameter": "sets a parameter",
     "set": "changes a set",
 }
+
+# Files of a .twbx named in the overview before the rest is only counted
+_FILES_SHOWN = 20
 
 
 def _match(elems: list[etree._Element], name: str) -> list[etree._Element]:
@@ -294,11 +304,46 @@ def _count_line(root: etree._Element) -> str:
     return text
 
 
-def _overview(root: etree._Element) -> str:
-    """Write the overview of the workbook.
+def _package_line(key: str) -> str:
+    """Name the files inside a .twbx with their sizes.
+
+    The file on disk is listed only while it is the one the workbook was read from:
+    with unsaved edits in memory it may have changed or be gone since.
+
+    Args:
+        key: The cache key, from `_check_path`, of a parsed workbook.
 
     Returns:
-        The head (release and datasources), one line per dashboard, one per
+        ``Files in the .twbx: <name> (<size> bytes), …``; "" for a .twb, and for a
+        .twbx that changed since it was read or can't be read.
+    """
+    if not key.lower().endswith(".twbx"):
+        return ""
+    if _file_stamp(key) != context.disk_state[key][0]:
+        return ""
+    try:
+        with zipfile.ZipFile(key) as archive:
+            infos = [info for info in archive.infolist() if not info.is_dir()]
+    except _UNREADABLE:
+        return ""
+    items = [
+        f"{_quoted(info.filename)} ({info.file_size:,} bytes)"
+        for info in infos[:_FILES_SHOWN]
+    ]
+    if more := len(infos) - len(items):
+        items.append(f"and {more} more")
+    return f"Files in the .twbx: {', '.join(items)}"
+
+
+def _overview(root: etree._Element, package: str) -> str:
+    """Write the overview of the workbook.
+
+    Args:
+        root: The workbook element.
+        package: The line naming the files of a .twbx, or "" without one.
+
+    Returns:
+        The head (release, datasources and files), one line per dashboard, one per
         worksheet and the count line, set apart by blank lines.
     """
     instances = _instance_columns(root)
@@ -322,11 +367,11 @@ def _overview(root: etree._Element) -> str:
             for ws in worksheets
         ],
     ]
-    head = "\n".join(_head_lines(root))
+    head = "\n".join(_head_lines(root) + ([package] if package else []))
     tail = _count_line(root)
     if not any(groups):
         return "\n\n".join([head, "No worksheets, dashboards or actions.", tail])
-    return _fit_overview(groups, tail, "name", head=head)
+    return _fit_overview(groups, tail, "sheet_name", head=head)
 
 
 def _shared_line(root: etree._Element, ws: etree._Element) -> str:
@@ -412,15 +457,15 @@ async def describe_workbook(params: DescribeWorkbookInput) -> str:
     """Describe a .twb or .twbx workbook: an overview, or the details of one sheet.
 
     Without sheet_name: the Tableau release, each datasource with its connections and
-    extract, one line per dashboard or story (title, size, sheets, filter cards,
-    actions), one line per worksheet (fields, mark, mark properties, filters; hidden, and
-    its datasource when there are several), and the number of fields, calculated
-    fields and parameters. With sheet_name: a worksheet's details, fields in short form
-    (``sum:Amount:qk``) that other tools take, manual sort orders, reference line
-    ids and labels, axis titles and fixed ranges, legends, compute using, shared
-    filters; a dashboard's items as ``id kind name x,y w×h`` (the ids work in
-    modify_dashboard_item and remove_dashboard_item) and its actions. A
-    worksheet and a dashboard of one name are both shown. Secrets of connections
+    extract, the files in a .twbx, one line per dashboard or story (title, size, sheets,
+    filter cards, actions), one line per worksheet (fields, mark, mark properties,
+    filters; hidden, and its datasource when there are several), and the number of
+    fields, calculated fields and parameters. With sheet_name: a worksheet's details,
+    fields in short form (``sum:Amount:qk``) that other tools take, manual sort
+    orders, reference line ids and labels, axis titles and fixed ranges, legends,
+    compute using, shared filters; a dashboard's items as ``id kind name x,y w×h``
+    (the ids work in modify_dashboard_item and remove_dashboard_item) and its actions.
+    A worksheet and a dashboard of one name are both shown. Secrets of connections
     are never shown.
 
     Returns:
@@ -432,7 +477,7 @@ async def describe_workbook(params: DescribeWorkbookInput) -> str:
     """
     root = _parse_workbook(params.file_path).getroot()
     if not params.sheet_name:
-        return _overview(root)
+        return _overview(root, _package_line(_check_path(params.file_path)))
     worksheets = root.findall("./worksheets/worksheet")
     dashboards = root.findall("./dashboards/dashboard")
     sel_ws = _match(worksheets, params.sheet_name)

@@ -240,6 +240,8 @@ How to read these tables:
 | Action | `list_actions()` | the list already shows everything |
 | Stored data | `list_extract_tables()` | `describe_extract_table(table_name?, field_name?)` |
 
+The XML itself, secrets hidden: `read_xml(search?, worksheet_name?, dashboard_name?, data_source_name?, part?, first_line?)`, with exactly one of the four part inputs, or `search` with at most one of them.
+
 Upwards: `list_field_dependencies(field_name)` lists every place that uses a field, parameter or set.
 
 ### Create, change, delete

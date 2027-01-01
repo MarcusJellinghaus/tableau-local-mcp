@@ -8,6 +8,7 @@ reproduces that file byte for byte.
 
 import copy
 from io import BytesIO
+from itertools import accumulate
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -137,8 +138,16 @@ def _attributes(elem: etree._Element) -> str:
     )
 
 
-def _write_node(node: etree._Element, out: list[str]) -> None:
-    """Append `node` without its tail to `out`."""
+def _write_node(
+    node: etree._Element,
+    out: list[str],
+    spans: dict[etree._Element, tuple[int, int]] | None = None,
+) -> None:
+    """Append `node` without its tail to `out`.
+
+    With `spans`, record for each element the index of its first piece in `out` and
+    the index after its last one.
+    """
     if isinstance(node, etree._Comment):
         out.append(f"<!--{node.text or ''}-->")
         return
@@ -152,21 +161,65 @@ def _write_node(node: etree._Element, out: list[str]) -> None:
     if isinstance(node, etree._Entity):
         out.append(f"&{node.name};")
         return
+    start = len(out)
     name = _qname(str(node.tag), node.nsmap, attribute=False)
     out.append(f"<{name}{_attributes(node)}")
     text = node.text
     children = list(node)
     if not text and not children:
         out.append(" />")
-        return
-    out.append(">")
-    if text:
-        out.append(text.translate(_TEXT_ESCAPES))
-    for child in children:
-        _write_node(child, out)
-        if child.tail:
-            out.append(child.tail.translate(_TEXT_ESCAPES))
-    out.append(f"</{name}>")
+    else:
+        out.append(">")
+        if text:
+            out.append(text.translate(_TEXT_ESCAPES))
+        for child in children:
+            _write_node(child, out, spans)
+            if child.tail:
+                out.append(child.tail.translate(_TEXT_ESCAPES))
+        out.append(f"</{name}>")
+    if spans is not None:
+        spans[node] = (start, len(out))
+
+
+def _pieces(
+    tree: etree._ElementTree,
+    spans: dict[etree._Element, tuple[int, int]] | None = None,
+) -> list[str]:
+    r"""Return the written file as pieces to join, with "\n" line endings.
+
+    `spans` is filled as by `_write_node`.
+    """
+    root = tree.getroot()
+    out = [_DECLARATION]
+    for sibling in reversed(list(root.itersiblings(preceding=True))):
+        _write_node(sibling, out)
+        out.append("\n")
+    _write_node(root, out, spans)
+    for sibling in root.itersiblings():
+        out.append("\n")
+        _write_node(sibling, out)
+    out.append("\n")
+    return out
+
+
+def numbered_text(
+    tree: etree._ElementTree,
+) -> tuple[list[str], dict[etree._Element, tuple[int, int]]]:
+    """Return the written lines of the tree as it is, and where each element is.
+
+    Returns:
+        The lines without line endings, and each element's first and last line
+        (1-based).
+    """
+    spans: dict[etree._Element, tuple[int, int]] = {}
+    out = _pieces(tree, spans)
+    # line_at[i] is the line on which out[i] starts
+    line_at = list(accumulate((piece.count("\n") for piece in out), initial=1))
+    lines = "".join(out).removesuffix("\n").split("\n")
+    return lines, {
+        element: (line_at[start], line_at[end])
+        for element, (start, end) in spans.items()
+    }
 
 
 def serialize(tree: etree._ElementTree, newline: str) -> bytes:
@@ -179,19 +232,9 @@ def serialize(tree: etree._ElementTree, newline: str) -> bytes:
     Returns:
         The UTF-8 bytes, ending in a line break.
     """
-    root = tree.getroot()
-    out = [_DECLARATION]
-    for sibling in reversed(list(root.itersiblings(preceding=True))):
-        _write_node(sibling, out)
-        out.append("\n")
-    _write_node(root, out)
-    for sibling in root.itersiblings():
-        out.append("\n")
-        _write_node(sibling, out)
-    out.append("\n")
     # Attribute values hold no raw line break (escaped as &#10;), so only text and
     # the markup between elements change.
-    text = "".join(out)
+    text = "".join(_pieces(tree))
     if newline == "\r\n":
         text = text.replace("\n", "\r\n")
     return text.encode("utf-8")

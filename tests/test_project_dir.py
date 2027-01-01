@@ -48,6 +48,7 @@ EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "add_group": {"groups": {}},
     "add_bin": {"bin_size": 10},
     "create_workbook": {"csv_path": "missing.csv"},
+    "read_xml": {"worksheet_name": "Sheet 1"},
 }
 
 

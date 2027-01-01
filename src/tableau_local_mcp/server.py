@@ -31,6 +31,7 @@ from tableau_local_mcp.tools import (  # noqa: F401
     groups_bins,
     hyper,
     parameters,
+    read_xml,
     sets,
     sorts,
     themes,

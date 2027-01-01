@@ -10,6 +10,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp import twb_writer
 from tableau_local_mcp.twb_writer import (
     indent_copy,
+    numbered_text,
     serialize,
     source_newline,
     workbook_bytes,
@@ -248,3 +249,40 @@ def test_missing_namespace_prefix_is_a_bug_not_a_tool_failure() -> None:
     with pytest.raises(ValueError, match="No namespace prefix") as info:
         twb_writer._qname("{urn:x}a", {}, attribute=False)
     assert not isinstance(info.value, ToolFailure)
+
+
+_SPANS_SOURCE = (
+    b"<?xml version='1.0' encoding='utf-8' ?>\n\n"
+    b"<!-- build -->\n"
+    b"<workbook>\n"
+    b"  <empty a='1&#10;2' />\n"
+    b"  <outer>\n"
+    b"    <inner>one\ntwo\nthree</inner>\n"
+    b"    <run>\n</run>\n"
+    b"  </outer>\n"
+    b"</workbook>\n"
+    b"<!-- after -->\n"
+)
+
+
+def test_numbered_text_lines_are_the_written_file() -> None:
+    tree = _parse(_SPANS_SOURCE)
+    lines, _ = numbered_text(tree)
+    assert "".join(f"{line}\n" for line in lines).encode() == serialize(tree, "\n")
+
+
+def test_numbered_text_spans_each_element() -> None:
+    tree = _parse(_SPANS_SOURCE)
+    lines, spans = numbered_text(tree)
+    root = tree.getroot()
+    found = {str(element.tag): span for element, span in spans.items()}
+    assert set(found) == {"workbook", "empty", "outer", "inner", "run"}
+    for element in root.iter("*"):
+        first, last = spans[element]
+        assert lines[first - 1].lstrip().startswith(f"<{element.tag}")
+        assert lines[last - 1].endswith(("/>", f"</{element.tag}>"))
+    assert found["empty"][0] == found["empty"][1]
+    assert found["inner"][1] - found["inner"][0] == 2
+    assert found["run"][1] - found["run"][0] == 1
+    assert found["outer"] == (found["inner"][0] - 1, found["run"][1] + 1)
+    assert found["workbook"] == (4, len(lines) - 1)

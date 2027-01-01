@@ -289,7 +289,7 @@
       }
     },
     "describe_workbook": {
-      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout sheet_name: the Tableau release, each datasource with its connections and\nextract, one line per dashboard or story (title, size, sheets, filter cards,\nactions), one line per worksheet (fields, mark, mark properties, filters; hidden, and\nits datasource when there are several), and the number of fields, calculated\nfields and parameters. With sheet_name: a worksheet's details, fields in short form\n(``sum:Amount:qk``) that other tools take, manual sort orders, reference line\nids and labels, axis titles and fixed ranges, legends, compute using, shared\nfilters; a dashboard's items as ``id kind name x,y w\u00d7h`` (the ids work in\nmodify_dashboard_item and remove_dashboard_item) and its actions. A\nworksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
+      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout sheet_name: the Tableau release, each datasource with its connections and\nextract, the files in a .twbx, one line per dashboard or story (title, size, sheets,\nfilter cards, actions), one line per worksheet (fields, mark, mark properties,\nfilters; hidden, and its datasource when there are several), and the number of\nfields, calculated fields and parameters. With sheet_name: a worksheet's details,\nfields in short form (``sum:Amount:qk``) that other tools take, manual sort\norders, reference line ids and labels, axis titles and fixed ranges, legends,\ncompute using, shared filters; a dashboard's items as ``id kind name x,y w\u00d7h``\n(the ids work in modify_dashboard_item and remove_dashboard_item) and its actions.\nA worksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
       "parameters": {
         "DescribeWorkbookInput.file_path": "Workbook path, relative to the project folder",
         "DescribeWorkbookInput.sheet_name": "A worksheet, dashboard or story to show in detail. If omitted, an overview."
@@ -617,6 +617,18 @@
         "HyperQueryInput.file_path": "Path to a .hyper or .twbx file, relative to the project folder",
         "HyperQueryInput.limit": "Maximum number of rows, default 100, max 10000; a reply shows at most 1,000 lines.",
         "HyperQueryInput.sql": "SQL query to execute against the Hyper file. Must be one SELECT or WITH query; refused if it contains the word 'external' or a Unicode escape (U& followed by a quote). Use double-quoted identifiers for table/column names. Example: SELECT \"Category\", SUM(\"Sales\") FROM \"Extract\".\"Extract\" GROUP BY \"Category\" ORDER BY SUM(\"Sales\") DESC"
+      }
+    },
+    "read_xml": {
+      "description": "Show or search the XML of a .twb or .twbx, written in Tableau's style.\n\nUse it only if the other tools don't show what is needed. To show, name exactly\none of worksheet_name, dashboard_name, data_source_name or part. search finds\nplain text, ignoring case, in the whole workbook or in the one part named: one\nhit per line, no regular expressions, thumbnails skipped. Secrets are hidden. A\nlong result is cut; first_line continues it.",
+      "parameters": {
+        "ReadXmlInput.dashboard_name": "Dashboard or story to show",
+        "ReadXmlInput.data_source_name": "Datasource caption or name, or Parameters",
+        "ReadXmlInput.file_path": "Workbook path, relative to the project folder",
+        "ReadXmlInput.first_line": "Line to continue a cut reply from",
+        "ReadXmlInput.part": "Top-level element by XML name, e.g. windows",
+        "ReadXmlInput.search": "Plain text to find in the workbook, or in the one part named",
+        "ReadXmlInput.worksheet_name": "Worksheet to show"
       }
     },
     "remove_action": {
