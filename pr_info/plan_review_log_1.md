@@ -20,3 +20,20 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2027-01-01
+
+**Findings**:
+
+`pr_info/steps/step_4.md:61` — medium — TESTS does not check a member move or removal on a group used on a sheet, as colour and in a filter, nor that `<datasource-dependencies>` copies get the new members. The issue requires the former for "each group and bin change" and requires copies to be updated; neither `check_workbook` nor the schema would notice stale copies. Add both cases.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_4.md (TESTS, around line 61): add a test for a member move and a member removal on a group used on a sheet, as colour and in a filter, and a test that the `<column>` copies in `<datasource-dependencies>` get the new members.
+
+**Changes**:
+
+applied
+applied
