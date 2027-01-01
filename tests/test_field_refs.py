@@ -12,6 +12,7 @@ from tableau_local_mcp.field_refs import (
     _TABLE_CALC_PREFIXES,
     _check_prefix,
     _field_matcher,
+    _month_hint,
     _resolve_any_field,
     _resolve_sheet_field,
     _split_field_input,
@@ -328,3 +329,79 @@ def test_matcher_own_only_refuses_other_datasource() -> None:
     assert str(caught.value) == (
         "[federated.b].[Amount] belongs to 'Plan', not 'Sales'. Set data_source_name."
     )
+
+
+def _dated_root() -> etree._Element:
+    """Two datasources, each with a date field "Day" and one with further date columns."""
+    root = _root()
+    for name in ("federated.a", "federated.b"):
+        _ds(root, name).append(
+            etree.fromstring(
+                "<column caption='Day' datatype='date' name='[Day]' role='dimension' "
+                "type='ordinal'/>"
+            )
+        )
+    for column in (
+        "<column caption='Stamp' datatype='datetime' name='[Stamp]' role='dimension' "
+        "type='ordinal'/>",
+        "<column caption='First Day' datatype='date' name='[First Day]' role='measure' "
+        "type='ordinal'><calculation class='tableau' formula='MIN([Day])'/></column>",
+        "<column caption='Day Group' datatype='date' name='[Day Group]' "
+        "role='dimension' type='ordinal'><calculation class='categorical-bin' "
+        "column='[Day]'/></column>",
+    ):
+        _ds(root, "federated.a").append(etree.fromstring(column))
+    return root
+
+
+def _month_sentence(month: str, timeline: str) -> str:
+    return (
+        f" For all years added together (January to December) use '{month}';"
+        f" for a timeline, one point per month and year, '{timeline}'."
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("MONTH(Day)", "Day"),
+        ("MONTH([Day])", "Day"),
+        ("MONTH-TRUNC(Day)", "Day"),
+        (" month-trunc ( [Day] ) ", "Day"),
+        ("Month(day)", "Day"),
+        ("MONTH(Stamp)", "Stamp"),
+    ],
+)
+def test_month_hint(text: str, name: str) -> None:
+    root = _dated_root()
+    assert _month_hint(root, text, _ds(root, "federated.a")) == _month_sentence(
+        f"mn:{name}:ok", f"tmn:{name}:qk"
+    )
+
+
+def test_month_hint_for_another_datasource_uses_the_long_form() -> None:
+    root = _dated_root()
+    hint = _month_hint(root, "MONTH([federated.b].[Day])", _ds(root, "federated.a"))
+    assert hint == _month_sentence(
+        "[federated.b].[mn:Day:ok]", "[federated.b].[tmn:Day:qk]"
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "MONTH(Amount)",
+        "MONTH(First Day)",
+        "MONTH(Day Group)",
+        "MONTH(Nope)",
+        "MONTH([nope].[Day])",
+        "MONTH()",
+        "YEAR(Day)",
+        "Day",
+        "Nope",
+        "",
+    ],
+)
+def test_month_hint_is_empty(text: str) -> None:
+    root = _dated_root()
+    assert _month_hint(root, text, _ds(root, "federated.a")) == ""

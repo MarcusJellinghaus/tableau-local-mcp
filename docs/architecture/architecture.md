@@ -172,7 +172,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
-  tools that allow every datasource), `_resolve_sheet_field` (only the sheet's own datasource;
+  tools that allow every datasource), `_month_hint` (the two month spellings a not-found error
+  adds for `MONTH(…)` of a date field), `_resolve_sheet_field` (only the sheet's own datasource;
   another one, Parameters included, raises `X belongs to 'Plan', not 'Sales'.`; its
   `extra_prefixes` allow more prefixes, such as `attr` on Tooltip),
   `_check_prefix` (a prefix without a known derivation raises) and `_field_matcher` (the test

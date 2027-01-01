@@ -9,7 +9,7 @@ from pydantic import ConfigDict, Field
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.field_lookup import _add_dependencies
-from tableau_local_mcp.field_refs import _resolve_sheet_field
+from tableau_local_mcp.field_refs import _month_hint, _resolve_sheet_field
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -42,7 +42,7 @@ class CreateComboChartInput(ToolInput):
     )
     dimensions: list[str] = Field(
         ...,
-        description="List of dimension fields for the columns shelf (e.g., ['Order Date'])",
+        description="Dimension fields for the columns shelf. Months: ['mn:Order Date:ok'] (all years together), ['tmn:Order Date:qk'] (timeline)",
     )
     measure_1: str = Field(..., description="First measure field (e.g., 'Sales')")
     measure_1_mark_type: str = Field(
@@ -117,15 +117,19 @@ async def create_combo_chart(params: CreateComboChartInput) -> str:
     for dim in params.dimensions:
         fd = _resolve_sheet_field(root, dim, ds, ds_param=True)
         if not fd:
-            raise ToolFailure(f"Dimension field '{dim}' could not be resolved.")
+            hint = _month_hint(root, dim, ds)
+            raise ToolFailure(f"Dimension field '{dim}' could not be resolved.{hint}")
         dims.append(fd)
 
-    m1 = _resolve_sheet_field(root, params.measure_1, ds, ds_param=True)
-    if not m1:
-        raise ToolFailure(f"Measure '{params.measure_1}' could not be resolved.")
-    m2 = _resolve_sheet_field(root, params.measure_2, ds, ds_param=True)
-    if not m2:
-        raise ToolFailure(f"Measure '{params.measure_2}' could not be resolved.")
+    def measure(field: str) -> dict[str, Any]:
+        info = _resolve_sheet_field(root, field, ds, ds_param=True)
+        if not info:
+            hint = _month_hint(root, field, ds)
+            raise ToolFailure(f"Measure '{field}' could not be resolved.{hint}")
+        return info
+
+    m1 = measure(params.measure_1)
+    m2 = measure(params.measure_2)
 
     mark_1 = _mark_class(params.measure_1_mark_type)
     mark_2 = _mark_class(params.measure_2_mark_type)

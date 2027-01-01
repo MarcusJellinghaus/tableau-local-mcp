@@ -10,7 +10,11 @@ from pydantic import Field
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_lookup import _add_dependencies, _same_field
 from tableau_local_mcp.field_reading import _instance_columns, _instance_label
-from tableau_local_mcp.field_refs import _resolve_sheet_field, _shelf_ref
+from tableau_local_mcp.field_refs import (
+    _month_hint,
+    _resolve_sheet_field,
+    _shelf_ref,
+)
 from tableau_local_mcp.filter_xml import (
     _measure_groupfilter,
     _measure_names_filter,
@@ -203,7 +207,7 @@ class ModifyShelvesInput(ToolInput):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     rows: list[str] | None = Field(
         default=None,
-        description="Fields that replace the Rows shelf, in order ([] clears it). Neighbouring continuous fields get one axis each (+), others nest (/)",
+        description="Fields that replace the Rows shelf, in order ([] clears it). Neighbouring continuous fields get one axis each (+), others nest (/). Months: 'mn:Order Date:ok' (all years together), 'tmn:Order Date:qk' (timeline)",
     )
     columns: list[str] | None = Field(
         default=None,
@@ -281,7 +285,8 @@ def _shelf_refs(
     for field in fields:
         resolved = _shelf_ref(root, field, ds)
         if resolved is None:
-            raise ToolFailure(f"Field '{field}' not found in datasource.")
+            hint = _month_hint(root, field, ds)
+            raise ToolFailure(f"Field '{field}' not found in datasource.{hint}")
         refs.append(resolved)
     return refs
 

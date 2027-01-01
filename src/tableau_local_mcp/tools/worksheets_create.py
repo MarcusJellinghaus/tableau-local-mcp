@@ -10,7 +10,7 @@ from pydantic import ConfigDict, Field
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.field_lookup import _add_dependencies
-from tableau_local_mcp.field_refs import _resolve_sheet_field
+from tableau_local_mcp.field_refs import _month_hint, _resolve_sheet_field
 from tableau_local_mcp.filter_xml import _measure_groupfilter, _measure_sort
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _mark_note, _reply
@@ -55,7 +55,9 @@ class CreateWorksheetInput(ToolInput):
         description=(
             "Fields for the Rows shelf: display names ('Sales', 'Category') or "
             "qualified refs ('[sum:Sales:qk]'). Neighbouring continuous fields get one "
-            "axis each (A + B), others nest: ['Region', 'Category'] is Region / Category."
+            "axis each (A + B), others nest: ['Region', 'Category'] is Region / Category. "
+            "Months, also for color, size, label and detail: 'mn:Order Date:ok' (all "
+            "years together), 'tmn:Order Date:qk' (timeline)."
         ),
     )
     columns: list[str] = Field(
@@ -232,7 +234,9 @@ async def create_worksheet(params: CreateWorksheetInput) -> str:
             resolved[fname] = info
 
     if errors:
-        raise ToolFailure(f"Could not resolve fields: {', '.join(errors)}")
+        message = f"Could not resolve fields: {', '.join(errors)}"
+        hints = "".join(_month_hint(root, f, ds_elem) for f in errors)
+        raise ToolFailure(f"{message}.{hints}" if hints else message)
 
     # The measures of the grid in the given order, each written reference once
     measure_refs: list[str] = []

@@ -5,18 +5,26 @@ A field may come as ``Amount``, ``sum:Amount:qk`` or in the long form a reply sh
 up in one datasource and leave the rule which datasource is allowed to the caller.
 """
 
+import re
 from collections.abc import Callable, Collection, Mapping
 from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.field_lookup import _PREFIX_TO_DERIVATION, _resolve_field_full
+from tableau_local_mcp.field_lookup import (
+    _PREFIX_TO_DERIVATION,
+    _field_info,
+    _is_aggregated,
+    _is_group,
+    _resolve_field_full,
+)
 from tableau_local_mcp.formula_text import (
     _chain_names,
     _escape_name,
     _is_name_chain,
     _qualifier_readings,
+    _short_ref,
     _split_chain,
     _unbracket,
 )
@@ -95,6 +103,48 @@ def _resolve_any_field(
     named, part = _split_field_input(root, text, ds)
     target = ds if named is None else named
     return target, _resolve_field_full(part, target, target.get("name", ""))
+
+
+_MONTH_CALL = re.compile(r"\s*month(?:-trunc)?\s*\((.*)\)\s*", re.IGNORECASE)
+
+
+def _month_hint(root: etree._Element, text: str, ds: etree._Element) -> str:
+    """Tell how to write the month of a date field given as ``MONTH(…)``.
+
+    ``MONTH(…)`` is no field input, so a tool appends this to its not-found error; the
+    lookup stays as it is, and a field really named so is still found. Never raises.
+
+    Returns:
+        The sentence with both spellings, in the long form for a field of another
+        datasource than ``ds``, with a leading space; "" unless ``text`` is ``MONTH(…)``
+        or ``MONTH-TRUNC(…)`` of a date field that is no group and not aggregated.
+    """
+    call = _MONTH_CALL.fullmatch(text)
+    if call is None:
+        return ""
+    try:
+        target, info = _resolve_any_field(root, call.group(1), ds)
+    except ToolFailure:
+        return ""
+    if info is None:
+        return ""
+    column = info["column_elem"]
+    if column.get("datatype") not in ("date", "datetime"):
+        return ""
+    if _is_group(column) or _is_aggregated(column):
+        return ""
+
+    def spelled(prefix: str, suffix: str) -> str:
+        form = _field_info(column, target.get("name", ""), (prefix,), suffix)
+        if target is ds:
+            return _short_ref(str(form["qualified_name"]))
+        return str(form["qualified_ref"])
+
+    return (
+        " For all years added together (January to December) use"
+        f" '{spelled('mn', 'ok')}'; for a timeline, one point per month and year,"
+        f" '{spelled('tmn', 'qk')}'."
+    )
 
 
 def _resolve_sheet_field(
