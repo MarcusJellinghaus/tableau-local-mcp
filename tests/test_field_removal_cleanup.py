@@ -52,8 +52,9 @@ from tableau_local_mcp.field_reading import (
     _instance_columns,
     _resolve_chain,
 )
-from tableau_local_mcp.field_removal import _DELTAS, _own_datasource, _remove_unused
+from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.field_uses import _find_uses
+from tableau_local_mcp.value_places import _DELTAS, _own_datasource
 from tableau_local_mcp.workbook_io import _parse_workbook
 
 SchemaErrors = Callable[[Path], list[str]]

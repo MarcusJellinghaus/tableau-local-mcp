@@ -6,7 +6,7 @@ An MCP server (stdio). Design and improve Tableau dashboards in local workbook f
 person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
 [Scope](../scope.md).
 
-The server has 67 tools, plus `query_extract` with `--allow-sql-queries`. All of them live in
+The server has 69 tools, plus `query_extract` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses; for example, `tools/worksheet_shelves.py` holds `modify_shelves` and
 `tools/dashboard_items.py` and `tools/dashboard_item_modify.py` add, remove and
@@ -132,7 +132,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
   (`_connection_text`) and datasources (`_datasource_names`). `describe/field_parts.py` reads
   the parts of a field beside name and type: hidden flag, description, aliases (also of
-  parameter values), folder, group members, and hierarchies in a folder, for the command;
+  parameter values), folder, group members, and hierarchies with their folders, for the command;
   `_detail_lines` writes the lines `list_fields` shows below the details of a field
   named, compute using included. `describe/markdown.py` writes the
   command's Markdown (`_describe_markdown`): one item per line, never cut, in file order where
@@ -281,6 +281,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_add_corners`), tied to values on Rows and Columns; `_shelf_field` classifies a shelf as
   empty, one text field or one aggregated measure and refuses every other shelf with its
   reason (several fields, Measure Names/Values, set, group, bin, date, …)
+- `hierarchy_xml.py`: read and write the hierarchies (`<drill-path>`) of a datasource, for
+  `modify_hierarchy`, field removal, `list_fields` and `describe`
 - `set_xml.py`: tell the form of sets, read and write their members (`field_lookup` finds
   them). It also holds
   `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `modify_set`
@@ -363,10 +365,14 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `<column>` copies (`_dependency_copies`), its column instances, and every entry of the
   table `_CLEANUP` (folder items, hierarchy fields, default sorts, formats, colours, window
   cards and highlights) whose reference `_resolve_chain` resolves to the field; an emptied
-  `<default-sorts>` goes, and so does the field's `<map>` in a Measure Names colour entry. A
-  set that shares its stored name with a field takes only `InOut` instances, and leaves the
-  bare-name entries to the field. Story-point values stay. The
-  reply line names the folders and hierarchies the field was removed from
+  `<default-sorts>` or hierarchy goes, and so does the field's `<map>` in a Measure Names
+  colour entry. A set that shares its stored name with a field takes only `InOut` instances,
+  and leaves the bare-name entries to the field. Story-point values stay. The reply line names
+  the folders and hierarchies the field was removed from
+- `value_places.py`: every place that names a value of a field (filters and sets, colours,
+  sorts, nested groups, aliases; not story points), and `_follow_labels`, which renames or
+  cleans up a group's labels there and syncs the group's copies, for `modify_group`;
+  `modify_field(bin_size=…)` only names the places, as old bin values have no new ones
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, as is any value or named-connection caption with an
@@ -432,14 +438,16 @@ and `replies`,
 `formula_fields`, `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
 `field_rename`, `action_xml`, `field_lookup`, `formula_fields`, `field_refs`, `xml_helpers`,
 `xml_order` and `formula_text`, `field_removal` → `field_uses`, `field_reading`, `field_lookup`,
-`formula_fields`, `set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`,
+`formula_fields`, `value_places`, `set_xml` and `xml_helpers`, `value_places` → `field_uses`,
+`field_reading`, `field_lookup`, `field_refs`, `set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`,
 `xml_order` and `formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `extract_values` → `formula_fields` and
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`, `palette_xml`,
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop`, `value_keys` and `formula_text`,
 `field_refs` → `field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
 `field_lookup`, `tooltip_refs` → `field_lookup` and `formula_text`, `field_lookup` →
-`xml_helpers`, `xml_order` and `formula_text`, `xml_helpers` → `formula_text`.
+`xml_helpers`, `xml_order` and `formula_text`, `xml_helpers` → `formula_text`, `hierarchy_xml` →
+`formula_text` and `xml_order`.
 `legend_xml` sits in the lowest-but-one layer beside `xml_helpers`.
 `checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
 package, so it shares no code with the modules that change workbooks; its modules import each

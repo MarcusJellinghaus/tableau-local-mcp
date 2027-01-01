@@ -198,7 +198,7 @@ _AMOUNT = (
     "</column>"
 )
 _PLACES = (
-    "<drill-paths><drill-path name='Places'><field>[Region]</field>"
+    "<drill-paths><drill-path name='Places'>"
     "<field>[Product]</field></drill-path></drill-paths>"
     "<folders-common><folder name='Geography'>"
     "<folder-item name='[Places]' type='drillpath' /></folder></folders-common>"
@@ -221,7 +221,7 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     description, the aliases East → Eastern and West → Western, and in folder
     Geography with Order Date; group "Region Group" of Region with East+ (North,
     East) and Other (no values). By XML edits: Amount hidden='1' with a description of two runs and an
-    empty <aliases/>; hierarchy Places (Region, Product) in folder Geography; list
+    empty <aliases/>; hierarchy Places (Product) in folder Geography; list
     parameter Level with aliases of Low and High.
 
     Returns:

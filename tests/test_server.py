@@ -21,7 +21,7 @@ from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.tools import hyper as hyper_tools
 from tableau_local_mcp.workbook_io import _check_path
 
-EXPECTED_TOOL_COUNT = 67
+EXPECTED_TOOL_COUNT = 69
 QUERY_TOOL = "query_extract"
 DELETE_SQL = 'WITH x AS (SELECT 1) DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'

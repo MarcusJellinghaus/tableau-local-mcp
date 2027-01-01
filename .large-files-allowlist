@@ -10,3 +10,6 @@ tests/description_snapshot.json
 src/tableau_local_mcp/schemas/tableau/twb_2026.1.0.xsd
 src/tableau_local_mcp/schemas/tableau/twb_2026.2.0.xsd
 src/tableau_local_mcp/schemas/tableau/twb_2026.3.0.xsd
+
+# Architecture overview: one page for the whole module map.
+docs/architecture/architecture.md

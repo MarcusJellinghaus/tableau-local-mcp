@@ -23,6 +23,15 @@ def _folder(name: str, fields: list[str]) -> Call:
     )
 
 
+def _hierarchy(name: str, fields: list[str]) -> Call:
+    """Return the setup call that sets a hierarchy of Sales to the given fields."""
+    return (
+        field_organization.modify_hierarchy,
+        field_organization.ModifyHierarchyInput,
+        {"hierarchy_name": name, "field_names": fields},
+    )
+
+
 def _encode_internal_name(reply: str) -> Call:
     """Return a call that puts the field named in the reply by internal name on color."""
     match = re.search(r"\((\[[^\]]+\])\)", reply)
@@ -76,6 +85,32 @@ REPLY_CASES_FIELDS = [
             "Moved from folder 'Old': Amount.",
         ),
         absent=("saved",),
+    ),
+    ReplyCase(
+        "modify_hierarchy-moved",
+        field_organization.modify_hierarchy,
+        field_organization.ModifyHierarchyInput,
+        {"hierarchy_name": "Geo", "field_names": ["Region", "Order Date"]},
+        setup=(
+            _folder("Old", ["Region"]),
+            _hierarchy("Dates", ["Order Date"]),
+        ),
+        expect=(
+            "Set hierarchy 'Geo'.",
+            "Moved from folder 'Old': Region.",
+            "Moved from hierarchy 'Dates': Order Date.",
+            "Removed hierarchy 'Dates': it has no field left.",
+        ),
+        absent=("saved",),
+    ),
+    ReplyCase(
+        "modify_hierarchy-removed",
+        field_organization.modify_hierarchy,
+        field_organization.ModifyHierarchyInput,
+        {"hierarchy_name": "Geo", "field_names": []},
+        setup=(_hierarchy("Geo", ["Region"]),),
+        expect=("Removed hierarchy 'Geo'.",),
+        absent=("saved", "Region"),
     ),
     ReplyCase(
         "modify_data_source-references",

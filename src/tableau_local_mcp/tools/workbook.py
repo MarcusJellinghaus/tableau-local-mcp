@@ -20,9 +20,10 @@ from tableau_local_mcp.describe.datasources import (
     _read_fields,
 )
 from tableau_local_mcp.describe.field_parts import _detail_lines
+from tableau_local_mcp.hierarchy_xml import _hierarchies, _hierarchy_text
 from tableau_local_mcp.models_common import DatasourceInput, ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
-from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
+from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted, _wrap
 from tableau_local_mcp.workbook_io import (
     _check_path,
     _discard_edits,
@@ -57,13 +58,14 @@ async def list_fields(params: ListFieldsInput) -> str:
 
     Without `field_name`: the field names grouped by role and data type, calculated
     fields in groups of their own, then bins (`<name> (bin of <field>)`) and groups
-    (`<name> (group of <field>)`), and one line counting the fields per number format.
+    (`<name> (group of <field>)`), one line counting the fields per number format and
+    one entry with every hierarchy as `<name> (<field> > <field>)`.
     With `field_name`: each field whose caption or internal name contains it, with its
     internal name, role, data type, whether it is calculated and its number format; a
     calculated field adds its full formula, a bin its field and size or size parameter,
-    a group its field; and, when set, hidden, folder, description, aliases, group
-    members and compute using. Formulas show fields by caption where the caption leads
-    back to the field, so they work as input again. Fields with equal captions show
+    a group its field; and, when set, hidden, folder, hierarchy, description, aliases,
+    group members and compute using. Formulas show fields by caption where the caption
+    leads back to the field, so they work as input again. Fields with equal captions show
     their internal names. Each field appears once; a field stored only as a raw
     connection column has the role and type Tableau gives it by default.
 
@@ -120,6 +122,10 @@ async def list_fields(params: ListFieldsInput) -> str:
         head += "\nnumber formats: " + ", ".join(
             f"{_quoted(f)} ({n})" for f, n in ranked
         )
+    if hierarchies := _hierarchies(ds):
+        labels = {f.key: f.label for f in fields}
+        texts = [_hierarchy_text(path, labels) for path in hierarchies]
+        head += "\n" + "\n".join(_wrap("hierarchies", texts))
     return _fit_groups(list(groups.items()), head=head, hint="field_name")
 
 

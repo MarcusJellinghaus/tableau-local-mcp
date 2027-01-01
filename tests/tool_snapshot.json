@@ -2335,6 +2335,10 @@
               ],
               "type": "string"
             },
+            "bin_size": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
             "data_source_name": {
               "type": "string"
             },
@@ -2484,6 +2488,125 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/OrganizeFoldersInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "modify_group": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Change a Group"
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyGroupInput": {
+          "additionalProperties": false,
+          "properties": {
+            "data_source_name": {
+              "type": "string"
+            },
+            "field_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "move_members": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            "remove_groups": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "remove_members": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rename_groups": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "file_path",
+            "field_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyGroupInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "modify_hierarchy": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Create or Change a Hierarchy"
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyHierarchyInput": {
+          "additionalProperties": false,
+          "properties": {
+            "data_source_name": {
+              "type": "string"
+            },
+            "field_names": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "hierarchy_name": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "hierarchy_name",
+            "field_names"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyHierarchyInput"
         }
       },
       "required": [

@@ -166,6 +166,8 @@ Missing sample workbooks:
 | SET-09 | In demo.twbx, make a set Core markets with West and North. Add a sheet with the sales per region, the set on Rows in front of Region and as the colour, and let that sheet show only the regions in the set. Save. | A set with exactly these two members. Tableau shows the sheet only with the set as `[io:<set>:nk]`: a column instance with derivation `InOut`, that name on Rows and in `<color>`, never `none:`. A filter on `[io:<set>:nk]` with member `true` (In) | full | |
 | SET-10 | Group the products in demo.twbx: Gadget, Gizmo and Widget are "Devices", the rest is "Other". Add a sheet with the sales per group, coloured by the group, and leave out "Other" there. Save. | A group on Product. Tableau shows the sheet only with the group referred to directly as `[<group>]`, on the shelf, in `<color>` and in the filter (`"Other"` excluded or `"Devices"` kept): no `none:` and no column instance for it. The sheet's dependencies hold the group's column and Product | full | |
 | SET-11 | Split Amount in demo.twbx into ranges of 500 and add a sheet that shows how many orders fall into each range. Save. | A bin on Amount with size 500. On the new sheet the bin is a dimension on Rows or Columns as `none:<bin>:ok`, with its column in the sheet's dependencies, the form Tableau shows. The measure counts orders, e.g. the row count | full | |
+| SET-12 | In demo.twbx, move Gizmo from Devices to Other in the product group. Save. | Setup: the group of SET-01, with Devices and Tableau's "Other". Gizmo is in no bin, Gadget and Widget stay in Devices. The group keeps `default` "Other" and gets no bin "Other" | full | |
+| SET-13 | In demo.twbx, use ranges of 250 instead of 500 for the amounts. Save. | Setup: a bin on Amount with size 500. The same column `[Amount (bin)]` has size 250; no second bin, nothing removed | full | |
 
 ### FLD: field properties, formats, folders, aliases
 
@@ -178,6 +180,7 @@ Missing sample workbooks:
 | FLD-05 | Put Net Amount and Size in demo.twbx into a folder Calculations. Then: Size belongs into a folder Labels instead. Save. | Setup: both fields. In the end each field is in exactly one folder | full | |
 | FLD-06 | Treat Amount in demo.twbx as a dimension. Then: no, make it a measure again. Save. | In the end role `measure`, type `quantitative`, and Sheet 1 works | full | |
 | FLD-07 | The regions in demo.twbx are states. Set the field up so that I can use it on a map. Save. | A geographic role for states on Region. The reply doesn't promise that Tableau finds "West" on a map | full | |
+| FLD-08 | In demo.twbx, make a hierarchy Region > Product so that viewers can drill down. Save. | One `drill-path` whose fields are Region, then Product. Both fields unchanged | full | |
 
 ### WS: worksheets and chart types
 
@@ -365,8 +368,9 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Table calculations | `add_calculated_field` | CALC-08, CALC-09, WS-05, FLOW-04 |
 | Parameters | `list_parameters`, `add_parameter`, `modify_parameter`, `remove_parameter` | READ-06, PAR-01, PAR-02, PAR-03, PAR-04, PAR-05, PAR-06 |
 | Sets | `list_sets`, `add_set`, `remove_set`, `modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08, SET-09 |
-| Groups and bins | `add_group`, `add_bin` | SET-01, SET-03, SET-06, SET-10, SET-11 |
+| Groups and bins | `add_group`, `add_bin`, `modify_group` | SET-01, SET-03, SET-06, SET-10, SET-11, SET-12, SET-13 |
 | Format, alias, folder | `modify_field_format`, `add_alias`, `modify_folder` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
+| Hierarchy | `modify_hierarchy` | FLD-08 |
 | Hide, description, aggregation | `modify_field` | FLD-01, FLD-03, FLOW-05 |
 | Role | `modify_field` | FLD-06, FLD-07 |
 | Create, copy, rename, remove sheets | `create_worksheet`, `duplicate_worksheet`, `modify_worksheet`, `remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, WS-14, DASH-11, FLOW-03, ODD-02, ODD-05 |

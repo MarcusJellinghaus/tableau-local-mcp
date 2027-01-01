@@ -219,6 +219,18 @@ CASES = [
     ),
     pytest.param(
         [],
+        field_organization.modify_hierarchy,
+        field_organization.ModifyHierarchyInput,
+        {
+            "data_source_name": "Sales",
+            "hierarchy_name": "H",
+            "field_names": ["Region", "Nope"],
+        },
+        None,
+        id="hierarchy",
+    ),
+    pytest.param(
+        [],
         groups_bins.add_group,
         groups_bins.AddGroupInput,
         {
@@ -229,6 +241,29 @@ CASES = [
         },
         None,
         id="group",
+    ),
+    pytest.param(
+        [
+            (
+                groups_bins.add_group,
+                groups_bins.AddGroupInput,
+                {
+                    "data_source_name": "Sales",
+                    "group_name": "G",
+                    "field_name": "Region",
+                    "groups": {"North": ["East"]},
+                },
+            )
+        ],
+        groups_bins.modify_group,
+        groups_bins.ModifyGroupInput,
+        {
+            "data_source_name": "Sales",
+            "field_name": "G",
+            "remove_groups": ["Nope"],
+        },
+        None,
+        id="change-group",
     ),
     pytest.param(
         [

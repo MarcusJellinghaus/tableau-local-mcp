@@ -31,7 +31,7 @@ from tableau_local_mcp.describe.field_parts import (
     FieldParts,
     _field_parts,
     _group_members,
-    _hierarchies_in_folders,
+    _hierarchies_with_folders,
     _parameter_aliases,
 )
 from tableau_local_mcp.describe.markdown_sheets import (
@@ -121,10 +121,10 @@ def _field_lines(
 def _fields_lines(
     root: etree._Element, ds: etree._Element, instances: Instances
 ) -> list[str]:
-    """Write the fields of a datasource by name, then its hierarchies in a folder.
+    """Write the fields of a datasource by name, then its hierarchies.
 
     Returns:
-        The lines of each field, then one line per hierarchy in a folder, by name.
+        The lines of each field, then one line per hierarchy, by name.
     """
     fields = _read_fields(ds)
     parts = _field_parts(ds, fields)
@@ -134,9 +134,10 @@ def _fields_lines(
         description = _readable_text(root, part.description, instances) if part else ""
         lines += _field_lines(field, part, description)
     labels = {f.key: f.label for f in fields}
-    for name, members, folder in _hierarchies_in_folders(ds):
+    for name, members, folder in _hierarchies_with_folders(ds):
         shown = ", ".join(labels.get(_unbracket(m), _unbracket(m)) for m in members)
-        lines.append(f"- {name}: hierarchy of {shown}, folder {folder}")
+        in_folder = f", folder {folder}" if folder else ""
+        lines.append(f"- {name}: hierarchy of {shown}{in_folder}")
     return lines
 
 

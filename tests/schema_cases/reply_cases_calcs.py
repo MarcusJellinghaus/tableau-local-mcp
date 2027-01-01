@@ -8,6 +8,7 @@ from schema_cases.schema_case import Call, ReplyCase, _replace_once
 from tableau_local_mcp.tools import (
     calc_fields,
     encodings,
+    field_properties,
     groups_bins,
     parameters,
     sets,
@@ -174,6 +175,21 @@ REPLY_CASES_CALCS = [
         then=_encode_named,
     ),
     ReplyCase(
+        "modify_field-bin_size_reply",
+        field_properties.modify_field,
+        field_properties.SetFieldPropertiesInput,
+        {"field_name": "Amount (bin)", "bin_size": 250},
+        setup=(
+            (
+                groups_bins.add_bin,
+                groups_bins.AddBinInput,
+                {"field_name": "Amount", "bin_size": 500},
+            ),
+        ),
+        expect=("Changed field 'Amount (bin)': bin size 500 → 250.",),
+        absent=("Still list", "saved"),
+    ),
+    ReplyCase(
         "add_group-name",
         groups_bins.add_group,
         groups_bins.AddGroupInput,
@@ -181,6 +197,44 @@ REPLY_CASES_CALCS = [
         expect=("Added group 'G'.",),
         absent=("North", "saved"),
         then=_encode_named,
+    ),
+    ReplyCase(
+        "modify_group-renamed",
+        groups_bins.modify_group,
+        groups_bins.ModifyGroupInput,
+        {"field_name": "g", "rename_groups": {"N": "Up"}},
+        setup=(
+            (
+                groups_bins.add_group,
+                groups_bins.AddGroupInput,
+                {
+                    "group_name": "G",
+                    "field_name": "Region",
+                    "groups": {"N": ["North"]},
+                },
+            ),
+        ),
+        expect=("Changed group 'G'.",),
+        absent=("North", "saved"),
+    ),
+    ReplyCase(
+        "modify_group-moved",
+        groups_bins.modify_group,
+        groups_bins.ModifyGroupInput,
+        {"field_name": "G", "move_members": {"Up": ["North"]}},
+        setup=(
+            (
+                groups_bins.add_group,
+                groups_bins.AddGroupInput,
+                {
+                    "group_name": "G",
+                    "field_name": "Region",
+                    "groups": {"N": ["North", "South"]},
+                },
+            ),
+        ),
+        expect=("Changed group 'G'.", "Moved from N: North."),
+        absent=("South", "saved"),
     ),
     ReplyCase(
         "add_set-name",

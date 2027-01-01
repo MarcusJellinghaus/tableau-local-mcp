@@ -5,6 +5,7 @@ from schema_cases.schema_case import Case, parameter_copies
 from tableau_local_mcp.tools import (
     calc_fields,
     field_organization,
+    field_properties,
     filters_datasource,
     formatting,
     groups_bins,
@@ -270,6 +271,31 @@ _FIELD_CASES = [
         ),
     ),
     Case(
+        "modify_hierarchy-new",
+        field_organization.modify_hierarchy,
+        field_organization.ModifyHierarchyInput,
+        {"hierarchy_name": "Geo", "field_names": ["Region", "Order Date"]},
+        xpath=f"{_SALES}/drill-paths/drill-path[@name='Geo']/field[2][.='[Order Date]']",
+    ),
+    Case(
+        "modify_hierarchy-move",
+        field_organization.modify_hierarchy,
+        field_organization.ModifyHierarchyInput,
+        {"hierarchy_name": "Geo", "field_names": ["Region"]},
+        xpath=(
+            f"{_SALES}/drill-paths"
+            "[drill-path[@name='Items'][not(field[.='[Region]'])]]"
+            "/drill-path[@name='Geo']/field[.='[Region]']"
+        ),
+        setup=(
+            (
+                field_organization.modify_hierarchy,
+                field_organization.ModifyHierarchyInput,
+                {"hierarchy_name": "Items", "field_names": ["Region", "Order Date"]},
+            ),
+        ),
+    ),
+    Case(
         "modify_data_source-sales",
         workbook.modify_data_source,
         workbook.SetDatasourceCaptionInput,
@@ -363,11 +389,76 @@ CASES = [
         ),
     ),
     Case(
+        "modify_group-rename_and_remove",
+        groups_bins.modify_group,
+        groups_bins.ModifyGroupInput,
+        {
+            "field_name": "G",
+            "rename_groups": {"North": "Up"},
+            "remove_groups": ["South"],
+        },
+        xpath=(
+            "//column[@caption='G']/calculation[count(bin)=1]"
+            "/bin[@value='\"Up\"'][@default-name='false']"
+        ),
+        setup=(
+            (
+                groups_bins.add_group,
+                groups_bins.AddGroupInput,
+                {
+                    "group_name": "G",
+                    "field_name": "Region",
+                    "groups": {"North": ["East"], "South": ["West"]},
+                },
+            ),
+        ),
+    ),
+    Case(
+        "modify_group-move_and_remove",
+        groups_bins.modify_group,
+        groups_bins.ModifyGroupInput,
+        {
+            "field_name": "G",
+            "move_members": {"Up": ["East"]},
+            "remove_members": ["South"],
+        },
+        xpath=(
+            "//column[@caption='G']/calculation[count(bin/value)=2]"
+            "/bin[@value='\"Up\"'][@default-name='false']"
+            "/value[.='\"East\"']"
+        ),
+        setup=(
+            (
+                groups_bins.add_group,
+                groups_bins.AddGroupInput,
+                {
+                    "group_name": "G",
+                    "field_name": "Region",
+                    "groups": {"North": ["East", "South", "West"]},
+                },
+            ),
+        ),
+    ),
+    Case(
         "add_bin-amount",
         groups_bins.add_bin,
         groups_bins.AddBinInput,
         {"field_name": "Amount", "bin_size": 100},
         xpath="//column[@caption='Amount (bin)']/calculation[@formula='[Amount]']",
+    ),
+    Case(
+        "modify_field-bin_size",
+        field_properties.modify_field,
+        field_properties.SetFieldPropertiesInput,
+        {"field_name": "Amount (bin)", "bin_size": 250},
+        xpath="//column[@caption='Amount (bin)']/calculation[@size='250']",
+        setup=(
+            (
+                groups_bins.add_bin,
+                groups_bins.AddBinInput,
+                {"field_name": "Amount", "bin_size": 500},
+            ),
+        ),
     ),
     Case(
         "modify_field_format-number",
