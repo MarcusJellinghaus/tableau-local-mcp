@@ -36,8 +36,11 @@ def _calculated_lines(
   (`field_uses`); `_is_calculated_field` (`formula_fields`); `_encodings`
   (`worksheet_view`); `_wrap` (`reply_stop`).
 - Calculated fields come only from: `rows_shelf`, `cols_shelf`, `pages_shelf`,
-  `_encodings(info)`, filter columns, sort `column` and `using`, and `_measure_values`.
-  Never from `datasource-dependencies`.
+  `_encodings(info)`, filter columns, sort `column` and `using`, shelf sorts, and
+  `_measure_values`. Never from `datasource-dependencies`.
+- Shelf sorts are not in `_SORT_TAGS` and so not in `info["sorts"]`: read
+  `measure-to-sort-by` and `dimension-to-sort` of
+  `ws.findall("./table/view/shelf-sorts/shelf-sort-v2")`.
 - Skip the `Parameters` datasource: parameters have a calculation too. Bins and groups are
   excluded by `_is_calculated_field`.
 - `docs/workbook-structure.md`: remove the whole "Reading" bullet under "What has no tool
@@ -49,7 +52,7 @@ def _calculated_lines(
 ```
 _board_lines:      split the boards that show the sheet into dashboards and stories
                    _wrap("dashboards", d) or ["dashboards: none"]; _wrap("stories", s) if s
-_calculated_lines: chains = shelves + encodings + filters + sorts
+_calculated_lines: chains = shelves + encodings + filters + sorts + shelf sorts
                    hits = [_resolve_chain(...) for chains and measure values]
                    keep direct columns of a datasource that _is_calculated_field, each once
                    _wrap("calculated fields", labels); append the formula hint to the last line
@@ -73,6 +76,8 @@ equal. No calculated field: no line. No dashboard: `dashboards: none`.
   dashboard holding the sheet (not named).
 - A calculated field on a shelf, a mark, a filter, a sort and behind Measure Values is
   marked; a formula table calculation too.
+- A calculated field used only by a shelf sort (`measure-to-sort-by` of a
+  `shelf-sort-v2`) is marked as directly placed.
 - Not marked: a normal field, a parameter, a bin, a group, a field used only inside another
   formula, and a calculated field left only in `datasource-dependencies`. The sheet for
   these has no Measure Values.
