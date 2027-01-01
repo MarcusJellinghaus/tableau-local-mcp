@@ -29,3 +29,21 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2027-01-01
+
+**Findings**:
+
+`pr_info/steps/step_1.md:26` — medium — No step asks to update the client-facing text of `add_action`: its docstring ("filter, highlight, or URL"; "Every source and target must be a worksheet on the dashboard", which is false for a go-to-sheet target) and the `action_type` field description would stay stale after steps 1 and 2, leaving an LLM unaware of the new types. Require updating both in step 1 and in step 2.
+`pr_info/steps/step_2.md:38` — low — The fallback module `action_fields.py` has no `.importlinter` layer or `docs/architecture/architecture.md` entry named, although the layers contract is exhaustive.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md and pr_info/steps/step_2.md, require updating the client-facing text of `add_action` for the new action type each step adds: the docstring (the list of action types, and the rule that every source and target must be a worksheet on the dashboard, which is false for a go-to-sheet target) and the `action_type` field description.
+
+**Changes**:
+
+applied
+applied
