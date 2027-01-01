@@ -7,10 +7,11 @@ from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import ConfigDict, Field, field_validator
 
-from tableau_local_mcp.action_describe import _describe_action
+from tableau_local_mcp.action_describe import _action_line, _describe_action
 from tableau_local_mcp.action_xml import (
     _add_command,
     _add_link,
+    _add_params,
     _add_source,
     _dashboard_sheets,
     _join_exclude,
@@ -23,12 +24,14 @@ from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
-from tableau_local_mcp.reply_stop import _fit, _quoted
+from tableau_local_mcp.reply_stop import _fit
+from tableau_local_mcp.sheet_lookup import _dashboard_named, _named
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
     _store_workbook,
 )
+from tableau_local_mcp.xml_order import _add_manifest_entry
 
 
 class AddActionInput(ToolInput):
@@ -44,7 +47,7 @@ class AddActionInput(ToolInput):
     )
     action_type: str = Field(
         ...,
-        description="Type of action: 'filter', 'highlight', or 'url'",
+        description="Type of action: 'filter', 'highlight', 'url', or 'go-to-sheet'",
     )
     source_worksheets: list[str] = Field(
         ...,
@@ -54,6 +57,10 @@ class AddActionInput(ToolInput):
     target_worksheets: list[str] | None = Field(
         default=None,
         description="List of target worksheet names affected by the action (required for filter/highlight)",
+    )
+    target_sheet_name: str | None = Field(
+        default=None,
+        description="go-to-sheet: worksheet, dashboard or story to open",
     )
     activation: str = Field(
         default="select",
@@ -83,7 +90,7 @@ class AddActionInput(ToolInput):
         Raises:
             ValueError: If it is not.
         """
-        allowed = {"filter", "highlight", "url"}
+        allowed = {"filter", "highlight", "url", "go-to-sheet"}
         if v not in allowed:
             raise ValueError(
                 f"action_type must be one of: {', '.join(sorted(allowed))}"
@@ -119,6 +126,18 @@ def _check_unused_inputs(params: AddActionInput) -> None:
     if params.highlight_fields and kind != "highlight":
         name = "URL" if kind == "url" else kind
         raise ToolFailure(f"highlight_fields is not used by {name} actions; omit it.")
+    if kind == "go-to-sheet":
+        for field in ("target_worksheets", "field_mappings", "url"):
+            if getattr(params, field):
+                raise ToolFailure(
+                    f"{field} is not used by go-to-sheet actions; omit it."
+                )
+        if not params.target_sheet_name:
+            raise ToolFailure("target_sheet_name is required for go-to-sheet actions.")
+        return
+    if params.target_sheet_name:
+        name = "URL" if kind == "url" else kind
+        raise ToolFailure(f"target_sheet_name is not used by {name} actions; omit it.")
     if kind == "url":
         if params.target_worksheets:
             raise ToolFailure("target_worksheets is not used by URL actions; omit it.")
@@ -153,24 +172,52 @@ def _resolve_sheets(
         ToolFailure: If a name is no worksheet or not on the dashboard; the message
             says why.
     """
-    existing = {
-        ws.get("name", "").lower(): ws.get("name", "")
-        for ws in root.findall("./worksheets/worksheet")
-    }
+    worksheets = root.findall("./worksheets/worksheet")
     actual: list[str] = []
     for name in names:
-        found = existing.get(name.lower())
-        if found is None:
-            available = ", ".join(existing.values()) or "(none)"
+        sheet = _named(worksheets, name)
+        if sheet is None:
+            available = ", ".join(w.get("name", "") for w in worksheets) or "(none)"
             raise ToolFailure(
                 f"{role} worksheet '{name}' not found. Available: {available}"
             )
+        found = sheet.get("name", "")
         if found not in dashboard_sheets:
             raise ToolFailure(
                 f"{role} worksheet '{found}' is not on dashboard '{dashboard}'."
             )
         actual.append(found)
     return list(dict.fromkeys(actual))
+
+
+def _target_sheet(root: etree._Element, name: str, dashboard: etree._Element) -> str:
+    """Find the sheet a go-to-sheet action on ``dashboard`` opens.
+
+    Worksheets, dashboards and stories count; a dashboard wins a name clash with a
+    worksheet.
+
+    Returns:
+        The name as the workbook spells it.
+
+    Raises:
+        ToolFailure: If no sheet has the name, or it is ``dashboard`` itself; the
+            message says why.
+    """
+    # Stories are among the dashboards
+    sheets = root.findall("./dashboards/dashboard")
+    sheets += root.findall("./worksheets/worksheet")
+    found = _named(sheets, name)
+    if found is None:
+        available = ", ".join(s.get("name", "") for s in sheets if s is not dashboard)
+        raise ToolFailure(
+            f"Target sheet '{name}' not found. Available: {available or '(none)'}"
+        )
+    if found is dashboard:
+        raise ToolFailure(
+            f"Target sheet '{found.get('name')}' is the dashboard the action is on."
+            " Choose another worksheet, dashboard or story."
+        )
+    return found.get("name", "")
 
 
 def _mapping_pairs(
@@ -309,7 +356,7 @@ def _highlight_captions(
     ),
 )
 async def add_action(params: AddActionInput) -> str:
-    """Add a filter, highlight, or URL action to a dashboard.
+    """Add a filter, highlight, URL, or go-to-sheet action to a dashboard.
 
     A URL is written unchanged, placeholders such as ``<Category>`` included.
     Field mappings go into one ``<link>`` before ``<command>``: source fields are
@@ -317,13 +364,14 @@ async def add_action(params: AddActionInput) -> str:
     sheets' one; the sheets of one side must share a datasource. highlight_fields
     writes the fields' captions; date parts as MONTH(Order Date).
 
-    Every source and target must be a worksheet on the dashboard. All inputs
-    are checked before the workbook changes.
+    Sources and filter or highlight targets must be worksheets on the
+    dashboard; a go-to-sheet target is any other sheet than that dashboard.
+    All inputs are checked before the workbook changes.
 
     Args:
         params: Contains file_path, dashboard_name, action_name, action_type,
             source/target worksheets, activation mode, and optional field
-            mappings or URL template.
+            mappings, URL template or target sheet.
 
     Returns:
         str: One line naming the action; remove_action takes that name.
@@ -336,21 +384,7 @@ async def add_action(params: AddActionInput) -> str:
     root = tree.getroot()
     _check_unused_inputs(params)
 
-    dashboards = root.findall("./dashboards/dashboard")
-    target_db = next(
-        (
-            db
-            for db in dashboards
-            if db.get("name", "").lower() == params.dashboard_name.lower()
-        ),
-        None,
-    )
-    if target_db is None:
-        available = ", ".join(db.get("name", "?") for db in dashboards)
-        raise ToolFailure(
-            f"Dashboard '{params.dashboard_name}' not found."
-            f" Available: {available or '(none)'}"
-        )
+    target_db = _dashboard_named(root, params.dashboard_name)
     db_name_actual = target_db.get("name", "")
     dashboard_sheets = _dashboard_sheets(root, target_db)
 
@@ -363,6 +397,11 @@ async def add_action(params: AddActionInput) -> str:
         params.target_worksheets or [],
         db_name_actual,
         dashboard_sheets,
+    )
+    target_sheet = (
+        _target_sheet(root, params.target_sheet_name, target_db)
+        if params.target_sheet_name
+        else ""
     )
 
     if any(
@@ -387,6 +426,13 @@ async def add_action(params: AddActionInput) -> str:
         action = _new_action(root, params.action_name, params.activation)
         _add_source(action, db_name_actual, dashboard_sheets, source_ws_actual)
         _add_link(action, params.action_name, params.url or "")
+    elif params.action_type == "go-to-sheet":
+        action = _new_action(
+            root, params.action_name, params.activation, tag="nav-action"
+        )
+        _add_source(action, db_name_actual, dashboard_sheets, source_ws_actual)
+        _add_params(action, [("sheet", target_sheet)])
+        _add_manifest_entry(root, "NavigationAction")
     else:
         exclude = _join_exclude(sorted(set(dashboard_sheets) - set(target_ws_actual)))
         action = _new_action(root, params.action_name, params.activation)
@@ -462,61 +508,6 @@ async def remove_action(params: RemoveActionInput) -> str:
         f"Action '{params.action_name}' not found."
         f" Available: {', '.join(available) if available else '(none)'}"
     )
-
-
-_TYPE_NAMES = {
-    "filter": "Filter",
-    "highlight": "Highlight",
-    "url": "URL",
-    "go-to-sheet": "Go to Sheet",
-    "parameter": "Change Parameter",
-    "set": "Change Set Values",
-}
-_ACTIVATION_NAMES = {
-    "on-select": "On Select",
-    "on-hover": "On Hover",
-    "menu": "On Menu",
-}
-_CLEARING_NAMES = {
-    "SA_CLEAR_ON_NEW": "Clear on new selection",
-    "SA_KEEP": "Keep selection",
-    "SA_CLEAR": "Clear all",
-}
-
-
-def _action_line(desc: dict[str, Any], clearing: str) -> str:
-    """Write what an action does, as the part of its line after the name.
-
-    Sheet and field names go through ``_quoted``, so a name holding a comma
-    stays apart from the list it is in.
-
-    Args:
-        desc: The action as ``_describe_action`` reads it.
-        clearing: The action's ``clearing`` attribute, "" when it has none.
-
-    Returns:
-        The parts joined with ``; ``, empty ones left out.
-    """
-    action_type = desc["type"]
-    kind = _TYPE_NAMES.get(action_type.lower(), action_type) or "unknown"
-    activation = desc["activation"]
-    head = [kind, _ACTIVATION_NAMES.get(activation, activation)]
-    sheets = ", ".join(_quoted(name) for name in desc["sources"])
-    if desc["targets"]:
-        targets = ", ".join(_quoted(name) for name in desc["targets"])
-        sheets = f"{sheets} → {targets}".strip()
-    parts = [", ".join(part for part in head if part), sheets]
-    parts += [f"{label} {value}" for label, value in desc["details"]]
-    if desc["mappings"]:
-        pairs = (f"{_quoted(src)} → {_quoted(dst)}" for src, dst in desc["mappings"])
-        parts.append(f"fields {', '.join(pairs)}")
-    elif desc["captions"]:
-        parts.append(f"fields {', '.join(_quoted(c) for c in desc['captions'])}")
-    if desc["url"]:
-        parts.append(f"url {desc['url']}")
-    if clearing:
-        parts.append(f"clearing {_CLEARING_NAMES.get(clearing, clearing)}")
-    return "; ".join(part for part in parts if part)
 
 
 class ListActionsInput(ToolInput):

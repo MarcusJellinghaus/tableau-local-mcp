@@ -1,4 +1,4 @@
-"""Building and reading workbook actions (filter, highlight, URL) in workbook XML."""
+"""Building and reading workbook actions in workbook XML."""
 
 import contextlib
 import uuid
@@ -75,10 +75,11 @@ def _command_params(action: etree._Element) -> list[etree._Element]:
 
 
 def _target_params(action: etree._Element) -> list[etree._Element]:
-    """List the ``<param name="target">`` of an action.
+    """List the params of an action that name its target sheet.
 
-    The ``target`` param of a ``tsc:tsl-navigate`` command names the browser
-    window, not a sheet, so it is left out.
+    These are the params named ``target``, and the ``sheet`` param of a
+    ``nav-action``. The ``target`` param of a ``tsc:tsl-navigate`` command names
+    the browser window, not a sheet, so it is left out.
 
     Returns:
         The target params in document order.
@@ -90,7 +91,8 @@ def _target_params(action: etree._Element) -> list[etree._Element]:
         and command.get("command") == "tsc:tsl-navigate"
     ):
         return []
-    return [p for p in _command_params(action) if p.get("name") == "target"]
+    names = ("target", "sheet") if action.tag == "nav-action" else ("target",)
+    return [p for p in _command_params(action) if p.get("name") in names]
 
 
 def _name_refs(action: etree._Element, kind: str) -> list[tuple[etree._Element, str]]:
@@ -415,16 +417,20 @@ def _mapping_expression(dashboard: str, pairs: list[tuple[str, str]]) -> str:
     return f"tsl:{quote(dashboard, safe='')}?{mappings}"
 
 
-def _new_action(root: etree._Element, caption: str, activation: str) -> etree._Element:
-    """Create a new ``<action>`` in the workbook's ``<actions>``.
+def _new_action(
+    root: etree._Element, caption: str, activation: str, tag: str = "action"
+) -> etree._Element:
+    """Create a new action of kind ``tag`` in the workbook's ``<actions>``.
 
     ``<actions>`` is created in ``_WORKBOOK_ORDER`` when missing, and the action goes
-    before any ``nav-action`` and other later children (``_ACTIONS_ORDER``). The
-    internal name is ``[ActionN_GUID]`` with N one above the highest in use.
-    ``activation`` is the tool input, written through ``_ACTIVATION_TYPES``.
+    to its tag's place (``_ACTIONS_ORDER``). The internal name is ``[ActionN_GUID]``
+    with N one above the highest in use by an action of any tag. ``activation`` is
+    the tool input, written through ``_ACTIVATION_TYPES``. An ``<action>``'s
+    ``<activation>`` has ``auto-clear``; the other tags have none, and no
+    ``<activation>`` at all for ``menu``, as Tableau writes them.
 
     Returns:
-        The new ``<action>`` with its ``<activation>`` child.
+        The new element with its ``<activation>`` child, if it has one.
     """
     actions = root.find("actions")
     if actions is None:
@@ -432,22 +438,29 @@ def _new_action(root: etree._Element, caption: str, activation: str) -> etree._E
 
     guid = uuid.uuid4().hex.upper()
     existing_nums = []
-    for a in root.findall(".//action"):
+    for a in root.iter(*_ACTION_TAGS):
         n = a.get("name", "")
         if n.startswith("[Action"):
             with contextlib.suppress(ValueError, IndexError):
                 existing_nums.append(int(n.split("_")[0].replace("[Action", "")))
     next_num = max(existing_nums, default=0) + 1
 
-    action = _insert_in_order(actions, "action", _ACTIONS_ORDER)
+    action = _insert_in_order(actions, tag, _ACTIONS_ORDER)
     action.set("caption", caption)
     action.set("name", f"[Action{next_num}_{guid}]")
-    etree.SubElement(
-        action,
-        "activation",
-        {"auto-clear": "true", "type": _ACTIVATION_TYPES[activation]},
-    )
+    kind = _ACTIVATION_TYPES[activation]
+    if tag == "action":
+        etree.SubElement(action, "activation", {"auto-clear": "true", "type": kind})
+    elif activation != "menu":
+        etree.SubElement(action, "activation", type=kind)
     return action
+
+
+def _add_params(action: etree._Element, params: list[tuple[str, str]]) -> None:
+    """Append ``<params>`` with one ``<param name value>`` per pair, in order."""
+    elem = etree.SubElement(action, "params")
+    for name, value in params:
+        etree.SubElement(elem, "param", name=name, value=value)
 
 
 def _add_source(

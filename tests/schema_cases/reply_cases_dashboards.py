@@ -267,6 +267,21 @@ REPLY_CASES_DASHBOARDS = [
         then=_remove_named_action,
     ),
     ReplyCase(
+        "add_action-go_to_sheet_name",
+        actions.add_action,
+        actions.AddActionInput,
+        {
+            "dashboard_name": "Dash",
+            "action_name": "Go",
+            "action_type": "go-to-sheet",
+            "source_worksheets": ["Sheet 1"],
+            "target_sheet_name": "Sheet 2",
+        },
+        expect=("Added action 'Go'.",),
+        absent=("Action1_", "saved"),
+        then=_remove_named_action,
+    ),
+    ReplyCase(
         "remove_action-name",
         actions.remove_action,
         actions.RemoveActionInput,

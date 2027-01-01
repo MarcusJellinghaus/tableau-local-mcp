@@ -11,6 +11,7 @@ from tableau_local_mcp.action_xml import (
     _command_params,
     _target_params,
 )
+from tableau_local_mcp.reply_stop import _quoted
 
 _COMMAND_TYPES = {
     "tsc:tsl-filter": "filter",
@@ -134,11 +135,13 @@ def _action_details(
 ) -> list[tuple[str, str]]:
     """List what a go-to-sheet, parameter or set action sets, as (label, value).
 
-    Each param except ``target`` gives one pair: ``target-parameter`` and
-    ``target-group`` are shown by caption (``_ref_caption``) as "Parameter" and
-    "Set", ``source-field`` as written as "Field", and any other param by its
-    name and value. These param names are Tableau knowledge not verified against
-    a real workbook, which is why an unknown param is shown rather than dropped.
+    Each param except ``target`` and a ``nav-action``'s ``sheet``, which are shown
+    as targets, gives one pair: ``target-parameter`` and ``target-group`` are shown
+    by caption (``_ref_caption``) as "Parameter" and "Set", ``source-field`` as
+    written as "Field", and any other param by its name and value. ``sheet``,
+    ``source-field`` and ``target-parameter`` are verified against a workbook made
+    in Tableau; the other names are not, which is why an unknown param is shown
+    rather than dropped.
 
     Returns:
         The pairs in param order; [] for an ``<action>``.
@@ -148,7 +151,7 @@ def _action_details(
     details: list[tuple[str, str]] = []
     for param in _command_params(action):
         name = param.get("name", "")
-        if name == "target":
+        if name == "target" or (name == "sheet" and action.tag == "nav-action"):
             continue
         value = param.get("value", "")
         if name in ("target-parameter", "target-group"):
@@ -161,7 +164,9 @@ def _describe_action(root: etree._Element, action: etree._Element) -> dict[str, 
     """Collect what an action does, for the listing tools to format.
 
     The menu activation reads as ``menu`` whether written ``explicit`` (the
-    schema's name) or ``on-menu``. When a ``nav-action``, ``edit-group-action``
+    schema's name) or ``on-menu``; Tableau writes no ``<activation>`` for it on
+    the other action tags, so such an element with neither ``<activation>`` nor an
+    ``activation`` attribute reads ``menu`` too. When a ``nav-action``, ``edit-group-action``
     or ``edit-parameter-action`` has target params but none names a sheet or
     dashboard, the targets are their values as written.
 
@@ -176,7 +181,7 @@ def _describe_action(root: etree._Element, action: etree._Element) -> dict[str, 
     activation = (
         activation_elem.get("type", "")
         if activation_elem is not None
-        else action.get("activation", "")
+        else action.get("activation", "" if action.tag == "action" else "menu")
     )
     if activation in ("explicit", "on-menu"):
         activation = "menu"
@@ -200,3 +205,58 @@ def _describe_action(root: etree._Element, action: etree._Element) -> dict[str, 
         "details": _action_details(root, action),
         "captions": [i.strip() for i in caption_text.split(",") if i.strip()],
     }
+
+
+_TYPE_NAMES = {
+    "filter": "Filter",
+    "highlight": "Highlight",
+    "url": "URL",
+    "go-to-sheet": "Go to Sheet",
+    "parameter": "Change Parameter",
+    "set": "Change Set Values",
+}
+_ACTIVATION_NAMES = {
+    "on-select": "On Select",
+    "on-hover": "On Hover",
+    "menu": "On Menu",
+}
+_CLEARING_NAMES = {
+    "SA_CLEAR_ON_NEW": "Clear on new selection",
+    "SA_KEEP": "Keep selection",
+    "SA_CLEAR": "Clear all",
+}
+
+
+def _action_line(desc: dict[str, Any], clearing: str) -> str:
+    """Write what an action does, as the part of its line after the name.
+
+    Sheet and field names go through ``_quoted``, so a name holding a comma
+    stays apart from the list it is in.
+
+    Args:
+        desc: The action as ``_describe_action`` reads it.
+        clearing: The action's ``clearing`` attribute, "" when it has none.
+
+    Returns:
+        The parts joined with ``; ``, empty ones left out.
+    """
+    action_type = desc["type"]
+    kind = _TYPE_NAMES.get(action_type.lower(), action_type) or "unknown"
+    activation = desc["activation"]
+    head = [kind, _ACTIVATION_NAMES.get(activation, activation)]
+    sheets = ", ".join(_quoted(name) for name in desc["sources"])
+    if desc["targets"]:
+        targets = ", ".join(_quoted(name) for name in desc["targets"])
+        sheets = f"{sheets} → {targets}".strip()
+    parts = [", ".join(part for part in head if part), sheets]
+    parts += [f"{label} {value}" for label, value in desc["details"]]
+    if desc["mappings"]:
+        pairs = (f"{_quoted(src)} → {_quoted(dst)}" for src, dst in desc["mappings"])
+        parts.append(f"fields {', '.join(pairs)}")
+    elif desc["captions"]:
+        parts.append(f"fields {', '.join(_quoted(c) for c in desc['captions'])}")
+    if desc["url"]:
+        parts.append(f"url {desc['url']}")
+    if clearing:
+        parts.append(f"clearing {_CLEARING_NAMES.get(clearing, clearing)}")
+    return "; ".join(part for part in parts if part)

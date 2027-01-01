@@ -1,6 +1,8 @@
 {
   "add_action-filter_all_fields": "Added action 'A'.",
   "add_action-filter_mapped_fields": "Added action 'A'.",
+  "add_action-go_to_sheet": "Added action 'Go'.",
+  "add_action-go_to_sheet_name": "Added action 'Go'.",
   "add_action-highlight_fields": "Added action 'H'.",
   "add_action-highlight_on_hover": "Added action 'H'.",
   "add_action-name": "Added action 'A'.",

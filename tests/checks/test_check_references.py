@@ -163,6 +163,23 @@ def test_datasource_action_is_checked(damage: Damage) -> None:
     assert not any("remove_action" in text for text in lines), lines
 
 
+@pytest.mark.parametrize("target", ["Sheet 1", "Dash", "Gone"])
+def test_sheet_of_a_go_to_sheet_action_is_checked(
+    damage_rich: Damage, target: str
+) -> None:
+    action = (
+        "<nav-action caption='Go' name='[Action9_A]'>"
+        "<source dashboard='Dash' type='sheet' />"
+        f"<params><param name='sheet' value='{target}' /></params>"
+        "</nav-action></actions>"
+    )
+    found = check_file(damage_rich(("</actions>", action)))
+    part = "action 'Go': unknown sheet or dashboard 'Gone'"
+    assert _has(found, "action", part) == (target == "Gone"), found
+    if target != "Gone":
+        assert found == []
+
+
 @pytest.mark.parametrize(
     "replacements",
     [

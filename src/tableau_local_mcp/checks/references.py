@@ -30,7 +30,7 @@ _SORT_TAGS = (
     "shelf-sort-v2",
 )
 # Action params that hold sheet names, captions or a keyword, not fields
-_NOT_FIELD_PARAMS = ("target", "exclude", "field-captions", "special-fields")
+_NOT_FIELD_PARAMS = ("target", "sheet", "exclude", "field-captions", "special-fields")
 
 # The namespace of Tableau's user: attributes, e.g. user:ui-builder on a set
 _USER = "{http://www.tableausoftware.com/xml/user}"
@@ -494,6 +494,8 @@ def _unknown_sheets(
         value = param.get("value", "")
         if param.get("name") == "target":
             unknown |= {value} - sheets - dashboards - uuids
+        if param.get("name") == "sheet" and action.tag == "nav-action":
+            unknown |= {value} - sheets - dashboards
         # The list is comma-separated, so a name with a comma can't be told apart.
         if param.get("name") == "exclude" and not any("," in s for s in sheets):
             unknown |= set(value.split(",")) - sheets

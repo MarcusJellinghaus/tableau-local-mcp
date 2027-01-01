@@ -246,7 +246,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   names and positions, as zone lines for the dashboard and analysis tools
 - `action_xml.py`: building workbook actions and reading what they refer to
 - `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings, the
-  captions of a highlight's fields), for the listing tools
+  captions of a highlight's fields) and its listing line, for the listing tools
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: window, uuid,
   mark types, `_datasource_note` (names the datasource a tool picked itself among several),
   table / pane child order, first pane, mark labels, title hiding, cards on the window's
@@ -421,7 +421,7 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `workbook_io` → `state`, `workbook_io` → `twb_writer` and `fingerprints`, `fingerprint_command` →
 `workbook_io`, `csv_workbook` → `twb_writer`, `formula_text` and `xml_helpers`,
 `dashboard_xml` → `xml_helpers`, `dashboard_layout_xml` → `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` →
-`action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
+`action_xml` and `reply_stop`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
 `field_columns` → `xml_helpers`, `palette_xml` → `xml_helpers` (`_table_style_rule`,
 `_ref_datasource`, `_field_caption`, `_ds_label`, `_is_continuous`, `_ref_parts`),
 `formula_text` (`_unbracket`) and `filter_xml` (`_sheet_measures`),

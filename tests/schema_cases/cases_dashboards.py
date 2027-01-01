@@ -514,6 +514,22 @@ _ACTION_CASES = [
         ),
     ),
     Case(
+        "add_action-go_to_sheet",
+        actions.add_action,
+        actions.AddActionInput,
+        {
+            "dashboard_name": "Dash",
+            "action_name": "Go",
+            "action_type": "go-to-sheet",
+            "source_worksheets": ["Sheet 1"],
+            "target_sheet_name": "Sheet 2",
+        },
+        xpath=(
+            "//actions/nav-action[@caption='Go'][activation[@type='on-select']]"
+            "/params/param[@name='sheet'][@value='Sheet 2']"
+        ),
+    ),
+    Case(
         "remove_action-filter",
         actions.remove_action,
         actions.RemoveActionInput,

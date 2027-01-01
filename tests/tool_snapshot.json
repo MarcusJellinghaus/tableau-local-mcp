@@ -49,6 +49,9 @@
               "minItems": 1,
               "type": "array"
             },
+            "target_sheet_name": {
+              "type": "string"
+            },
             "target_worksheets": {
               "items": {
                 "type": "string"
