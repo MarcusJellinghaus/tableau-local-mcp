@@ -15,8 +15,14 @@ from tableau_local_mcp.field_lookup import (
     _add_dependencies,
     _legacy_ref,
     _remove_same_field_filters,
+    _same_field,
 )
-from tableau_local_mcp.filter_groups import _sharing_note
+from tableau_local_mcp.field_refs import _resolve_sheet_field
+from tableau_local_mcp.filter_groups import (
+    _shared_sheets,
+    _sharing_note,
+    _view_filters,
+)
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.replies import _also, _reply
 from tableau_local_mcp.sheet_lookup import _worksheet_named
@@ -33,6 +39,9 @@ from tableau_local_mcp.xml_order import (
     _insert_in_order,
     _zone_kind,
 )
+
+# The groupfilter functions of a list of values; Top N and conditions use others
+_LIST_FUNCTIONS = {"level-members", "member", "union", "except", "range"}
 
 
 class _Replaced(NamedTuple):
@@ -155,13 +164,113 @@ def _shared_worksheets(
     return sheets
 
 
+def _is_value_list(filt: etree._Element) -> bool:
+    """Tell whether a filter is a list of values, not a range, Top N or condition.
+
+    Returns:
+        True for a categorical filter whose groupfilters only list members.
+    """
+    return filt.get("class") == "categorical" and all(
+        g.get("function") in _LIST_FUNCTIONS for g in filt.iter("groupfilter")
+    )
+
+
+def _content(filt: etree._Element) -> str:
+    """Write a filter so that two filters with the same content compare equal.
+
+    Returns:
+        The canonical XML without ``filter-group`` and whitespace.
+    """
+    plain = copy.deepcopy(filt)
+    plain.attrib.pop("filter-group", "")
+    plain.tail = None
+    xml = etree.tostring(plain, encoding="unicode")
+    return str(etree.canonicalize(xml, strip_text=True))
+
+
+def _existing_filter(
+    sheets: list[etree._Element], info: dict[str, Any]
+) -> tuple[etree._Element, etree._Element]:
+    """Find the one filter on the field that the sheets can join.
+
+    Returns:
+        The worksheet and ``<filter>`` to copy: the first with a ``filter-group``
+        number, else the first.
+
+    Raises:
+        ToolFailure: If no sheet has a filter on the field, one is no list of
+            values, or they differ in content or number.
+    """
+    same = _same_field(str(info["qualified_ref"]), legacy_ref=_legacy_ref(info))
+    found = [
+        (ws, filt)
+        for ws in sheets
+        for filt in _view_filters(ws)
+        if same(filt.get("column", ""))
+    ]
+    remedy = "give values or mode='all'"
+    if not found:
+        names = _quoted_list([ws.get("name", "") for ws in sheets])
+        raise ToolFailure(f"None of {names} has a filter on the field; {remedy}.")
+    for ws, filt in found:
+        if not _is_value_list(filt):
+            raise ToolFailure(
+                f"The filter on '{ws.get('name', '')}' isn't a list of values, so it"
+                f" can't be shared; {remedy}."
+            )
+    numbers = {filt.get("filter-group") for _, filt in found} - {None}
+    if len({_content(filt) for _, filt in found}) > 1 or len(numbers) > 1:
+        names = _quoted_list(list(dict.fromkeys(ws.get("name", "") for ws, _ in found)))
+        raise ToolFailure(f"The filters on {names} differ; {remedy} to replace them.")
+    return next((pair for pair in found if pair[1].get("filter-group")), found[0])
+
+
+def _template_info(
+    root: etree._Element,
+    ws: etree._Element,
+    template: etree._Element,
+    ds: etree._Element,
+) -> dict[str, Any]:
+    """Resolve the field of the filter to copy, which may differ from the input's.
+
+    Returns:
+        The info of the template's ``column``.
+
+    Raises:
+        ToolFailure: If the column is not the form the field has today.
+    """
+    column = template.get("column", "")
+    info = _resolve_sheet_field(root, column, ds, ds_param=True)
+    if info is None or info["qualified_ref"] != column:
+        raise ToolFailure(
+            f"The filter on '{ws.get('name', '')}' uses an old form of the field"
+            f" ({_short_ref(column)}); give values or mode='all' to replace it."
+        )
+    return info
+
+
+def _join_filter(
+    root: etree._Element,
+    sheets: list[etree._Element],
+    info: dict[str, Any],
+    ds: etree._Element,
+) -> tuple[etree._Element, dict[str, Any], str]:
+    """Pick the filter the sheets join, without changing the workbook.
+
+    Returns:
+        The ``<filter>`` to copy, the info of its field and the name of its sheet.
+    """
+    ws, template = _existing_filter(sheets, info)
+    return template, _template_info(root, ws, template, ds), ws.get("name", "")
+
+
 def _share_filter(
     root: etree._Element,
     sheets: list[etree._Element],
     template: etree._Element,
     info: dict[str, Any],
     ds: etree._Element,
-    group: int,
+    group: str,
 ) -> list[_Replaced]:
     """Put a copy of ``template`` with filter-group ``group`` on every sheet.
 
@@ -171,7 +280,7 @@ def _share_filter(
     results = []
     for ws in sheets:
         filt = copy.deepcopy(template)
-        filt.set("filter-group", str(group))
+        filt.set("filter-group", group)
         results.append(
             _replace_filter(root, ws, filt, info, ds, legacy_ref=_legacy_ref(info))
         )
@@ -208,13 +317,17 @@ def _shared_reply(
     sheets: list[etree._Element],
     results: list[_Replaced],
     column: str,
+    group: str,
+    *,
+    copied_from: str = "",
 ) -> str:
-    """Say what happened on each sheet of a new shared filter.
+    """Say what happened on each sheet of a shared filter.
 
     Returns:
         The reply line: the sheets the filter was added on and replaced on, the
-        field notes, the sheets that keep an old shared filter, the other sheets
-        whose filter cards stay and the removed dashboard cards.
+        sheet it was copied from, all sheets that share it when some weren't
+        named, the field notes, the sheets that keep an old shared filter, the
+        other sheets whose filter cards stay and the removed dashboard cards.
     """
     names = [ws.get("name", "") for ws in sheets]
     per_sheet = list(zip(names, results, strict=True))
@@ -225,11 +338,30 @@ def _shared_reply(
         for verb, listed in (("added", added), ("replaced", replaced))
         if listed
     ]
-    removed = [filt for result in results for filt in result.removed]
+    # A removed filter with the number used is still shared with its sheets
+    removed = [
+        filt
+        for result in results
+        for filt in result.removed
+        if filt.get("filter-group") != group
+    ]
     zones = [label for result in results for label in result.zones]
     cards = _sheets_with_card(root, names[1:], column)
+    shared_by = {
+        names[0],
+        *_shared_sheets(
+            root, sheets[0], etree.Element("filter", {"filter-group": group})
+        ),
+    }
+    everyone = [
+        ws.get("name", "")
+        for ws in root.findall("./worksheets/worksheet")
+        if ws.get("name", "") in shared_by
+    ]
     return _reply(
         f"Shared filter {_short_ref(column)}: {'; '.join(parts)}.",
+        f"Copied from '{copied_from}'." if copied_from else "",
+        f"Shared by {_quoted_list(everyone)}." if shared_by - set(names) else "",
         *dict.fromkeys(note for result in results for note in result.notes),
         _sharing_note(root, names[0], removed, replaced=True),
         f"Filter cards on {_quoted_list(cards)} stay." if cards else "",

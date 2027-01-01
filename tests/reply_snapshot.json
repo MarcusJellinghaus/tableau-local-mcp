@@ -112,6 +112,8 @@
   "add_worksheet_filter-replaced_shared": "Replaced filter none:Region:nk on 'Sheet 1'. No longer shared; the old filter stays on 'Sheet 2'.",
   "add_worksheet_filter-replaced_zone": "Replaced filter none:Order Date:ok on 'Sheet 1'. Also removed: filter card from dashboard 'Dash'.",
   "add_worksheet_filter-shared_all": "Shared filter none:Region:nk: added on 'Sheet 1', 'Sheet 2'.",
+  "add_worksheet_filter-shared_copied": "Shared filter none:Region:nk: added on 'Sheet 2'; replaced on 'Sheet 1'. Copied from 'Sheet 1'.",
+  "add_worksheet_filter-shared_join": "Shared filter none:Region:nk: added on 'Sheet 2'; replaced on 'Sheet 1'. Copied from 'Sheet 1'.",
   "add_worksheet_filter-shared_new": "Shared filter none:Region:nk: added on 'Sheet 2'; replaced on 'Sheet 1'.",
   "add_worksheet_filter-shared_values": "Shared filter none:Region:nk: added on 'Sheet 1', 'Sheet 2'.",
   "add_worksheet_filter-single_rows": "Added filter none:Amount:qk on 'Sheet 1'. It filters single rows.",

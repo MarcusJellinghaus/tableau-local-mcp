@@ -17,6 +17,7 @@ from tableau_local_mcp.field_refs import (
 from tableau_local_mcp.filter_groups import _next_filter_group, _sharing_note
 from tableau_local_mcp.filter_sharing import (
     _check_shared_type,
+    _join_filter,
     _replace_filter,
     _share_filter,
     _shared_reply,
@@ -119,7 +120,8 @@ class AddWorksheetFilterInput(ToolInput):
         default=None,
         description=(
             "Values to include/exclude for categorical filters "
-            "(e.g., ['East', 'West']; for a set: 'In' or 'Out')"
+            "(e.g., ['East', 'West']; for a set: 'In' or 'Out'). "
+            "Shared: omit to join."
         ),
     )
     min_value: str | None = Field(
@@ -290,7 +292,8 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     replaces a filter of the view on the same field and derivation.
 
     With shared_worksheet_names all named sheets share one filter; to change it,
-    name them all again. The filter box shows on worksheet_name only.
+    name them all again. Without values (mode include) they join a named sheet's
+    filter on the field. The filter box shows on worksheet_name only.
 
     Returns:
         One line: added or replaced, the resolved field in short form
@@ -313,6 +316,12 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     shared = params.shared_worksheet_names
     if shared is not None:
         _check_shared_type(filter_type)
+        if mode == "exclude" and not params.values:
+            raise ToolFailure(
+                "mode 'exclude' is not used without values, as the copied filter"
+                " decides include or exclude; omit it, or give values."
+            )
+    join = shared is not None and mode == "include" and not params.values
     root = tree.getroot()
     ws = _worksheet_named(root, params.worksheet_name)
     name = ws.get("name", "")
@@ -330,26 +339,32 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     if params.apply_to.lower() == "rows":
         info = _row_info(info, ds_name, params.field_name)
 
-    qualified_ref = str(info["qualified_ref"])
-    qualified_name = str(info["qualified_name"])
-    column = info["column_elem"]
-
     # Build the filter detached; it goes into the view once all checks passed.
-    if filter_type == "categorical":
+    source = group = ""
+    if join and sheets is not None:
+        # The copied filter's field may be another form than the input's
+        filt, info, source = _join_filter(root, sheets, info, ds_elem)
+        group = filt.get("filter-group", "")
+    elif filter_type == "categorical":
         filt = _categorical_filter(
-            params.values, mode, qualified_ref, qualified_name, column
+            params.values,
+            mode,
+            str(info["qualified_ref"]),
+            str(info["qualified_name"]),
+            info["column_elem"],
         )
     else:
         filt = _quantitative_filter(
-            params.min_value, params.max_value, mode, qualified_ref
+            params.min_value, params.max_value, mode, str(info["qualified_ref"])
         )
+    qualified_ref = str(info["qualified_ref"])
 
     if sheets is None:
         result = _replace_filter(
             root, ws, filt, info, ds_elem, legacy_ref=_legacy_ref(info)
         )
     else:
-        group = _next_filter_group(root)
+        group = group or str(_next_filter_group(root))
         results = _share_filter(root, sheets, filt, info, ds_elem, group)
     if mode == "all":
         _show_filter_box(root, name, _sheet_view(ws), qualified_ref)
@@ -357,7 +372,9 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     _store_workbook(params.file_path, tree)
 
     if sheets is not None:
-        return _shared_reply(root, sheets, results, qualified_ref)
+        return _shared_reply(
+            root, sheets, results, qualified_ref, group, copied_from=source
+        )
     notes = result.notes
     if filter_type == "quantitative":
         notes += _kind_notes(_sheet_view(ws), info, ds_name)

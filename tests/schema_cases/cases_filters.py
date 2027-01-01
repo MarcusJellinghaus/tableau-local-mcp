@@ -100,6 +100,19 @@ _SHARED_CASES = [
         xpath="//worksheets[count(worksheet/table/view/filter[@filter-group='1'])=2]",
     )
     for name, args in (("values", {"values": ["East"]}), ("all", {"mode": "all"}))
+] + [
+    Case(
+        "add_worksheet_filter-shared_join",
+        filters_worksheet.add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {
+            "worksheet_name": "Sheet 2",
+            "shared_worksheet_names": ["Sheet 1"],
+            "field_name": "Region",
+        },
+        xpath="//worksheets[count(worksheet/table/view/filter[@filter-group='1'])=2]",
+        setup=(_REGION_FILTER,),
+    )
 ]
 
 _REMOVE_CASES = [

@@ -390,7 +390,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   them) and the shared filters' `filter-group` numbers: `_next_filter_group`, `_shared_sheets`
   (for `describe_workbook`) and `_sharing_note` (reply note); imports nothing from the package
 - `filter_sharing.py`: replacing a sheet's filter (`_replace_filter`, both filter tools) and
-  one filter shared by several sheets: its checks, placement and reply
+  one filter shared by several sheets: its checks, the filter to join, placement and reply
 - `filter_xml.py`: the XML of a categorical worksheet filter (`_categorical_filter`) and its
   members (`_member`: a string value quoted, a set's `In`/`Out` as `true`/`false`); the
   Measure Names XML of a table (`_measure_groupfilter`: the filter's members in order;
@@ -446,7 +446,7 @@ and `replies`,
 `field_reading`, `field_lookup`, `field_refs`, `set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`,
 `xml_order` and `formula_text`, `parameter_action` → `action_xml`, `field_uses`,
 `field_reading`, `field_lookup`, `field_refs`, `xml_helpers` and `formula_text`, `filter_sharing` → `dashboard_xml`,
-`field_lookup`, `filter_groups`, `formula_text`, `replies`, `sheet_lookup`, `worksheet_xml`,
+`field_lookup`, `field_refs`, `filter_groups`, `formula_text`, `replies`, `sheet_lookup`, `worksheet_xml`,
 `xml_helpers` and `xml_order`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `extract_values` → `formula_fields` and
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`, `palette_xml`,

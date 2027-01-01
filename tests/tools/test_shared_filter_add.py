@@ -248,7 +248,6 @@ def test_names_match_in_any_case(
             },
             "categorical",
         ),
-        ({"shared": ["Sheet 2"], "values": []}, "'values' required"),
     ],
 )
 def test_refusals_leave_the_workbook_unchanged(

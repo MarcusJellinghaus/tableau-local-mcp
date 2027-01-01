@@ -201,7 +201,7 @@
       }
     },
     "add_worksheet_filter": {
-      "description": "Add a categorical or quantitative filter to a worksheet.\n\nSupports:\n- Categorical include: keep only specified values\n- Categorical exclude: remove specified values\n- Categorical all: keep all values and show a filter box on the sheet\n- Quantitative range: filter by min/max numeric or date range\n- Quantitative min/max: filter by single bound\n\nInputs the chosen filter_type and mode don't use are an error. The new filter\nreplaces a filter of the view on the same field and derivation.\n\nWith shared_worksheet_names all named sheets share one filter; to change it,\nname them all again. The filter box shows on worksheet_name only.",
+      "description": "Add a categorical or quantitative filter to a worksheet.\n\nSupports:\n- Categorical include: keep only specified values\n- Categorical exclude: remove specified values\n- Categorical all: keep all values and show a filter box on the sheet\n- Quantitative range: filter by min/max numeric or date range\n- Quantitative min/max: filter by single bound\n\nInputs the chosen filter_type and mode don't use are an error. The new filter\nreplaces a filter of the view on the same field and derivation.\n\nWith shared_worksheet_names all named sheets share one filter; to change it,\nname them all again. Without values (mode include) they join a named sheet's\nfilter on the field. The filter box shows on worksheet_name only.",
       "parameters": {
         "AddWorksheetFilterInput.apply_to": "For quantitative filters on a measure: 'total' filters the total per mark, 'rows' filters single rows (e.g. single orders) before they are added up.",
         "AddWorksheetFilterInput.data_source_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
@@ -212,7 +212,7 @@
         "AddWorksheetFilterInput.min_value": "Minimum value for quantitative filters (e.g., '1000', '#2022-01-01#' for dates)",
         "AddWorksheetFilterInput.mode": "For categorical: 'include' (keep only listed values), 'exclude' (remove listed values), 'all' (keep all values, show a filter box on the sheet). For quantitative: 'range' (min+max), 'min' (min only), 'max' (max only)",
         "AddWorksheetFilterInput.shared_worksheet_names": "More worksheets sharing this one filter; categorical only",
-        "AddWorksheetFilterInput.values": "Values to include/exclude for categorical filters (e.g., ['East', 'West']; for a set: 'In' or 'Out')",
+        "AddWorksheetFilterInput.values": "Values to include/exclude for categorical filters (e.g., ['East', 'West']; for a set: 'In' or 'Out'). Shared: omit to join.",
         "AddWorksheetFilterInput.worksheet_name": "Name of the worksheet to add the filter to"
       }
     },
