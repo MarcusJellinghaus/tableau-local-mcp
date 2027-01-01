@@ -164,6 +164,13 @@ ignore_names = ["model_config", "cls"]
 known_first_party = ["tableau_local_mcp"]
 optional_dependencies_dev_groups = ["dev"]
 
+[tool.uv]
+# Some tableauhyperapi releases have no macOS wheel. This makes uv pick the newest
+# release that has one on Apple silicon; other platforms still get the newest.
+required-environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+
 [tool.mcp-tools-py]
 # Formatter for run_format_code and mcp-coder workflows: ruff (import sorting + ruff format)
 formatter = "ruff"
