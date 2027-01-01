@@ -41,7 +41,7 @@ class ReadXmlInput(ToolInput):
     part: str | None = None                # top-level element by XML name
     first_line: int | None = None          # ge=1
 
-def _local(name: str) -> str                      # name without `_.fcp.X.true...` and namespace
+def _local(name: str) -> str                      # name without `_.fcp.X.true...` / `_.fcp.X.false...` and namespace
 def _hide(root: etree._Element) -> None           # in place, on a copy
 def _find_part(root, params) -> list[etree._Element]
 def _cut(texts: list[str]) -> int                 # how many entries fit one reply
@@ -67,7 +67,9 @@ Every field has a `Field(description=...)`; keep them short (`TOOL_LIST_LIMIT`).
 
 ## ALGORITHM
 
-Hiding, for every element of the copy (`root.iter("*")`), names compared through `_local`:
+Hiding, for every element of the copy (`root.iter("*")`), names compared through `_local`
+(both the `true` and the `false` prefix are stripped, so a `false`-prefixed `connection` element or
+attribute is hidden too):
 
 ```
 connection:        attr in _CONNECTION_ATTRS -> _shown_value(attr, v), "(hidden)" if that is "" and v isn't
@@ -97,8 +99,8 @@ the first entry.
 Reply text, in this order:
 
 - `Includes unsaved edits.` only when there are some.
-- When a shown line is over 4,000 characters: a sentence naming the line and saying that it is cut
-  in the middle and `first_line` can't show the rest.
+- When a shown line is over 4,000 characters: a sentence naming the line and saying that the rest
+  of the line after the first 4,000 characters is cut off and `first_line` can't show it.
 - The XML lines.
 - Only when cut: `lines 205-1104 of 5230 shown; continue with first_line=1105`. The numbers count
   lines of the whole workbook; `of` is the last line of the part.
@@ -116,7 +118,8 @@ empty and multi-line-text elements.
 - A long part: the closing note, and the rest through `first_line`; `first_line` past the end.
 - A `.twb` written as one line is shown as indented lines.
 - An unsaved edit is shown, with the first line.
-- Secrets do not appear: extract connection, map source, prefixed tag, extension setting,
+- Secrets do not appear: extract connection, map source, prefixed tag, `false`-prefixed
+  `connection` element and attribute, extension setting,
   customization value, Initial SQL, fingerprint value. Attribute names stay.
 - A line over 4,000 characters gets the sentence.
 - The file removed on disk while edits are in memory: the edited tree is still shown.

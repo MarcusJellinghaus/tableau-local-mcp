@@ -9,6 +9,7 @@
 
 - `src/tableau_local_mcp/tools/describe_workbook.py`
 - `tests/tools/test_describe_workbook.py`
+- `tests/description_snapshot.json` (the docstring change alters it)
 
 ## WHAT
 
@@ -53,6 +54,9 @@ One string, e.g. `Files in the .twbx: sales.twb (812 bytes), Image/logo.txt (7 b
 - The two cut-overview tests expect `filter by sheet_name`.
 - Existing tests that compare a whole `.twbx` overview get the new line. The size of the `.twb`
   entry differs between sample copies, so compute it in the test or match it by pattern.
+
+Also update `tests/description_snapshot.json`: run `tests/test_tool_snapshot.py` with env var
+`UPDATE_TOOL_SNAPSHOT=1`, review the diff, rerun without it.
 
 Slow or integration tests: none.
 
