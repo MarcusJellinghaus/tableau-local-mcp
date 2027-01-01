@@ -22,3 +22,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2027-01-01
+
+**Findings**:
+
+pr_info/steps/step_2.md:86 — high — `read_xml` refuses a call without a part before `_parse_workbook`, but `tests/test_project_dir.py` calls every `file_path` tool with only `EXTRA_ARGS` and expects the path or file-type refusal, so its outside-path and `.csv` tests fail and step 2 cannot end green; add `"read_xml": {"worksheet_name": "Sheet 1"}` to `EXTRA_ARGS` and list that file in step 2's TESTS and `summary.md`, or check the path before the input refusal.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md (around line 86), add `"read_xml": {"worksheet_name": "Sheet 1"}` to `EXTRA_ARGS` in `tests/test_project_dir.py`, and list that file in step 2's WHERE and TESTS. Without it the outside-path and `.csv` tests fail, because `read_xml` refuses a call without a part before `_parse_workbook`. Add the file to pr_info/steps/summary.md under step 2.
+
+**Changes**:
+
+applied
+applied
