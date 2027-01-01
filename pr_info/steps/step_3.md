@@ -51,6 +51,8 @@ async def modify_group(params: ModifyGroupInput) -> str
   4. `bin/value` of a group whose `calculation column` is G
   5. `aliases/alias key` on the column and its copies
 - Copies (`_dependency_copies`): replace `<calculation>` and `<aliases>` with deep copies.
+  Do this for the edited group and for every nested group whose `bin/value` was renamed,
+  removed or cascaded, at every cascade level.
 - The bin attribute `default-name='false'` on a renamed label; other bins untouched.
 - `default` on the calculation is a label ("Other"): rename changes it, remove deletes it.
 - Formulas are never rewritten.
@@ -89,7 +91,8 @@ Prepared XML for colours, `default` and shared filters.
 - `tests/tools/test_modify_group.py` (new): rename and remove on a group used on a sheet, as
   colour and in a filter; set, nested group (also cascade), alias, data source filter; range
   refused; filter with only that label refused; exclude filter becomes all values; set would
-  be empty; two filters of one `filter-group` stay equal; copies updated; each input refusal
+  be empty; two filters of one `filter-group` stay equal; copies updated, also those of
+  nested groups at every cascade level (rename, remove, cascade); each input refusal
   leaves the workbook unchanged; formulas named; "Other" renamed and removed.
 - `tests/tools/test_field_details.py`, `tests/test_field_removal_refusal.py`.
 - Schema, reply and `test_failed_calls.py` cases; `EXPECTED_TOOL_COUNT = 68`; snapshots.

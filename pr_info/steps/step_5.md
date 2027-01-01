@@ -9,7 +9,8 @@
 ## WHERE
 
 - `tools/field_properties.py`, `field_removal.py` (`_hint`)
-- Docs: `README.md`, `architecture.md`, `docs/workbook-structure.md` (row "Bin"),
+- Docs: `README.md`, `architecture.md`, `docs/workbook-structure.md` (row "Bin"; remove the
+  `**Bin:** changing the bin size.` bullet under "What has no tool yet"),
   `tests/LLM_TEST_PLAN.md` (case SET-13 "use ranges of 250 instead of 500", with setup,
   coverage table)
 

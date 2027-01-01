@@ -9,7 +9,9 @@
 ## WHERE
 
 - `tools/groups_bins.py`
-- Docs: `README.md`, `docs/workbook-structure.md` (row "Group"), `tests/LLM_TEST_PLAN.md`
+- Docs: `README.md`, `docs/workbook-structure.md` (row "Group"; under "What has no tool
+  yet", `**Group, bin:** changing the members or the bin size.` becomes
+  `**Bin:** changing the bin size.`), `tests/LLM_TEST_PLAN.md`
   (case SET-12 "move Gizmo from Devices to Other", with setup in `llm_test_setups.py`,
   coverage table)
 
