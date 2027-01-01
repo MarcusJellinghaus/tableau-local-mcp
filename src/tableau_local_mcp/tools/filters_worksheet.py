@@ -359,22 +359,22 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         )
     qualified_ref = str(info["qualified_ref"])
 
-    if sheets is None:
-        result = _replace_filter(
-            root, ws, filt, info, ds_elem, legacy_ref=_legacy_ref(info)
-        )
-    else:
-        group = group or str(_next_filter_group(root))
-        results = _share_filter(root, sheets, filt, info, ds_elem, group)
-    if mode == "all":
-        _show_filter_box(root, name, _sheet_view(ws), qualified_ref)
-
-    _store_workbook(params.file_path, tree)
+    def show_box_and_store() -> None:
+        if mode == "all":
+            _show_filter_box(root, name, _sheet_view(ws), qualified_ref)
+        _store_workbook(params.file_path, tree)
 
     if sheets is not None:
+        group = group or str(_next_filter_group(root))
+        results = _share_filter(root, sheets, filt, info, ds_elem, group)
+        show_box_and_store()
         return _shared_reply(
             root, sheets, results, qualified_ref, group, copied_from=source
         )
+    result = _replace_filter(
+        root, ws, filt, info, ds_elem, legacy_ref=_legacy_ref(info)
+    )
+    show_box_and_store()
     notes = result.notes
     if filter_type == "quantitative":
         notes += _kind_notes(_sheet_view(ws), info, ds_name)
