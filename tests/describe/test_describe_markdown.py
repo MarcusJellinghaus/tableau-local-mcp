@@ -417,6 +417,19 @@ def test_new_parts_are_listed_sorted_by_value() -> None:
     assert _block(text, "## Parameters")[-1] == "  - alias High → Hoch"
 
 
+def test_a_hierarchy_outside_a_folder_is_shown_and_shares_no_folder() -> None:
+    # A hierarchy named like the field Region, which is in the folder Geography
+    loose = (
+        "<drill-paths><drill-path name='Region'><field>[Product]</field>"
+        "</drill-path></drill-paths><folders-common><folder name='Geography'>"
+        "<folder-item name='[Region]' type='field' /></folder></folders-common>"
+    )
+    fields = _block(_markdown(_with((EXTRACT, loose + EXTRACT))), "### Fields")
+
+    assert fields[-1] == "- Region: hierarchy of Product"
+    assert "- Region: dimension, string, folder Geography" in fields
+
+
 @pytest.mark.parametrize(
     ("change", "line"),
     [

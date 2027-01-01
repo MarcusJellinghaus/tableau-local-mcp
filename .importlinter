@@ -20,7 +20,7 @@ layers =
     field_reading | field_rename | dashboard_build | title_fonts
     workbook_io | dashboard_xml | dashboard_layout_xml | action_xml | worksheet_xml | tooltip_refs | palette_xml | annotation_xml | set_xml | field_columns | formula_fields | csv_workbook
     field_refs | dashboard_sizing
-    field_lookup
+    field_lookup | hierarchy_xml
     app | state | xml_helpers | sheet_lookup | legend_xml | value_keys | xml_order | models_common | twb_writer | datasource_info | sheet_refs | replies | reply_stop | filter_groups | filter_xml | dashboard_fits | dashboard_reference | dashboard_boxes
     formula_text | checks | fingerprints
 exhaustive = True

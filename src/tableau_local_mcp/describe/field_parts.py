@@ -17,6 +17,12 @@ from tableau_local_mcp.describe.sheets import _compute_using
 from tableau_local_mcp.field_columns import _datasource_fields
 from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.formula_text import _split_chain, _unbracket
+from tableau_local_mcp.hierarchy_xml import (
+    _hierarchies,
+    _hierarchy_fields,
+    _hierarchy_of,
+    _hierarchy_text,
+)
 from tableau_local_mcp.reply_stop import _quoted, _wrap
 from tableau_local_mcp.value_keys import _bare_key
 
@@ -53,17 +59,22 @@ def _aliases(col: etree._Element) -> list[tuple[str, str]]:
     )
 
 
-def _folders(ds: etree._Element) -> dict[str, str]:
-    """Find the folder of each field and hierarchy of a datasource.
+def _folders(ds: etree._Element, item_type: str) -> dict[str, str]:
+    """Find the folder of each field or each hierarchy of a datasource.
+
+    A field and a hierarchy may share a name, so one call reads one type only.
+
+    Args:
+        ds: The datasource.
+        item_type: The type of folder item, ``field`` or ``drillpath``.
 
     Returns:
-        Item name without brackets -> folder name, for folder items of type
-        ``field`` and ``drillpath``.
+        Item name without brackets -> folder name.
     """
     result: dict[str, str] = {}
     for folder in ds.iterfind("folders-common/folder"):
         for item in folder.iterfind("folder-item"):
-            if item.get("type") in ("field", "drillpath"):
+            if item.get("type") == item_type:
                 result[_unbracket(item.get("name", ""))] = folder.get("name", "")
     return result
 
@@ -76,7 +87,7 @@ def _field_parts(ds: etree._Element, fields: list[FieldInfo]) -> dict[str, Field
         none of them set.
     """
     cols = _datasource_fields(ds)
-    folders = _folders(ds)
+    folders = _folders(ds, "field")
     parts: dict[str, FieldParts] = {}
     for field in fields:
         col = cols.get(field.key)
@@ -113,23 +124,22 @@ def _group_members(col: etree._Element) -> list[tuple[str, list[str]]]:
     )
 
 
-def _hierarchies_in_folders(ds: etree._Element) -> list[tuple[str, list[str], str]]:
-    """Read the hierarchies of a datasource that are in a folder.
+def _hierarchies_with_folders(ds: etree._Element) -> list[tuple[str, list[str], str]]:
+    """Read the hierarchies of a datasource and their folders.
 
     Returns:
-        (name, stored field names in hierarchy order, folder), sorted by name.
+        (name, stored field names in hierarchy order, folder), sorted by name; the
+        folder is "" for a hierarchy in none.
     """
-    folders = _folders(ds)
-    found = [
+    folders = _folders(ds, "drillpath")
+    return sorted(
         (
             path.get("name", ""),
-            [(field.text or "").strip() for field in path.iterfind("field")],
-            folders[path.get("name", "")],
+            _hierarchy_fields(path),
+            folders.get(path.get("name", ""), ""),
         )
-        for path in ds.iterfind("drill-paths/drill-path")
-        if path.get("name", "") in folders
-    ]
-    return sorted(found)
+        for path in _hierarchies(ds)
+    )
 
 
 def _parameter_aliases(col: etree._Element) -> list[tuple[str, str]]:
@@ -159,9 +169,9 @@ def _detail_lines(root: etree._Element, ds: etree._Element, key: str) -> list[st
 
     Returns:
         In this order, the lines that apply: ``hidden``, ``folder: F``,
-        ``description: "D"``, ``aliases (N): v → a, …``, one ``group G (N): m, …``
-        per group, ``compute using: F, …``; [] when none is set or the field has
-        no column.
+        ``hierarchy: H (A > B)``, ``description: "D"``, ``aliases (N): v → a, …``,
+        one ``group G (N): m, …`` per group, ``compute using: F, …``; [] when none
+        is set or the field has no column.
     """
     col = _datasource_fields(ds).get(key)
     if col is None:
@@ -169,8 +179,11 @@ def _detail_lines(root: etree._Element, ds: etree._Element, key: str) -> list[st
     lines: list[str] = []
     if col.get("hidden") in _TRUE:
         lines.append("hidden")
-    if folder := _folders(ds).get(key, ""):
+    if folder := _folders(ds, "field").get(key, ""):
         lines.append(f"folder: {folder}")
+    if (path := _hierarchy_of(ds, col.get("name", ""))) is not None:
+        labels = {f.key: f.label for f in _read_fields(ds)}
+        lines.append(f"hierarchy: {_hierarchy_text(path, labels)}")
     if desc := _runs_text(col.find("desc")):
         desc = _readable_text(root, desc, _instance_columns(root))
         lines.append(f'description: "{desc}"')

@@ -275,3 +275,41 @@ def test_the_set_overview_names_no_field_of_a_manual_set(
         "Sales: 1 sets",
         "Region Set: manual, 2 members",
     ]
+
+
+_HIERARCHY = """<drill-paths>
+        <drill-path name='Geo'><field>[Region]</field><field>[Category]</field></drill-path>
+        <drill-path name='Shipping'><field>[Ship Mode]</field></drill-path>
+      </drill-paths>
+      <folders-common>
+        <folder name='Places'><folder-item name='[Region]' type='field' /></folder>
+        <folder name='Paths'><folder-item name='[Category]' type='drillpath' /></folder>
+      </folders-common>
+    </datasource>"""
+
+
+def test_the_hierarchy_of_a_field_is_named_after_its_folder(
+    run_tool: Run, write_twb: Callable[[str], Path]
+) -> None:
+    path = write_twb(_TWB.replace("</datasource>", _HIERARCHY))
+
+    assert _fields(run_tool, path, field_name="Region")[1:] == [
+        _REGION,
+        "folder: Places",
+        "hierarchy: Geo (Region > Category)",
+    ]
+    # The folder entry of a hierarchy is not the folder of a field of that name
+    assert _fields(run_tool, path, field_name="Category")[1:] == [
+        "Category: internal [Category], dimension, string",
+        "hierarchy: Geo (Region > Category)",
+    ]
+
+
+def test_the_overview_lists_the_hierarchies(
+    run_tool: Run, write_twb: Callable[[str], Path]
+) -> None:
+    path = write_twb(_TWB.replace("</datasource>", _HIERARCHY))
+
+    assert _fields(run_tool, path)[1] == (
+        "hierarchies (2): Geo (Region > Category), Shipping (Ship Mode)"
+    )

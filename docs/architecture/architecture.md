@@ -132,7 +132,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
   (`_connection_text`) and datasources (`_datasource_names`). `describe/field_parts.py` reads
   the parts of a field beside name and type: hidden flag, description, aliases (also of
-  parameter values), folder, group members, and hierarchies in a folder, for the command;
+  parameter values), folder, group members, and hierarchies with their folders, for the command;
   `_detail_lines` writes the lines `list_fields` shows below the details of a field
   named, compute using included. `describe/markdown.py` writes the
   command's Markdown (`_describe_markdown`): one item per line, never cut, in file order where
@@ -281,6 +281,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_add_corners`), tied to values on Rows and Columns; `_shelf_field` classifies a shelf as
   empty, one text field or one aggregated measure and refuses every other shelf with its
   reason (several fields, Measure Names/Values, set, group, bin, date, …)
+- `hierarchy_xml.py`: read the hierarchies (`<drill-path>`) of a datasource, find a field's
+  and write its path, for `list_fields` and `describe`
 - `set_xml.py`: tell the form of sets, read and write their members (`field_lookup` finds
   them). It also holds
   `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `modify_set`
@@ -439,7 +441,7 @@ and `replies`,
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop`, `value_keys` and `formula_text`,
 `field_refs` → `field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
 `field_lookup`, `tooltip_refs` → `field_lookup` and `formula_text`, `field_lookup` →
-`xml_helpers`, `xml_order` and `formula_text`, `xml_helpers` → `formula_text`.
+`xml_helpers`, `xml_order` and `formula_text`, `xml_helpers` and `hierarchy_xml` → `formula_text`.
 `legend_xml` sits in the lowest-but-one layer beside `xml_helpers`.
 `checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
 package, so it shares no code with the modules that change workbooks; its modules import each

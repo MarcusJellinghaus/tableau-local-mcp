@@ -26,7 +26,7 @@ from tableau_local_mcp.describe.field_parts import (
     _field_parts,
     _folders,
     _group_members,
-    _hierarchies_in_folders,
+    _hierarchies_with_folders,
     _parameter_aliases,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -433,7 +433,7 @@ def test_groups_hierarchies_and_parameter_aliases_of_the_prepared_workbook(
     assert group is not None and level is not None
 
     assert _group_members(group) == [("East+", ["East", "North"]), ("Other", [])]
-    assert _hierarchies_in_folders(ds) == [
+    assert _hierarchies_with_folders(ds) == [
         ("Places", ["[Region]", "[Product]"], "Geography")
     ]
     assert _parameter_aliases(level) == [("High", "Hoch"), ("Low", "Niedrig")]
@@ -476,7 +476,7 @@ def test_field_parts_of_xsd_variants_and_not_of_the_dependency_copy() -> None:
         ),
         "Amount": FieldParts(hidden=False, description="", aliases=[], folder="Money"),
     }
-    assert _folders(ds) == {"Amount": "Money"}
+    assert _folders(ds, "field") == {"Amount": "Money"}
     assert [f.caption for f in _read_fields(ds)] == ["Day", "Region", "Amount"]
 
 
@@ -490,8 +490,22 @@ def test_a_hierarchy_in_no_folder_and_a_column_that_is_no_group() -> None:
     col = ds.find("column")
     assert col is not None
 
-    assert _hierarchies_in_folders(ds) == []
+    assert _hierarchies_with_folders(ds) == [("Loose", ["[A]"], "")]
     assert _group_members(col) == []
+
+
+def test_a_field_and_a_hierarchy_of_one_name_have_their_own_folders() -> None:
+    ds = etree.fromstring(
+        "<datasource name='x'>"
+        "<column name='[Geo]' role='dimension' datatype='string' />"
+        "<drill-paths><drill-path name='Geo'><field>[A]</field></drill-path>"
+        "</drill-paths><folders-common><folder name='Paths'>"
+        "<folder-item name='[Geo]' type='drillpath' /></folder></folders-common>"
+        "</datasource>"
+    )
+
+    assert _field_parts(ds, _read_fields(ds))["Geo"].folder == ""
+    assert _hierarchies_with_folders(ds) == [("Geo", ["[A]"], "Paths")]
 
 
 def test_a_parameter_alias_in_aliases_wins_over_the_member_attribute() -> None:
