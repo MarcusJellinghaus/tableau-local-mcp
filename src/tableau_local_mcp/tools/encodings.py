@@ -123,6 +123,24 @@ def _drop_legends(
     return labels, notes
 
 
+def _hidden_legend_note(
+    root: etree._Element, ws: etree._Element, tag: str, ref: str
+) -> str:
+    """Say that the sheet shows no legend card for ``ref`` on its ``tag`` encoding.
+
+    Returns:
+        The note naming modify_legend, or "" when the sheet's window has that card or
+        the encoding has no legend.
+    """
+    if tag not in _LEGEND_TYPES:
+        return ""
+    win = _find_worksheet_window(root, ws.get("name", ""))
+    cards = win.find("cards") if win is not None else None
+    if cards is not None and _find_cards(cards, tag, ref):
+        return ""
+    return f"The {tag} legend is hidden; modify_legend shows it."
+
+
 class AddEncodingInput(ToolInput):
     """Input for placing a field on an encoding shelf of a worksheet."""
 
@@ -164,7 +182,8 @@ async def add_mark_property(params: AddEncodingInput) -> str:
         One line: added, or replaced with the old references, the mark property and the
         resolved field in short form (``sum:Amount:qk``), plus the boards that lost the
         replaced field's legend and the datasource the tool picked among several; or a
-        "No change" line when the call would leave the workbook as it is.
+        "No change" line when the call would leave the workbook as it is. Both say
+        when the sheet shows no legend for the field on Color, Size or Shape.
 
     Raises:
         ToolFailure: If the mark property, aggregation, worksheet or field is not
@@ -283,9 +302,10 @@ async def add_mark_property(params: AddEncodingInput) -> str:
         _set_mark_labels(pane, True)
     labels, repairs = _drop_legends(root, ws, tag, old_refs)
     notes = _add_dependencies(view, ds, [info])
+    legend_note = _hidden_legend_note(root, ws, tag, ref)
 
     if _tree_hash(tree) == before:
-        return _reply(unchanged)
+        return _reply(unchanged, legend_note)
     _store_workbook(params.file_path, tree)
 
     short = _short_ref(ref)
@@ -300,6 +320,7 @@ async def add_mark_property(params: AddEncodingInput) -> str:
         *tip_notes,
         _also("removed", [_board_zones_note(labels, "legend")]),
         *repairs,
+        legend_note,
         _datasource_note(root, params.data_source_name, ds),
     )
 

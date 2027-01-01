@@ -256,7 +256,12 @@ def test_other_shelves_keep_none(
 
     reply = _add(run_tool, path, "Region", mark_property=mark_property)
 
-    assert reply == f"Added {mark_property} none:Region:nk on 'Sheet 2'."
+    note = (
+        " The color legend is hidden; modify_legend shows it."
+        if mark_property == "color"
+        else ""
+    )
+    assert reply == f"Added {mark_property} none:Region:nk on 'Sheet 2'.{note}"
     assert _columns(path, tag) == ["[federated.sales].[none:Region:nk]"]
 
 

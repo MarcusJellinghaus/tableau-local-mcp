@@ -77,7 +77,10 @@ REPLY_CASES_MARKS = [
         encodings.add_mark_property,
         encodings.AddEncodingInput,
         _COLOR_AMOUNT_SHEET_2,
-        expect=("Added color sum:Amount:qk on 'Sheet 2'.",),
+        expect=(
+            "Added color sum:Amount:qk on 'Sheet 2'. "
+            "The color legend is hidden; modify_legend shows it.",
+        ),
         absent=("federated", "Datasource:", "saved"),
         then=_filter_on_short_field,
     ),
@@ -86,7 +89,10 @@ REPLY_CASES_MARKS = [
         encodings.add_mark_property,
         encodings.AddEncodingInput,
         {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": "Amount"},
-        expect=("Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'.",),
+        expect=(
+            "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
+            "The color legend is hidden; modify_legend shows it.",
+        ),
     ),
     ReplyCase(
         "add_mark_property-datasource_note",
@@ -94,7 +100,10 @@ REPLY_CASES_MARKS = [
         encodings.AddEncodingInput,
         _COLOR_AMOUNT_SHEET_2,
         prepare=_with_targets,
-        expect=("Added color sum:Amount:qk on 'Sheet 2'. Datasource: 'Sales'.",),
+        expect=(
+            "Added color sum:Amount:qk on 'Sheet 2'. "
+            "The color legend is hidden; modify_legend shows it. Datasource: 'Sales'.",
+        ),
     ),
     ReplyCase(
         "add_mark_property-datasource_given",
@@ -102,7 +111,10 @@ REPLY_CASES_MARKS = [
         encodings.AddEncodingInput,
         {**_COLOR_AMOUNT_SHEET_2, "data_source_name": "Sales"},
         prepare=_with_targets,
-        expect=("Added color sum:Amount:qk on 'Sheet 2'.",),
+        expect=(
+            "Added color sum:Amount:qk on 'Sheet 2'. "
+            "The color legend is hidden; modify_legend shows it.",
+        ),
         absent=("Datasource:",),
     ),
     ReplyCase(
@@ -150,7 +162,8 @@ REPLY_CASES_MARKS = [
         setup=(_COLOR_LEGEND_ON_DASH,),
         expect=(
             "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
-            "Also removed: legend from dashboard 'Dash'.",
+            "Also removed: legend from dashboard 'Dash'. "
+            "The color legend is hidden; modify_legend shows it.",
         ),
     ),
     ReplyCase(

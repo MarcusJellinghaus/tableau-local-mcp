@@ -184,7 +184,8 @@ def test_replaced_color_takes_the_old_legend_and_shows_no_new_one(
     assert _cards(path) == []
     assert reply == (
         "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
-        "Also removed: legend from dashboard 'Dash'."
+        "Also removed: legend from dashboard 'Dash'. "
+        "The color legend is hidden; modify_legend shows it."
     )
     assert schema_errors(path) == []
 
@@ -199,7 +200,10 @@ def test_replaced_color_takes_the_sheets_legend_card(
     reply = _encode(run_tool, path, "color", "Amount")
 
     assert _cards(path) == []
-    assert reply == "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'."
+    assert reply == (
+        "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
+        "The color legend is hidden; modify_legend shows it."
+    )
     assert schema_errors(path) == []
 
 
@@ -242,7 +246,8 @@ def test_a_replaced_field_is_named_with_the_new_one(
 
     reply = _encode(run_tool, path, encoding, second, sheet="Sheet 2")
 
-    assert reply == f"Replaced {encoding} {replaced} on 'Sheet 2'."
+    note = f" {_hidden(encoding)}" if encoding in ("color", "size", "shape") else ""
+    assert reply == f"Replaced {encoding} {replaced} on 'Sheet 2'.{note}"
 
 
 def _labels_shown(path: Path) -> list[str | None]:
@@ -301,7 +306,10 @@ def test_a_second_pane_with_the_old_field_keeps_the_legend(
     reply = _encode(run_tool, path, "color", "Amount")
 
     assert _legends(path) == [("Sheet 1", _REGION)]
-    assert reply == "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'."
+    assert reply == (
+        "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
+        f"{_hidden('color')}"
+    )
 
 
 def test_a_second_pane_with_the_old_field_in_the_old_form_keeps_the_legend(
@@ -318,7 +326,10 @@ def test_a_second_pane_with_the_old_field_in_the_old_form_keeps_the_legend(
     reply = _encode(run_tool, path, "color", "Amount")
 
     assert _legends(path) == [("Sheet 1", _REGION)]
-    assert reply == "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'."
+    assert reply == (
+        "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
+        f"{_hidden('color')}"
+    )
 
 
 def test_the_old_encoding_form_takes_its_legend(
@@ -442,3 +453,59 @@ def test_a_legend_that_filled_its_row_leaves_a_repair_note(
         "Fit on dashboard 'Dash': 'Sheet 1' Fit Width."
     )
     assert schema_errors(path) == []
+
+
+def _hidden(legend_type: str) -> str:
+    return f"The {legend_type} legend is hidden; modify_legend shows it."
+
+
+@pytest.mark.parametrize(
+    ("encoding", "field", "short"),
+    [
+        ("color", "Region", "none:Region:nk"),
+        ("size", "Amount", "sum:Amount:qk"),
+        ("shape", "Region", "none:Region:nk"),
+    ],
+)
+def test_the_first_field_of_a_legend_shelf_says_the_legend_is_hidden(
+    write_twb: WriteTwb, run_tool: RunTool, encoding: str, field: str, short: str
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    reply = _encode(run_tool, path, encoding, field, sheet="Sheet 2")
+
+    assert reply == f"Added {encoding} {short} on 'Sheet 2'. {_hidden(encoding)}"
+
+
+def test_the_same_field_again_says_that_the_legend_is_hidden(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    reply = _encode(run_tool, path, "color", "Region")
+
+    assert reply == (
+        "No change: 'Region' is already on the color shelf of 'Sheet 1'. "
+        f"{_hidden('color')}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("encoding", "field"),
+    [
+        ("label", "Region"),
+        ("detail", "Region"),
+        ("tooltip", "Region"),
+        ("angle", "Amount"),
+    ],
+)
+def test_a_shelf_without_a_legend_gets_no_legend_note(
+    write_twb: WriteTwb, run_tool: RunTool, encoding: str, field: str
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    replies = [
+        _encode(run_tool, path, encoding, field, sheet="Sheet 2") for _ in range(2)
+    ]
+
+    assert not [reply for reply in replies if "legend" in reply], replies

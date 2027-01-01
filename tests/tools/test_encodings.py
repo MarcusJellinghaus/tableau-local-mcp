@@ -58,7 +58,10 @@ def test_add_mark_property_writes_reference_and_instance(
         field_name=field_name,
         aggregation=aggregation,
     )
-    assert reply == f"Added size {instance[1:-1]} on 'Sheet 2'."
+    assert reply == (
+        f"Added size {instance[1:-1]} on 'Sheet 2'. "
+        "The size legend is hidden; modify_legend shows it."
+    )
 
     sheet = _sheet_2(path)
     size = sheet.find("table/panes/pane/encodings/size")
