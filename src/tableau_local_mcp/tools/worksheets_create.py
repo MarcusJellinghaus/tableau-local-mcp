@@ -235,7 +235,8 @@ async def create_worksheet(params: CreateWorksheetInput) -> str:
 
     if errors:
         message = f"Could not resolve fields: {', '.join(errors)}"
-        hints = "".join(_month_hint(root, f, ds_elem) for f in errors)
+        # One sentence per field, however often and in whatever spelling it was given
+        hints = "".join(dict.fromkeys(_month_hint(root, f, ds_elem) for f in errors))
         raise ToolFailure(f"{message}.{hints}" if hints else message)
 
     # The measures of the grid in the given order, each written reference once

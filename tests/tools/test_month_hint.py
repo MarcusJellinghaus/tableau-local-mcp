@@ -82,6 +82,24 @@ def test_create_worksheet_lists_all_unresolved_fields(
     assert message == "Could not resolve fields: MONTH(Order Date), Nope." + _HINT
 
 
+@pytest.mark.parametrize("color", ["MONTH(Order Date)", "month([Order Date])"])
+def test_create_worksheet_gives_the_hint_once_per_field(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str], color: str
+) -> None:
+    path = sheet_workbook(["Region"], [])
+    message = _refused(
+        run_tool,
+        path,
+        create_worksheet,
+        CreateWorksheetInput,
+        worksheet_name="Months",
+        columns=["MONTH(Order Date)"],
+        color=color,
+    )
+    assert message.endswith(f"{color}.{_HINT}")
+    assert message.count(_HINT) == 1
+
+
 def test_create_worksheet_without_hint(
     sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
 ) -> None:

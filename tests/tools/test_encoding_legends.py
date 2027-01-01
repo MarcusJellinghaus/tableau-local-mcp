@@ -273,8 +273,28 @@ def test_the_same_label_again_turns_mark_labels_on(
 
     reply = _encode(run_tool, path, "label", "Region", sheet="Sheet 2")
 
-    assert reply == "Added label none:Region:nk on 'Sheet 2'."
+    assert reply == "Turned on mark labels for label none:Region:nk on 'Sheet 2'."
     assert _labels_shown(path) == ["mark-labels-show"]
+
+
+def test_the_same_field_again_completes_missing_field_definitions(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _encode(run_tool, path, "color", "Region", sheet="Sheet 2")
+    for deps in _root(path).findall(
+        "./worksheets/worksheet[@name='Sheet 2']//datasource-dependencies"
+    ):
+        parent = deps.getparent()
+        assert parent is not None
+        parent.remove(deps)
+
+    reply = _encode(run_tool, path, "color", "Region", sheet="Sheet 2")
+
+    assert reply == (
+        "Updated the field definitions for color none:Region:nk on 'Sheet 2'. "
+        f"{_hidden('color')}"
+    )
 
 
 def test_the_same_label_again_keeps_the_order_of_the_formats(

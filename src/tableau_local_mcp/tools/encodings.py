@@ -181,9 +181,11 @@ async def add_mark_property(params: AddEncodingInput) -> str:
     Returns:
         One line: added, or replaced with the old references, the mark property and the
         resolved field in short form (``sum:Amount:qk``), plus the boards that lost the
-        replaced field's legend and the datasource the tool picked among several; or a
-        "No change" line when the call would leave the workbook as it is. Both say
-        when the sheet shows no legend for the field on Color, Size or Shape.
+        replaced field's legend and the datasource the tool picked among several. For a
+        field already on the shelf, the line says what else changed (mark labels
+        turned on, field definitions completed), or "No change" when the call would
+        leave the workbook as it is. Each says when the sheet shows no legend for the
+        field on Color, Size or Shape.
 
     Raises:
         ToolFailure: If the mark property, aggregation, worksheet or field is not
@@ -298,7 +300,8 @@ async def add_mark_property(params: AddEncodingInput) -> str:
     )
     # Tableau draws the label values only when the pane shows mark labels. Setting
     # them again would move the format behind the others of its rule.
-    if tag == "text" and shows_labels is None:
+    turns_labels_on = tag == "text" and shows_labels is None
+    if turns_labels_on:
         _set_mark_labels(pane, True)
     labels, repairs = _drop_legends(root, ws, tag, old_refs)
     notes = _add_dependencies(view, ds, [info])
@@ -309,11 +312,15 @@ async def add_mark_property(params: AddEncodingInput) -> str:
     _store_workbook(params.file_path, tree)
 
     short = _short_ref(ref)
-    change = (
-        f"Replaced {enc_type} {', '.join(map(_short_ref, olds))} with {short}"
-        if olds
-        else f"Added {enc_type} {short}"
-    )
+    if olds:
+        replaced = ", ".join(map(_short_ref, olds))
+        change = f"Replaced {enc_type} {replaced} with {short}"
+    elif not present:
+        change = f"Added {enc_type} {short}"
+    elif turns_labels_on:
+        change = f"Turned on mark labels for {enc_type} {short}"
+    else:
+        change = f"Updated the field definitions for {enc_type} {short}"
     return _reply(
         f"{change} on '{params.worksheet_name}'.",
         *notes,
