@@ -6,7 +6,7 @@ An MCP server (stdio). Design and improve Tableau dashboards in local workbook f
 person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
 [Scope](../scope.md).
 
-The server has 67 tools, plus `query_extract` with `--allow-sql-queries`. All of them live in
+The server has 69 tools, plus `query_extract` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses; for example, `tools/worksheet_shelves.py` holds `modify_shelves` and
 `tools/dashboard_items.py` and `tools/dashboard_item_modify.py` add, remove and
