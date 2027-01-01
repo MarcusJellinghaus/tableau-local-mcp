@@ -39,9 +39,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: [add_mark_property names the old and the new field](./steps/step_3.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: [add_mark_property says that a legend is hidden](./steps/step_4.md)
 

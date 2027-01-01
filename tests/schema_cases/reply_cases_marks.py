@@ -86,7 +86,7 @@ REPLY_CASES_MARKS = [
         encodings.add_mark_property,
         encodings.AddEncodingInput,
         {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": "Amount"},
-        expect=("Replaced color sum:Amount:qk on 'Sheet 1'.",),
+        expect=("Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'.",),
     ),
     ReplyCase(
         "add_mark_property-datasource_note",
@@ -149,7 +149,7 @@ REPLY_CASES_MARKS = [
         {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": "Amount"},
         setup=(_COLOR_LEGEND_ON_DASH,),
         expect=(
-            "Replaced color sum:Amount:qk on 'Sheet 1'. "
+            "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
             "Also removed: legend from dashboard 'Dash'.",
         ),
     ),

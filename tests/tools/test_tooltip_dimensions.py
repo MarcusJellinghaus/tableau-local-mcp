@@ -286,6 +286,7 @@ def test_measures_on_tooltip_are_unchanged(
 
 _NONE_REGION = "[federated.sales].[none:Region:nk]"
 _ATTR_REGION = "[federated.sales].[attr:Region:nk]"
+_REPLACED_REGION = "Replaced tooltip none:Region:nk with attr:Region:nk"
 
 # The one pane of Sheet 2 in BASE_TWB
 _SHEET_2_PANE = """          <pane selection-relaxation-option='selection-relaxation-disallow'>
@@ -343,7 +344,7 @@ def test_none_on_tooltip_is_replaced(
 
     reply = _add(run_tool, path, "Region")
 
-    assert reply == f"Replaced tooltip attr:Region:nk on 'Sheet 2'. {_ATTR_NOTE}"
+    assert reply == f"{_REPLACED_REGION} on 'Sheet 2'. {_ATTR_NOTE}"
     assert _columns(path, "tooltip") == [_ATTR_REGION]
 
 
@@ -368,7 +369,10 @@ def test_none_is_removed_in_every_suffix(
 
     reply = _add(run_tool, path, "Order Date")
 
-    assert reply.startswith("Replaced tooltip attr:Order Date:ok on 'Sheet 2'.")
+    assert reply.startswith(
+        "Replaced tooltip none:Order Date:ok, none:Order Date:qk "
+        "with attr:Order Date:ok on 'Sheet 2'."
+    )
     assert _columns(path, "tooltip") == ["[federated.sales].[attr:Order Date:ok]"]
 
 
@@ -379,7 +383,7 @@ def test_leftover_none_beside_attr_is_removed(
 
     reply = _add(run_tool, path, "Region")
 
-    assert reply.startswith("Replaced tooltip attr:Region:nk on 'Sheet 2'.")
+    assert reply.startswith(f"{_REPLACED_REGION} on 'Sheet 2'.")
     assert _columns(path, "tooltip") == [_ATTR_REGION]
 
 
@@ -404,7 +408,7 @@ def test_placeholder_becomes_attr(
 
     reply = _add(run_tool, path, "Region")
 
-    assert reply.startswith("Replaced tooltip attr:Region:nk on 'Sheet 2'.")
+    assert reply.startswith(f"{_REPLACED_REGION} on 'Sheet 2'.")
     assert _runs(path) == ["Region: ", f"<{_ATTR_REGION}>"]
     assert _columns(path, "tooltip") == [_ATTR_REGION]
 
@@ -423,7 +427,7 @@ def test_placeholder_of_a_field_on_rows_is_kept(
 
     reply = _add(run_tool, path, "Region", sheet="Sheet 1")
 
-    assert reply.startswith("Replaced tooltip attr:Region:nk on 'Sheet 1'.")
+    assert reply.startswith(f"{_REPLACED_REGION} on 'Sheet 1'.")
     assert _runs(path, "Sheet 1") == [f"<{_NONE_REGION}>"]
     assert _columns(path, "tooltip", "Sheet 1") == [_ATTR_REGION]
 
@@ -493,7 +497,7 @@ def test_min_replaces_none(write_twb: Callable[[str], Path], run_tool: RunTool) 
     reply = _add(run_tool, path, "Region", aggregation="min")
 
     min_region = "[federated.sales].[min:Region:nk]"
-    assert reply == "Replaced tooltip min:Region:nk on 'Sheet 2'."
+    assert reply == "Replaced tooltip none:Region:nk with min:Region:nk on 'Sheet 2'."
     assert _columns(path, "tooltip") == [min_region]
     assert _runs(path) == [f"<{min_region}>"]
 
@@ -507,6 +511,6 @@ def test_aggregation_off_replaces_none(
 
     reply = _add(run_tool, path, "Region")
 
-    assert reply == f"Replaced tooltip attr:Region:nk on 'Sheet 2'. {_ATTR_NOTE}"
+    assert reply == f"{_REPLACED_REGION} on 'Sheet 2'. {_ATTR_NOTE}"
     assert _columns(path, "tooltip") == [_ATTR_REGION]
     assert _runs(path) == [f"<{_ATTR_REGION}>"]

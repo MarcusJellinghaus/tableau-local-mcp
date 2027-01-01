@@ -19,7 +19,11 @@ from tableau_local_mcp.tooltip_refs import (
     _swap_placeholder,
     _tooltip_info,
 )
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook_for_edit,
+    _store_workbook,
+    _tree_hash,
+)
 from tableau_local_mcp.worksheet_xml import (
     _PANE_ORDER,
     _add_right_card,
@@ -157,10 +161,10 @@ async def add_mark_property(params: AddEncodingInput) -> str:
     is on another shelf of the sheet.
 
     Returns:
-        One line: added or replaced, the mark property and the resolved field in short form
-        (``sum:Amount:qk``), plus the boards that lost the replaced field's legend
-        and the datasource the tool picked among several; or a "No change" line when
-        the field already is on the shelf.
+        One line: added, or replaced with the old references, the mark property and the
+        resolved field in short form (``sum:Amount:qk``), plus the boards that lost the
+        replaced field's legend and the datasource the tool picked among several; or a
+        "No change" line when the call would leave the workbook as it is.
 
     Raises:
         ToolFailure: If the mark property, aggregation, worksheet or field is not
@@ -221,20 +225,22 @@ async def add_mark_property(params: AddEncodingInput) -> str:
             f"'{params.field_name}' is {_not_aggregated(info['column_elem'], ref)}."
         )
 
+    before = _tree_hash(tree)
     pane = _first_pane(table)
     encodings = pane.find("encodings")
     if encodings is None:
         encodings = _insert_in_order(pane, "encodings", _PANE_ORDER)
 
-    replaced = False
+    # The references the new one replaces
+    olds: list[str] = []
     old_refs: list[str] = []
     if tag == "tooltip" and _replaces_none(info):
         # The field's none: on Tooltip draws nothing; the new reference replaces it
-        olds = _none_refs(info)
+        nones = _none_refs(info)
         removed = [
             e
             for e in ws.iterfind(".//pane/encodings/tooltip")
-            if e.get("column") in olds
+            if e.get("column") in nones
         ]
         for e in removed:
             parent = e.getparent()
@@ -242,38 +248,54 @@ async def add_mark_property(params: AddEncodingInput) -> str:
                 parent.remove(e)
         swapped = [
             old
-            for old in olds
+            for old in nones
             if not _on_other_shelf(table, old) and _swap_placeholder(table, old, ref)
         ]
-        replaced = bool(removed or swapped)
+        olds = list(dict.fromkeys([str(e.get("column")) for e in removed] + swapped))
+    unchanged = (
+        f"No change: '{params.field_name}' is already on the {enc_type} "
+        f"shelf of '{params.worksheet_name}'."
+    )
     same = encodings.findall(tag)
-    present = False
     if tag in _REPEATABLE:
         present = any(e.get("column") == ref for e in same)
-        if present and not replaced:
-            return _reply(
-                f"No change: '{params.field_name}' is already on the {enc_type} "
-                f"shelf of '{params.worksheet_name}'."
-            )
+        if present and not olds:
+            return _reply(unchanged)
     else:
-        for existing in same:
-            old_refs.append(existing.get("column", ""))
-            encodings.remove(existing)
-            replaced = True
+        # A shelf that holds just this field keeps its element: appending it anew
+        # would reorder the encodings
+        present = [e.get("column") for e in same] == [ref]
+        if not present:
+            for existing in same:
+                old_refs.append(existing.get("column", ""))
+                encodings.remove(existing)
+            olds = [old for old in dict.fromkeys(old_refs) if old not in ("", ref)]
 
     if not present:
         etree.SubElement(encodings, tag, column=ref)
-    if tag == "text":
-        # Tableau draws the label values only when the pane shows mark labels
+    shows_labels = pane.find(
+        "style/style-rule[@element='mark']"
+        "/format[@attr='mark-labels-show'][@value='true']"
+    )
+    # Tableau draws the label values only when the pane shows mark labels. Setting
+    # them again would move the format behind the others of its rule.
+    if tag == "text" and shows_labels is None:
         _set_mark_labels(pane, True)
     labels, repairs = _drop_legends(root, ws, tag, old_refs)
     notes = _add_dependencies(view, ds, [info])
 
+    if _tree_hash(tree) == before:
+        return _reply(unchanged)
     _store_workbook(params.file_path, tree)
 
-    verb = "Replaced" if replaced else "Added"
+    short = _short_ref(ref)
+    change = (
+        f"Replaced {enc_type} {', '.join(map(_short_ref, olds))} with {short}"
+        if olds
+        else f"Added {enc_type} {short}"
+    )
     return _reply(
-        f"{verb} {enc_type} {_short_ref(ref)} on '{params.worksheet_name}'.",
+        f"{change} on '{params.worksheet_name}'.",
         *notes,
         *tip_notes,
         _also("removed", [_board_zones_note(labels, "legend")]),
