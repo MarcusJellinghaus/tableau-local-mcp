@@ -9,6 +9,7 @@
 
 - `src/tableau_local_mcp/twb_writer.py`, `datasource_info.py`
 - `src/tableau_local_mcp/tools/read_xml.py` (new), `server.py` (registration import)
+- `tests/test_project_dir.py` (`EXTRA_ARGS`)
 - Tests and docs listed below
 
 ## WHAT
@@ -127,6 +128,9 @@ empty and multi-line-text elements.
 
 Also update:
 
+- `tests/test_project_dir.py`: add `"read_xml": {"worksheet_name": "Sheet 1"}` to `EXTRA_ARGS`.
+  `read_xml` refuses a call without a part before `_parse_workbook`, so without it the
+  outside-path and `.csv` tests fail.
 - `tests/test_tool_failures.py`: `("read_xml", "read_xml", {}, "worksheet_name")` in `CLIENT_CASES`.
 - `EXPECTED_TOOL_COUNT` 66 -> 67 in `tests/test_server.py` and `tests/test_mcp_client.py`.
 - `tests/tool_snapshot.json`, `tests/description_snapshot.json`: run `tests/test_tool_snapshot.py`

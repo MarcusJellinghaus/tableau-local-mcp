@@ -54,6 +54,7 @@ Modified, tests:
 - `tests/tools/test_describe_workbook.py`, and other tests that compare a `.twbx` overview
 - `tests/test_twb_writer.py`
 - `tests/test_tool_failures.py`, `tests/test_server.py`, `tests/test_mcp_client.py`
+- `tests/test_project_dir.py` (step 2)
 - `tests/tool_snapshot.json` (steps 2 and 3), `tests/description_snapshot.json` (all steps; step 1
   because the `describe_workbook` docstring changes)
 - `tests/LLM_TEST_PLAN.md`
