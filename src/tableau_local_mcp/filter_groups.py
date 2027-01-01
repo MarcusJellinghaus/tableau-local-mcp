@@ -1,4 +1,4 @@
-"""The other worksheets that share a filter through its ``filter-group`` number.
+"""The ``filter-group`` numbers of shared filters and the worksheets that share one.
 
 Imports nothing from the package.
 """
@@ -43,6 +43,19 @@ def _shared_sheets(
         if other is not ws
         and any(f.get("filter-group") == group for f in _view_filters(other))
     ]
+
+
+def _next_filter_group(root: etree._Element) -> int:
+    """Return the number for a new shared filter.
+
+    Every ``<filter>`` of the workbook counts, also those of shared views and stories,
+    so the new filter joins no existing one.
+
+    Returns:
+        1 + the highest ``filter-group`` number, or 1 without any.
+    """
+    numbers = (f.get("filter-group", "") for f in root.iter("filter"))
+    return 1 + max((int(n) for n in numbers if n.isdigit()), default=0)
 
 
 def _sharing_note(

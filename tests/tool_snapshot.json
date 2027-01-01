@@ -969,7 +969,7 @@
   "add_worksheet_filter": {
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": true,
+      "idempotentHint": false,
       "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Add a Filter to a Worksheet"
@@ -1007,6 +1007,12 @@
             "mode": {
               "default": "include",
               "type": "string"
+            },
+            "shared_worksheet_names": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "values": {
               "items": {

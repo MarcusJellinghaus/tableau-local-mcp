@@ -8,19 +8,21 @@ from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _board_zones_note, _remove_filter_zones
-from tableau_local_mcp.field_lookup import (
-    _add_dependencies,
-    _field_info,
-    _is_aggregated,
-    _legacy_ref,
-    _remove_same_field_filters,
-)
+from tableau_local_mcp.field_lookup import _field_info, _is_aggregated, _legacy_ref
 from tableau_local_mcp.field_refs import (
     _field_matcher,
     _resolve_sheet_field,
     _stored_field_name,
 )
-from tableau_local_mcp.filter_groups import _sharing_note
+from tableau_local_mcp.filter_groups import _next_filter_group, _sharing_note
+from tableau_local_mcp.filter_sharing import (
+    _check_shared_type,
+    _replace_filter,
+    _share_filter,
+    _shared_reply,
+    _shared_worksheets,
+    _sheet_view,
+)
 from tableau_local_mcp.filter_xml import _categorical_filter, _quantitative_filter
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import (
@@ -30,9 +32,9 @@ from tableau_local_mcp.models_common import (
     _removal_target,
 )
 from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
-    _TABLE_ORDER,
     _datasource_note,
     _remove_filter_box,
     _show_filter_box,
@@ -42,12 +44,7 @@ from tableau_local_mcp.xml_helpers import (
     _find_ws_datasource,
     _pick_datasource,
 )
-from tableau_local_mcp.xml_order import (
-    _VIEW_PRECEDING,
-    _insert_after_last,
-    _insert_in_order,
-    _manifest_has,
-)
+from tableau_local_mcp.xml_order import _manifest_has
 
 # Accepted range types -> the stored kind
 _RANGE_TYPES = {
@@ -95,6 +92,10 @@ class AddWorksheetFilterInput(ToolInput):
     file_path: WorkbookPath
     worksheet_name: str = Field(
         ..., min_length=1, description="Name of the worksheet to add the filter to"
+    )
+    shared_worksheet_names: list[str] | None = Field(
+        default=None,
+        description="More worksheets sharing this one filter; categorical only",
     )
     field_name: str = Field(
         ...,
@@ -270,7 +271,8 @@ def _kind_notes(view: etree._Element, info: dict[str, Any], ds_name: str) -> lis
     annotations=tool_labels(
         read_only=False,
         destructive=False,
-        idempotent=True,
+        # A shared filter gets a new filter-group number on every call
+        idempotent=False,
         title="Add a Filter to a Worksheet",
     ),
 )
@@ -287,12 +289,17 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     Inputs the chosen filter_type and mode don't use are an error. The new filter
     replaces a filter of the view on the same field and derivation.
 
+    With shared_worksheet_names all named sheets share one filter; to change it,
+    name them all again. The filter box shows on worksheet_name only.
+
     Returns:
         One line: added or replaced, the resolved field in short form
-        (``none:Region:nk``) and the worksheet, for a measure range whether it
-        filters single rows or the total, plus the other sheets that keep
-        the replaced filter's shared filter group and the dashboards and stories
-        whose filter cards of the replaced filter were removed.
+        (``none:Region:nk``) and the worksheet or, for a shared filter, the
+        worksheets of each, for a measure range whether it filters single rows
+        or the total, plus the other sheets that keep the replaced filter's
+        shared filter group, the sheets of a shared filter whose filter cards
+        stay and the dashboards and stories whose filter cards of the replaced
+        filter were removed.
 
     Raises:
         ToolFailure: If the inputs don't fit, or the worksheet, datasource or field
@@ -300,17 +307,18 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     """
     tree = _parse_workbook_for_edit(params.file_path)
     _check_unused_inputs(params)
+    # _check_unused_inputs has accepted filter_type and mode
+    filter_type = params.filter_type.lower()
+    mode = params.mode.lower()
+    shared = params.shared_worksheet_names
+    if shared is not None:
+        _check_shared_type(filter_type)
     root = tree.getroot()
-    ws = _find_worksheet(root, params.worksheet_name)
-
-    # Find the <view> element inside <table>
-    table = ws.find(".//table")
-    if table is None:
-        raise ToolFailure(
-            f"Worksheet '{params.worksheet_name}' has no <table> element."
-        )
+    ws = _worksheet_named(root, params.worksheet_name)
+    name = ws.get("name", "")
 
     ds_elem = _pick_datasource(root, params.data_source_name)
+    sheets = None if shared is None else _shared_worksheets(root, ws, shared, ds_elem)
 
     # Resolve the field
     info = _resolve_sheet_field(root, params.field_name, ds_elem, ds_param=True)
@@ -327,9 +335,6 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     column = info["column_elem"]
 
     # Build the filter detached; it goes into the view once all checks passed.
-    # _check_unused_inputs has accepted filter_type and mode.
-    filter_type = params.filter_type.lower()
-    mode = params.mode.lower()
     if filter_type == "categorical":
         filt = _categorical_filter(
             params.values, mode, qualified_ref, qualified_name, column
@@ -339,36 +344,30 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
             params.min_value, params.max_value, mode, qualified_ref
         )
 
-    view = table.find("view")
-    if view is None:
-        view = _insert_in_order(table, "view", _TABLE_ORDER)
-    removed = _remove_same_field_filters(
-        view, qualified_ref, legacy_ref=_legacy_ref(info)
-    )
-    zones: list[str] = []
-    repairs: list[str] = []
-    for old in removed:
-        if (old_ref := old.get("column", "")) != qualified_ref:
-            _remove_filter_box(root, params.worksheet_name, view, old_ref)
-            labels, notes = _remove_filter_zones(root, params.worksheet_name, old_ref)
-            zones += labels
-            repairs += notes
-    _insert_after_last(view, filt, _VIEW_PRECEDING)
+    if sheets is None:
+        result = _replace_filter(
+            root, ws, filt, info, ds_elem, legacy_ref=_legacy_ref(info)
+        )
+    else:
+        group = _next_filter_group(root)
+        results = _share_filter(root, sheets, filt, info, ds_elem, group)
     if mode == "all":
-        _show_filter_box(root, params.worksheet_name, view, filt.get("column", ""))
-    notes = _add_dependencies(view, ds_elem, [info])
-    if filter_type == "quantitative":
-        notes += _kind_notes(view, info, ds_name)
+        _show_filter_box(root, name, _sheet_view(ws), qualified_ref)
 
     _store_workbook(params.file_path, tree)
 
-    verb = "Replaced" if removed else "Added"
+    if sheets is not None:
+        return _shared_reply(root, sheets, results, qualified_ref)
+    notes = result.notes
+    if filter_type == "quantitative":
+        notes += _kind_notes(_sheet_view(ws), info, ds_name)
+    verb = "Replaced" if result.removed else "Added"
     return _reply(
-        f"{verb} filter {_short_ref(qualified_ref)} on '{params.worksheet_name}'.",
+        f"{verb} filter {_short_ref(qualified_ref)} on '{name}'.",
         *notes,
-        _sharing_note(root, params.worksheet_name, removed, replaced=True),
-        _also("removed", [_board_zones_note(zones, "filter card")]),
-        *repairs,
+        _sharing_note(root, name, result.removed, replaced=True),
+        _also("removed", [_board_zones_note(result.zones, "filter card")]),
+        *result.repairs,
     )
 
 
@@ -532,12 +531,6 @@ async def add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
     else:
         first, last = 0, 0
 
-    table = ws.find(".//table")
-    if table is None:
-        raise ToolFailure(
-            f"Worksheet '{params.worksheet_name}' has no <table> element."
-        )
-
     filt = etree.Element("filter")
     filt.set("class", "relative-date")
     filt.set("column", qualified)
@@ -548,29 +541,16 @@ async def add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
     v2 = _manifest_has(root, "ISO8601PeriodTypes")
     filt.set("period-type-v2" if v2 else "period-type", period)
 
-    view = table.find("view")
-    if view is None:
-        view = _insert_in_order(table, "view", _TABLE_ORDER)
-    removed = _remove_same_field_filters(view, qualified)
-    zones: list[str] = []
-    repairs: list[str] = []
-    for old in removed:
-        if (old_ref := old.get("column", "")) != qualified:
-            _remove_filter_box(root, params.worksheet_name, view, old_ref)
-            labels, notes = _remove_filter_zones(root, params.worksheet_name, old_ref)
-            zones += labels
-            repairs += notes
-    _insert_after_last(view, filt, _VIEW_PRECEDING)
-    notes = _add_dependencies(view, ds, [info])
+    result = _replace_filter(root, ws, filt, info, ds)
 
     _store_workbook(params.file_path, tree)
-    verb = "Replaced" if removed else "Added"
+    verb = "Replaced" if result.removed else "Added"
     return _reply(
         f"{verb} relative date filter of '{params.field_name}' on "
         f"'{params.worksheet_name}'.",
-        *notes,
-        _sharing_note(root, params.worksheet_name, removed, replaced=True),
-        _also("removed", [_board_zones_note(zones, "filter card")]),
-        *repairs,
+        *result.notes,
+        _sharing_note(root, params.worksheet_name, result.removed, replaced=True),
+        _also("removed", [_board_zones_note(result.zones, "filter card")]),
+        *result.repairs,
         _datasource_note(root, params.data_source_name, ds),
     )
