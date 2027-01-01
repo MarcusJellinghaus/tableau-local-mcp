@@ -295,6 +295,152 @@ def test_over_long_line_is_named(write_twb: Callable[[str], Path]) -> None:
     assert len(lines) == 2
 
 
+@pytest.mark.parametrize(
+    ("search", "expected"),
+    [
+        ("nowhere", ["No matches for 'nowhere'."]),
+        (
+            "STORY-points",
+            [
+                "1 match for 'STORY-points':",
+                "dashboard Tale, line 22: <story-points />",
+            ],
+        ),
+        (
+            "sheet 1",
+            [
+                "2 matches for 'sheet 1':",
+                "worksheet Sheet 1, line 13: <worksheet name='Sheet 1'>",
+                "windows, line 26: <window name='Sheet 1' />",
+            ],
+        ),
+        (
+            "caption=",
+            [
+                "3 matches for 'caption=':",
+                "data source Parameters, line 6: <column caption='Top' "
+                "name='[Parameter 1]' />",
+                "data source Sales, line 8: <datasource caption='Sales' "
+                "name='federated.sales'>",
+                "data source Sales, line 9: <column caption='Amount' "
+                "name='[Amount]' />",
+            ],
+        ),
+        (
+            "version=",
+            [
+                "2 matches for 'version=':",
+                "workbook, line 1: <?xml version='1.0' encoding='utf-8' ?>",
+                "workbook, line 3: <workbook version='18.1'>",
+            ],
+        ),
+    ],
+)
+def test_search(book: Path, search: str, expected: list[str]) -> None:
+    assert _show(book, search=search).split("\n") == expected
+
+
+def test_search_text_is_not_stripped(book: Path) -> None:
+    assert _show(book, search="Sheet 1 ") == "No matches for 'Sheet 1 '."
+
+
+def test_search_within_a_part(book: Path) -> None:
+    assert _show(book, search="sheet 1", part="windows").split("\n") == [
+        "1 match for 'sheet 1':",
+        "windows, line 26: <window name='Sheet 1' />",
+    ]
+
+
+def test_search_of_unsaved_edit_says_so(book: Path) -> None:
+    _show(book, part="windows")
+    tree = state.context.workbooks[_check_path(str(book))]
+    tree.getroot().findall("./worksheets/worksheet")[0].set("edited", "yes")
+
+    assert _show(book, search="edited").split("\n")[:2] == [
+        "Includes unsaved edits.",
+        "1 match for 'edited':",
+    ]
+
+
+def test_search_finds_escaped_text(write_twb: Callable[[str], Path]) -> None:
+    path = write_twb(
+        "<workbook><a v='&quot;West&quot;&#10;&#9;&quot;East&quot;' /></workbook>"
+    )
+    assert _show(path, search='"west"').split("\n") == [
+        "1 match for '\"west\"':",
+        'a, line 4: <a v=\'"West"  "East"\' />',
+    ]
+    assert _show(path, search="&quot;West").startswith("1 match ")
+
+
+@pytest.mark.parametrize("filler", ["x", "ß"])
+def test_search_shortens_a_long_line_around_the_hit(
+    write_twb: Callable[[str], Path], filler: str
+) -> None:
+    value = f"{filler * 500}NEEDLE{filler * 500}"
+    path = write_twb(f"<workbook><a v='{value}' /></workbook>")
+
+    shown = _show(path, search="needle").split("\n")[1].removeprefix("a, line 4: ")
+
+    assert "NEEDLE" in shown
+    assert shown.startswith("…")
+    assert shown.endswith("…")
+    assert len(shown) == 202
+
+
+def test_long_search_is_cut_and_continued(
+    write_twb: Callable[[str], Path],
+) -> None:
+    rows = "".join(f"<row n='{n}' />" for n in range(2000))
+    path = write_twb(f"<workbook><data>{rows}</data></workbook>")
+
+    lines = _show(path, search="<row").split("\n")
+    seen: list[str] = []
+    while lines[-1].startswith(f"{len(lines) - 2} of 2000 matches shown; "):
+        assert lines[0] == "2000 matches for '<row':"
+        assert len(lines) <= 900
+        seen += lines[1:-1]
+        following = int(lines[-1].rpartition("first_line=")[2])
+        lines = _show(path, search="<row", first_line=following).split("\n")
+    seen += lines[1:]
+
+    assert seen == [f"data, line {n + 5}: <row n='{n}' />" for n in range(2000)]
+
+
+def test_search_with_first_line_past_the_last_hit(book: Path) -> None:
+    assert _show(book, search="sheet 1", first_line=1000) == (
+        "2 matches for 'sheet 1', none from line 1000 on."
+    )
+
+
+def test_thumbnails_are_not_searched(write_twb: Callable[[str], Path]) -> None:
+    path = write_twb(
+        "<workbook><thumbnails><thumbnail name='needle'>needle</thumbnail>"
+        "</thumbnails></workbook>"
+    )
+    assert _show(path, search="needle") == "No matches for 'needle'."
+
+
+@pytest.mark.parametrize(
+    "secret",
+    sorted(set(re.findall(r"S-[A-Z]+", SECRETS))),
+)
+def test_search_finds_no_hidden_secret(
+    write_twb: Callable[[str], Path], secret: str
+) -> None:
+    assert _show(write_twb(SECRETS), search=secret) == f"No matches for '{secret}'."
+
+
+def test_hit_line_is_shown_first_by_its_part(book: Path) -> None:
+    hit = _show(book, search="<zones").split("\n")[1]
+    match = re.fullmatch(r"dashboard (.+), line (\d+): (.+)", hit)
+    assert match, hit
+
+    lines = _show(book, dashboard_name=match[1], first_line=int(match[2])).split("\n")
+
+    assert lines[0].strip() == match[3]
+
+
 def test_file_and_cached_tree_stay_unchanged(write_twb: Callable[[str], Path]) -> None:
     path = write_twb(SECRETS)
     data = path.read_bytes()

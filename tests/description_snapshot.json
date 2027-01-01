@@ -620,13 +620,14 @@
       }
     },
     "read_xml": {
-      "description": "Show the XML of one part of a .twb or .twbx, written in Tableau's style.\n\nUse it only if the other tools don't show what is needed. Name exactly one of\nworksheet_name, dashboard_name, data_source_name or part. Secrets are hidden. A\nlong result is cut; first_line continues it.",
+      "description": "Show or search the XML of a .twb or .twbx, written in Tableau's style.\n\nUse it only if the other tools don't show what is needed. To show, name exactly\none of worksheet_name, dashboard_name, data_source_name or part. search finds\nplain text, ignoring case, in the whole workbook or in the one part named: one\nhit per line, no regular expressions, thumbnails skipped. Secrets are hidden. A\nlong result is cut; first_line continues it.",
       "parameters": {
         "ReadXmlInput.dashboard_name": "Dashboard or story to show",
         "ReadXmlInput.data_source_name": "Datasource caption or name, or Parameters",
         "ReadXmlInput.file_path": "Workbook path, relative to the project folder",
         "ReadXmlInput.first_line": "Line to continue a cut reply from",
         "ReadXmlInput.part": "Top-level element by XML name, e.g. windows",
+        "ReadXmlInput.search": "Plain text to find in the workbook, or in the one part named",
         "ReadXmlInput.worksheet_name": "Worksheet to show"
       }
     },

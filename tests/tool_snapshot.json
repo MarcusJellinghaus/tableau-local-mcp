@@ -3085,6 +3085,10 @@
             "part": {
               "type": "string"
             },
+            "search": {
+              "minLength": 1,
+              "type": "string"
+            },
             "worksheet_name": {
               "type": "string"
             }

@@ -10,8 +10,8 @@ The server has 67 tools, plus `query_extract` with `--allow-sql-queries`. All of
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses; for example, `tools/worksheet_shelves.py` holds `modify_shelves` and
 `tools/dashboard_items.py` and `tools/dashboard_item_modify.py` add, remove and
-change one dashboard item, and `tools/read_xml.py` shows one part of the workbook XML with its
-secrets hidden. `src/tableau_local_mcp/server.py` holds the registration import and
+change one dashboard item, and `tools/read_xml.py` shows one part of the workbook XML or
+searches it, both on the text with its secrets hidden. `src/tableau_local_mcp/server.py` holds the registration import and
 `main()`, which also registers `query_extract` when the flag is set.
 
 `__main__.py` dispatches: a first argument named in `_COMMANDS` (command name → module path)
@@ -564,7 +564,7 @@ the free text of the docstring.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Connection attributes reach a reply only through the allow list of `datasource_info.py`; user
   names, passwords, tokens and connect strings never do.
-- `read_xml` hides values in a copy of the tree before it shows anything: on a `connection`
+- `read_xml` hides values in a copy of the tree before it shows or searches anything: on a `connection`
   element every attribute outside the allow list `_CONNECTION_ATTRS` (`datasource_info.py`); the
   allowed ones, `repository-location` attributes and `named-connection` captions as
   `_shown_value` shows them; the `value` of `customization` and of an extension `setting`; and
