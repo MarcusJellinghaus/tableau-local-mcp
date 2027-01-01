@@ -281,8 +281,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_add_corners`), tied to values on Rows and Columns; `_shelf_field` classifies a shelf as
   empty, one text field or one aggregated measure and refuses every other shelf with its
   reason (several fields, Measure Names/Values, set, group, bin, date, …)
-- `hierarchy_xml.py`: read the hierarchies (`<drill-path>`) of a datasource, find a field's
-  and write its path, for `list_fields` and `describe`
+- `hierarchy_xml.py`: read and write the hierarchies (`<drill-path>`) of a datasource, for
+  `modify_hierarchy`, field removal, `list_fields` and `describe`
 - `set_xml.py`: tell the form of sets, read and write their members (`field_lookup` finds
   them). It also holds
   `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `modify_set`
@@ -365,10 +365,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `<column>` copies (`_dependency_copies`), its column instances, and every entry of the
   table `_CLEANUP` (folder items, hierarchy fields, default sorts, formats, colours, window
   cards and highlights) whose reference `_resolve_chain` resolves to the field; an emptied
-  `<default-sorts>` goes, and so does the field's `<map>` in a Measure Names colour entry. A
-  set that shares its stored name with a field takes only `InOut` instances, and leaves the
-  bare-name entries to the field. Story-point values stay. The
-  reply line names the folders and hierarchies the field was removed from
+  `<default-sorts>` or hierarchy goes, and so does the field's `<map>` in a Measure Names
+  colour entry. A set that shares its stored name with a field takes only `InOut` instances,
+  and leaves the bare-name entries to the field. Story-point values stay. The reply line names
+  the folders and hierarchies the field was removed from
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, as is any value or named-connection caption with an
@@ -441,7 +441,8 @@ and `replies`,
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop`, `value_keys` and `formula_text`,
 `field_refs` → `field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
 `field_lookup`, `tooltip_refs` → `field_lookup` and `formula_text`, `field_lookup` →
-`xml_helpers`, `xml_order` and `formula_text`, `xml_helpers` and `hierarchy_xml` → `formula_text`.
+`xml_helpers`, `xml_order` and `formula_text`, `xml_helpers` → `formula_text`, `hierarchy_xml` →
+`formula_text` and `xml_order`.
 `legend_xml` sits in the lowest-but-one layer beside `xml_helpers`.
 `checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
 package, so it shares no code with the modules that change workbooks; its modules import each

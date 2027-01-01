@@ -32,6 +32,7 @@ from tableau_local_mcp.field_refs import _stored_parts
 from tableau_local_mcp.field_rename import _link_captions
 from tableau_local_mcp.formula_fields import _PARAMETERS, _Field
 from tableau_local_mcp.formula_text import _unbracket
+from tableau_local_mcp.hierarchy_xml import _is_hierarchy_item
 from tableau_local_mcp.xml_helpers import _ds_label
 from tableau_local_mcp.xml_order import _SORT_TAGS
 
@@ -247,7 +248,7 @@ class _Scanner:
         """Record the references of an element and its subtree."""
         if not isinstance(elem.tag, str) or elem.tag in _SKIPPED:
             return
-        if elem in self.members:
+        if elem in self.members or _is_hierarchy_item(elem):
             return
         if elem.tag == "connection" or _is_relation(elem.tag):
             self._custom_sql(elem, ctx)

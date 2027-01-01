@@ -28,6 +28,7 @@ from tableau_local_mcp.field_uses import (
     _Use,
 )
 from tableau_local_mcp.formula_fields import _PARAMETERS, _is_calculated_field
+from tableau_local_mcp.hierarchy_xml import _is_hierarchy_item, _remove_hierarchy
 from tableau_local_mcp.set_xml import _set_form
 from tableau_local_mcp.xml_helpers import _dependency_copies, _ds_label
 
@@ -346,9 +347,25 @@ def _set_beside_field(ds: etree._Element, elem: etree._Element) -> bool:
     return elem.tag == "group" and accepted == {"set", "both"}
 
 
+def _remove_emptied_hierarchies(paths: list[etree._Element]) -> list[str]:
+    """Remove the hierarchies among ``paths`` that have no field left.
+
+    Returns:
+        The names of the removed hierarchies.
+    """
+    removed: list[str] = []
+    for path in dict.fromkeys(paths):
+        holder = path.getparent()
+        ds = holder.getparent() if holder is not None else None
+        if ds is not None and path.find("field") is None:
+            removed.append(path.get("name", ""))
+            _remove_hierarchy(ds, path)
+    return removed
+
+
 def _remove_with_copies(
     root: etree._Element, ds: etree._Element, elem: etree._Element
-) -> None:
+) -> list[str]:
     """Remove the copies of a field and the entries that only describe or organise it.
 
     A reference counts when it names the field's datasource and stored name with an owner
@@ -357,7 +374,11 @@ def _remove_with_copies(
     are the field's and stay. The field's ``<map>`` in a Measure Names colour goes.
     Story-point values stay, and so do an emptied ``<datasource-dependencies>``,
     ``<style-rule>`` or ``<encoding>``; an emptied ``<default-sorts>``
-    goes, as the schema wants at least one sort. ``elem`` itself is not removed.
+    goes, as the schema wants at least one sort, and so does a hierarchy left without
+    a field. ``elem`` itself is not removed.
+
+    Returns:
+        The names of the removed hierarchies.
     """
     field = _field_of(ds, elem)
     ds_name = ds.get("name", "")
@@ -386,6 +407,8 @@ def _remove_with_copies(
     for path, attr in _CLEANUP:
         for entry in root.iterfind(path):
             value = entry.get(attr, "") if attr else entry.text or ""
+            if _is_hierarchy_item(entry):
+                continue
             if value and names_field(value, _own_datasource(root, entry)):
                 targets.append(entry)
     # A Measure Names colour names each measure in quotes in a bucket; the bucket's
@@ -403,6 +426,7 @@ def _remove_with_copies(
     if elem.tag != "group":
         targets += _dependency_copies(root, ds_name, field.name)
     emptied: list[etree._Element] = []
+    paths: list[etree._Element] = []
     for target in dict.fromkeys(targets):
         parent = target.getparent()
         if parent is None or _kept(target, elem):
@@ -410,18 +434,22 @@ def _remove_with_copies(
         parent.remove(target)
         if parent.tag == "default-sorts" and len(parent) == 0:
             emptied.append(parent)
+        elif parent.tag == "drill-path":
+            paths.append(parent)
     for sorts in emptied:
         holder = sorts.getparent()
         if holder is not None:
             holder.remove(sorts)
+    return _remove_emptied_hierarchies(paths)
 
 
-def _organiser_note(uses: list[_Use]) -> str:
+def _organiser_note(uses: list[_Use], emptied: list[str]) -> str:
     """Return the line that names the folders and hierarchies a field was removed from.
 
     Returns:
         ``Also removed from folder 'Money' and hierarchy 'Geo'.``: folders first, then
-        hierarchies, each in use order and once; "" when there are none.
+        hierarchies, each in use order and once; then a sentence per hierarchy of
+        ``emptied``; "" when there is nothing to say.
     """
     items = [
         f"{kind} '{use.name}'"
@@ -430,7 +458,11 @@ def _organiser_note(uses: list[_Use]) -> str:
         if use.role == "organised in" and use.kind == kind
     ]
     items = list(dict.fromkeys(items))
-    return f"Also removed from {_join(items)}." if items else ""
+    notes = [f"Also removed from {_join(items)}."] if items else []
+    notes += [
+        f"Hierarchy '{name}' had no other field and was removed." for name in emptied
+    ]
+    return " ".join(notes)
 
 
 def _remove_unused(
@@ -447,6 +479,6 @@ def _remove_unused(
     """
     uses = _refuse_if_used(root, ds, elem)
     shared = _set_beside_field(ds, elem)
-    _remove_with_copies(root, ds, elem)
+    emptied = _remove_with_copies(root, ds, elem)
     ds.remove(elem)
-    return "" if shared else _organiser_note(uses)
+    return "" if shared else _organiser_note(uses, emptied)

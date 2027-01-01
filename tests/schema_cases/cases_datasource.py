@@ -270,6 +270,31 @@ _FIELD_CASES = [
         ),
     ),
     Case(
+        "modify_hierarchy-new",
+        field_organization.modify_hierarchy,
+        field_organization.ModifyHierarchyInput,
+        {"hierarchy_name": "Geo", "field_names": ["Region", "Order Date"]},
+        xpath=f"{_SALES}/drill-paths/drill-path[@name='Geo']/field[2][.='[Order Date]']",
+    ),
+    Case(
+        "modify_hierarchy-move",
+        field_organization.modify_hierarchy,
+        field_organization.ModifyHierarchyInput,
+        {"hierarchy_name": "Geo", "field_names": ["Region"]},
+        xpath=(
+            f"{_SALES}/drill-paths"
+            "[drill-path[@name='Items'][not(field[.='[Region]'])]]"
+            "/drill-path[@name='Geo']/field[.='[Region]']"
+        ),
+        setup=(
+            (
+                field_organization.modify_hierarchy,
+                field_organization.ModifyHierarchyInput,
+                {"hierarchy_name": "Items", "field_names": ["Region", "Order Date"]},
+            ),
+        ),
+    ),
+    Case(
         "modify_data_source-sales",
         workbook.modify_data_source,
         workbook.SetDatasourceCaptionInput,

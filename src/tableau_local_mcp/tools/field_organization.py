@@ -1,4 +1,4 @@
-"""MCP tools that add value aliases and field folders."""
+"""MCP tools that add value aliases, field folders and hierarchies."""
 
 from typing import Any
 
@@ -9,6 +9,17 @@ from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_columns import _editable_column
+from tableau_local_mcp.field_lookup import _find_set
+from tableau_local_mcp.formula_fields import _parameters_ds
+from tableau_local_mcp.hierarchy_xml import (
+    _find_hierarchy,
+    _hierarchies,
+    _hierarchy_fields,
+    _new_hierarchy,
+    _refuse_in_hierarchy,
+    _remove_hierarchy,
+    _set_hierarchy_fields,
+)
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.value_keys import _bare_key, _value_key
@@ -158,6 +169,19 @@ def _show_folders(ds: etree._Element) -> bool:
     return changed
 
 
+def _display_names(ds: etree._Element) -> dict[str, str]:
+    """Name the fields of a datasource as a reply shows them.
+
+    Returns:
+        Stored name -> caption, else the name without brackets.
+    """
+    return {
+        c.get("name", ""): c.get("caption") or c.get("name", "").strip("[]")
+        for c in ds.iter("column")
+        if c.get("role")
+    }
+
+
 @mcp.tool(
     annotations=tool_labels(
         read_only=False,
@@ -172,7 +196,7 @@ async def modify_folder(params: OrganizeFoldersInput) -> str:
     The list replaces the folder's fields: fields not given leave the folder,
     and the reply names them; an empty list clears it. A field given here
     leaves any other folder it was in, and the reply names that folder.
-    Hierarchies in the folder stay.
+    Hierarchies in the folder stay. A field in a hierarchy is refused.
 
     Args:
         params: Contains file_path, data_source_name, folder_name, field_names.
@@ -183,7 +207,8 @@ async def modify_folder(params: OrganizeFoldersInput) -> str:
         the folder and the folders the given fields were moved from.
 
     Raises:
-        ToolFailure: If a field is not found; the message says why.
+        ToolFailure: If a field is not found or is in a hierarchy; the message
+            says why.
     """
     tree = _parse_workbook_for_edit(params.file_path)
     ds, ds_caption = _find_datasource(tree, params.data_source_name)
@@ -197,6 +222,9 @@ async def modify_folder(params: OrganizeFoldersInput) -> str:
         raise ToolFailure(
             f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}"
         )
+    for field, col in zip(params.field_names, cols, strict=True):
+        if col is not None:
+            _refuse_in_hierarchy(ds, col.get("name", ""), field)
 
     # Folders must live inside <folders-common>, not directly in datasource
     folders_common = ds.find("folders-common")
@@ -216,11 +244,7 @@ async def modify_folder(params: OrganizeFoldersInput) -> str:
 
     # Internal names, already bracketed; each field once, in the order given
     new_names = list(dict.fromkeys(c.get("name", "") for c in cols if c is not None))
-    display = {
-        c.get("name", ""): c.get("caption") or c.get("name", "").strip("[]")
-        for c in ds.iter("column")
-        if c.get("role")
-    }
+    display = _display_names(ds)
     left: list[str] = []
     moved_from: dict[str, list[str]] = {}
     # Only field entries are touched: hierarchies (drillpath) stay
@@ -252,3 +276,157 @@ async def modify_folder(params: OrganizeFoldersInput) -> str:
             for old, fields in moved_from.items()
         ),
     )
+
+
+class ModifyHierarchyInput(ToolInput):
+    """Input for creating, changing and removing a hierarchy of a datasource."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
+        default=None, description="Datasource name (auto-selected if only one)"
+    )
+    hierarchy_name: str = Field(
+        ..., description="Name of the hierarchy to create or change", min_length=1
+    )
+    field_names: list[str] = Field(
+        ..., description="Dimensions from top to bottom; [] removes the hierarchy"
+    )
+
+
+def _hierarchy_field(
+    root: etree._Element, ds: etree._Element, ds_caption: str, name: str
+) -> str:
+    """Find a field a hierarchy can hold: a dimension of the datasource.
+
+    Returns:
+        The field's bracketed stored name.
+
+    Raises:
+        ToolFailure: If the name is a set, a parameter, a measure or unknown.
+    """
+    col = _find_column_in_ds(ds, name, ignore_case=True)
+    if col is not None:
+        if col.get("role") == "measure":
+            raise ToolFailure(
+                f"'{name}' is a measure; a hierarchy holds only dimensions."
+            )
+        return col.get("name", "")
+    if _find_set(ds, name) is not None:
+        raise ToolFailure(f"'{name}' is a set; a hierarchy holds only dimensions.")
+    params = _parameters_ds(root)
+    if params is not None and (
+        _find_column_in_ds(params, name, ignore_case=True) is not None
+    ):
+        raise ToolFailure(
+            f"'{name}' is a parameter; a hierarchy holds only dimensions."
+        )
+    raise ToolFailure(f"Field '{name}' not found in datasource '{ds_caption}'.")
+
+
+def _move_into_hierarchy(
+    ds: etree._Element, path: etree._Element, stored: list[str]
+) -> list[str]:
+    """Take fields out of their folders and other hierarchies.
+
+    A field is in one place only. A hierarchy that loses its last field is removed.
+
+    Args:
+        ds: The datasource.
+        path: The hierarchy the fields go into.
+        stored: The fields' bracketed stored names.
+
+    Returns:
+        The notes of the reply that name each move and removed hierarchy.
+    """
+    display = _display_names(ds)
+    notes: list[str] = []
+    for folder in ds.findall("folders-common/folder"):
+        items = [
+            item
+            for item in folder.findall("folder-item[@type='field']")
+            if item.get("name", "") in stored
+        ]
+        for item in items:
+            folder.remove(item)
+        if items:
+            shown = ", ".join(
+                display.get(name, name.strip("[]"))
+                for name in (item.get("name", "") for item in items)
+            )
+            notes.append(f"Moved from folder '{folder.get('name', '')}': {shown}.")
+    for other in _hierarchies(ds):
+        fields = _hierarchy_fields(other)
+        moved = [name for name in fields if name in stored]
+        if other is path or not moved:
+            continue
+        label = other.get("name", "")
+        shown = ", ".join(display.get(name, name.strip("[]")) for name in moved)
+        notes.append(f"Moved from hierarchy '{label}': {shown}.")
+        kept = [name for name in fields if name not in stored]
+        if kept:
+            _set_hierarchy_fields(other, kept)
+        else:
+            _remove_hierarchy(ds, other)
+            notes.append(f"Removed hierarchy '{label}': it has no field left.")
+    return notes
+
+
+@mcp.tool(
+    annotations=tool_labels(
+        read_only=False,
+        destructive=True,
+        idempotent=True,
+        title="Create or Change a Hierarchy",
+    ),
+)
+async def modify_hierarchy(params: ModifyHierarchyInput) -> str:
+    """Set the fields of a hierarchy (drill path), creating the hierarchy if needed.
+
+    The list replaces the hierarchy's fields, from top to bottom; an empty list
+    removes the hierarchy, not its fields. Only dimensions are accepted. A field
+    given here leaves its folder or other hierarchy, and the reply names it.
+
+    Args:
+        params: Contains file_path, data_source_name, hierarchy_name, field_names.
+
+    Returns:
+        str: One line naming the hierarchy, plus the fields moved from a folder
+        or another hierarchy and the hierarchies removed because they emptied.
+
+    Raises:
+        ToolFailure: If a field is a set, parameter, measure or not found, or the
+            hierarchy to remove doesn't exist; the message says why.
+    """
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
+    stored = list(
+        dict.fromkeys(
+            _hierarchy_field(tree.getroot(), ds, ds_caption, name)
+            for name in params.field_names
+        )
+    )
+    path = _find_hierarchy(ds, params.hierarchy_name)
+
+    if not stored:
+        if path is None:
+            names = ", ".join(p.get("name", "") for p in _hierarchies(ds))
+            existing = (
+                f"Hierarchies: {names}."
+                if names
+                else "The datasource has no hierarchy."
+            )
+            raise ToolFailure(
+                f"Hierarchy '{params.hierarchy_name}' not found. {existing}"
+            )
+        name = path.get("name", "")
+        _remove_hierarchy(ds, path)
+        _store_workbook(params.file_path, tree)
+        return _reply(f"Removed hierarchy '{name}'.")
+
+    if path is None:
+        path = _new_hierarchy(ds, params.hierarchy_name)
+    notes = _move_into_hierarchy(ds, path, stored)
+    _set_hierarchy_fields(path, stored)
+    _store_workbook(params.file_path, tree)
+    return _reply(f"Set hierarchy '{path.get('name', '')}'.", *notes)

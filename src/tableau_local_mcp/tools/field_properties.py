@@ -13,6 +13,7 @@ from tableau_local_mcp.field_rename import _rename_field, _Renamed
 from tableau_local_mcp.field_uses import _find_uses
 from tableau_local_mcp.formula_fields import _parameters_ds
 from tableau_local_mcp.formula_text import _unbracket
+from tableau_local_mcp.hierarchy_xml import _refuse_in_hierarchy
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -342,8 +343,9 @@ async def modify_field(params: SetFieldPropertiesInput) -> str:
 
     Raises:
         ToolFailure: If no property is given, the field is not found, a sheet uses
-            the field to hide directly, or the new name is refused; the message says
-            why. The workbook is then unchanged.
+            the field to hide directly, a field in a hierarchy is to become a
+            measure, or the new name is refused; the message says why. The workbook
+            is then unchanged.
     """
     tree = _parse_workbook_for_edit(params.file_path)
     if all(getattr(params, name) is None for name in _PROPERTIES):
@@ -356,6 +358,8 @@ async def modify_field(params: SetFieldPropertiesInput) -> str:
     label = col.get("caption", "") or _unbracket(col.get("name", ""))
     if params.hidden:
         _check_can_hide(root, col, label)
+    if params.role == "measure":
+        _refuse_in_hierarchy(ds, col.get("name", ""), label)
 
     parts: list[str] = []
     notes: list[str] = []

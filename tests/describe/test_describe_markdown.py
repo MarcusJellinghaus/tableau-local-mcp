@@ -313,7 +313,7 @@ def test_field_parts_of_the_prepared_workbook(
         "  - alias East → Eastern",
         "  - alias West → Western",
         "- Region Group: calculated dimension, string",
-        "- Places: hierarchy of Region, Product, folder Geography",
+        "- Places: hierarchy of Product, folder Geography",
     ]
     assert _block(text, "### Calculated fields") == [
         "#### Region Group",

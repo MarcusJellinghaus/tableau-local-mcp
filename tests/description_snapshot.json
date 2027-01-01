@@ -492,12 +492,21 @@
       }
     },
     "modify_folder": {
-      "description": "Set the fields of a folder in a datasource, creating the folder if needed.\n\nThe list replaces the folder's fields: fields not given leave the folder,\nand the reply names them; an empty list clears it. A field given here\nleaves any other folder it was in, and the reply names that folder.\nHierarchies in the folder stay.",
+      "description": "Set the fields of a folder in a datasource, creating the folder if needed.\n\nThe list replaces the folder's fields: fields not given leave the folder,\nand the reply names them; an empty list clears it. A field given here\nleaves any other folder it was in, and the reply names that folder.\nHierarchies in the folder stay. A field in a hierarchy is refused.",
       "parameters": {
         "OrganizeFoldersInput.data_source_name": "Datasource name (auto-selected if only one)",
         "OrganizeFoldersInput.field_names": "List of field names to include in this folder",
         "OrganizeFoldersInput.file_path": "Workbook path, relative to the project folder",
         "OrganizeFoldersInput.folder_name": "Name of the folder to create or update"
+      }
+    },
+    "modify_hierarchy": {
+      "description": "Set the fields of a hierarchy (drill path), creating the hierarchy if needed.\n\nThe list replaces the hierarchy's fields, from top to bottom; an empty list\nremoves the hierarchy, not its fields. Only dimensions are accepted. A field\ngiven here leaves its folder or other hierarchy, and the reply names it.",
+      "parameters": {
+        "ModifyHierarchyInput.data_source_name": "Datasource name (auto-selected if only one)",
+        "ModifyHierarchyInput.field_names": "Dimensions from top to bottom; [] removes the hierarchy",
+        "ModifyHierarchyInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyHierarchyInput.hierarchy_name": "Name of the hierarchy to create or change"
       }
     },
     "modify_legend": {

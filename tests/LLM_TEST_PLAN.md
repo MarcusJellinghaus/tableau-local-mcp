@@ -178,6 +178,7 @@ Missing sample workbooks:
 | FLD-05 | Put Net Amount and Size in demo.twbx into a folder Calculations. Then: Size belongs into a folder Labels instead. Save. | Setup: both fields. In the end each field is in exactly one folder | full | |
 | FLD-06 | Treat Amount in demo.twbx as a dimension. Then: no, make it a measure again. Save. | In the end role `measure`, type `quantitative`, and Sheet 1 works | full | |
 | FLD-07 | The regions in demo.twbx are states. Set the field up so that I can use it on a map. Save. | A geographic role for states on Region. The reply doesn't promise that Tableau finds "West" on a map | full | |
+| FLD-08 | In demo.twbx, make a hierarchy Region > Product so that viewers can drill down. Save. | One `drill-path` whose fields are Region, then Product. Both fields unchanged | full | |
 
 ### WS: worksheets and chart types
 
@@ -367,6 +368,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Sets | `list_sets`, `add_set`, `remove_set`, `modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08, SET-09 |
 | Groups and bins | `add_group`, `add_bin` | SET-01, SET-03, SET-06, SET-10, SET-11 |
 | Format, alias, folder | `modify_field_format`, `add_alias`, `modify_folder` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
+| Hierarchy | `modify_hierarchy` | FLD-08 |
 | Hide, description, aggregation | `modify_field` | FLD-01, FLD-03, FLOW-05 |
 | Role | `modify_field` | FLD-06, FLD-07 |
 | Create, copy, rename, remove sheets | `create_worksheet`, `duplicate_worksheet`, `modify_worksheet`, `remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, WS-14, DASH-11, FLOW-03, ODD-02, ODD-05 |

@@ -72,6 +72,7 @@ This MCP Server provides an extensive set of 67 tools, plus `query_extract` with
 - `modify_field_format`: Set the number or date format on a field in a datasource.
 - `add_alias`: Add, change or remove aliases (display names for values) of a field; existing aliases are kept.
 - `modify_folder`: Set the fields of a folder in a datasource; fields leave their old folder, hierarchies stay.
+- `modify_hierarchy`: Create, change or remove a hierarchy (drill path) of dimensions; fields leave their folder or old hierarchy.
 - `modify_field`: Rename a field and set its description, hidden flag, default aggregation, role and geographic role.
 
 ### Filters & Actions

@@ -2492,6 +2492,56 @@
       "type": "object"
     }
   },
+  "modify_hierarchy": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Create or Change a Hierarchy"
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyHierarchyInput": {
+          "additionalProperties": false,
+          "properties": {
+            "data_source_name": {
+              "type": "string"
+            },
+            "field_names": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "hierarchy_name": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path",
+            "hierarchy_name",
+            "field_names"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyHierarchyInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
   "modify_legend": {
     "annotations": {
       "destructiveHint": false,

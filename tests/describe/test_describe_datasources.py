@@ -433,9 +433,7 @@ def test_groups_hierarchies_and_parameter_aliases_of_the_prepared_workbook(
     assert group is not None and level is not None
 
     assert _group_members(group) == [("East+", ["East", "North"]), ("Other", [])]
-    assert _hierarchies_with_folders(ds) == [
-        ("Places", ["[Region]", "[Product]"], "Geography")
-    ]
+    assert _hierarchies_with_folders(ds) == [("Places", ["[Product]"], "Geography")]
     assert _parameter_aliases(level) == [("High", "Hoch"), ("Low", "Niedrig")]
 
 
