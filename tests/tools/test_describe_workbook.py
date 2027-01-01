@@ -2,6 +2,7 @@
 
 import re
 import shutil
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
     describe_workbook,
 )
+from tableau_local_mcp.workbook_io import _parse_workbook
 
 _DEMO_HEAD = (
     "Saved by Tableau 2026.3.3 (file format 26.3)\n"
@@ -27,10 +29,82 @@ def _describe(run_tool: Callable[..., str], path: Path) -> str:
     return run_tool(describe_workbook, DescribeWorkbookInput, file_path=str(path))
 
 
+def _files_line(path: Path) -> str:
+    """The overview line naming the files of a sample .twbx, whose names need no quotes."""
+    with zipfile.ZipFile(path) as archive:
+        items = [
+            f"{info.filename} ({info.file_size:,} bytes)"
+            for info in archive.infolist()
+            if not info.is_dir()
+        ]
+    return "Files in the .twbx: " + ", ".join(items)
+
+
 def test_overview_of_the_sample_workbook(
     tmp_path: Path, run_tool: Callable[..., str]
 ) -> None:
-    reply = _describe(run_tool, copy_sample(tmp_path))
+    path = copy_sample(tmp_path)
+
+    reply = _describe(run_tool, path)
+
+    head = f"{_DEMO_HEAD}\n{_files_line(path)}"
+    assert reply == f"{head}\n\n{_DEMO_SHEET}\n\n4 fields", reply
+
+
+def test_a_twbx_lists_every_file_with_its_size(
+    tmp_path: Path,
+    make_twbx: Callable[..., Path],
+    run_tool: Callable[..., str],
+) -> None:
+    twb = "<workbook version='18.1' />"
+    path = make_twbx(
+        tmp_path / "sales.twbx",
+        {"Data/": b"", "Image/logo.txt": b"keep me", "Data/big, one.csv": b"x" * 1234},
+        twb=twb,
+    )
+
+    head = _groups(_describe(run_tool, path))[0].splitlines()
+
+    assert head[-1] == (
+        f"Files in the .twbx: sales.twb ({len(twb)} bytes), "
+        'Image/logo.txt (7 bytes), "Data/big, one.csv" (1,234 bytes)'
+    ), head
+
+
+def test_a_twb_has_no_files_line(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    reply = _describe(run_tool, write_twb(_workbook(_sheet("Sheet 1"))))
+
+    assert "Files in" not in reply, reply
+
+
+def test_the_files_line_names_twenty_files_and_counts_the_rest(
+    tmp_path: Path,
+    make_twbx: Callable[..., Path],
+    run_tool: Callable[..., str],
+) -> None:
+    entries = {f"Image/{i:02d}.png": b"x" for i in range(21)}
+    path = make_twbx(tmp_path / "many.twbx", entries)
+
+    line = _groups(_describe(run_tool, path))[0].splitlines()[-1]
+
+    assert line.count(" bytes)") == 20, line
+    assert line.endswith("Image/18.png (1 bytes), and 2 more"), line
+
+
+@pytest.mark.parametrize("change", ["removed", "changed"])
+def test_edits_in_memory_are_described_without_the_files_of_another_disk_state(
+    tmp_path: Path, run_tool: Callable[..., str], change: str
+) -> None:
+    path = copy_sample(tmp_path)
+    _parse_workbook(str(path)).getroot().set("edited", "yes")
+    if change == "removed":
+        path.unlink()
+    else:
+        path.write_bytes(path.read_bytes() + b"\0")
+
+    reply = _describe(run_tool, path)
 
     assert reply == f"{_DEMO_HEAD}\n\n{_DEMO_SHEET}\n\n4 fields", reply
 
@@ -49,11 +123,15 @@ def test_release_line_of_the_sample_as_shipped(
 def test_overview_of_the_prepared_dashboard(
     tmp_path: Path, run_tool: Callable[..., str]
 ) -> None:
-    reply = _describe(run_tool, build_dashboard_sample(tmp_path, run_tool))
+    path = build_dashboard_sample(tmp_path, run_tool)
 
+    reply = _describe(run_tool, path)
+
+    # The sample is not saved, so the files are still those on disk
     assert reply == "\n".join(
         [
             _DEMO_HEAD,
+            _files_line(path),
             "",
             'Dashboard Overview "Sales 2025", 1000×800: Regions, Products;'
             " filter Region; click on Regions filters Products",
@@ -250,7 +328,7 @@ def test_many_sheets_stop_after_a_complete_line_and_name_the_filter(
 
     lines = _describe(run_tool, write_twb(twb)).splitlines()
 
-    assert re.fullmatch(r"\d+ of 950 shown, filter by name", lines[-1]), lines[-1]
+    assert re.fullmatch(r"\d+ of 950 shown, filter by sheet_name", lines[-1]), lines[-1]
     shown = int(lines[-1].split()[0])
     assert lines[:2] == ["File format 18.1", ""], lines[:2]
     assert lines[-3:-1] == ["", "0 fields"], lines[-3:]
@@ -265,7 +343,7 @@ def test_many_dashboards_leave_the_worksheets_and_counts_shown(
 
     lines = _describe(run_tool, write_twb(twb)).splitlines()
 
-    match = re.fullmatch(r"(\d+) of 1001 shown, filter by name", lines[-1])
+    match = re.fullmatch(r"(\d+) of 1001 shown, filter by sheet_name", lines[-1])
     assert match, lines[-1]
     assert lines[-5:-1] == [
         "",
