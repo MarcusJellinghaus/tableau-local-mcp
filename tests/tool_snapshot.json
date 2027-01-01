@@ -2335,6 +2335,10 @@
               ],
               "type": "string"
             },
+            "bin_size": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
             "data_source_name": {
               "type": "string"
             },

@@ -190,7 +190,13 @@ def test_set_used_by_a_formula_names_modify_set_unless_condition(
             "To change the group in place, use modify_group.",
             id="group",
         ),
-        pytest.param(AMOUNT_BIN, "[Amount (bin)]", "Amount (bin)", _ADD_NEW, id="bin"),
+        pytest.param(
+            AMOUNT_BIN,
+            "[Amount (bin)]",
+            "Amount (bin)",
+            "To change the bin size, use modify_field(bin_size=…).",
+            id="bin",
+        ),
     ],
 )
 def test_group_and_bin_used_by_a_formula_get_a_hint(

@@ -74,7 +74,7 @@ This MCP Server provides an extensive set of 68 tools, plus `query_extract` with
 - `add_alias`: Add, change or remove aliases (display names for values) of a field; existing aliases are kept.
 - `modify_folder`: Set the fields of a folder in a datasource; fields leave their old folder, hierarchies stay.
 - `modify_hierarchy`: Create, change or remove a hierarchy (drill path) of dimensions; fields leave their folder or old hierarchy.
-- `modify_field`: Rename a field and set its description, hidden flag, default aggregation, role and geographic role.
+- `modify_field`: Rename a field and set its description, hidden flag, default aggregation, role, geographic role and bin size.
 
 ### Filters & Actions
 - `list_filters`: One line per worksheet and datasource filter with its number of values; with `worksheet_name`, that sheet's filters and those of its datasources with every value.

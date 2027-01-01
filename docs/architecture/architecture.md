@@ -371,7 +371,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   the folders and hierarchies the field was removed from
 - `value_places.py`: every place that names a value of a field (filters and sets, colours,
   sorts, nested groups, aliases; not story points), and `_follow_labels`, which renames or
-  cleans up a group's labels there and syncs the group's copies, for `modify_group`
+  cleans up a group's labels there and syncs the group's copies, for `modify_group`;
+  `modify_field(bin_size=…)` only names the places, as old bin values have no new ones
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, as is any value or named-connection caption with an

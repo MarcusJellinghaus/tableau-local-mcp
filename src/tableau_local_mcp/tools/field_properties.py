@@ -1,5 +1,6 @@
-"""MCP tool modify_field: a field's name, description, hidden state, aggregation, role and geographic role."""
+"""MCP tool modify_field: a field's name and properties, and a bin's size."""
 
+import math
 from typing import Annotated, Literal
 
 from lxml import etree
@@ -16,8 +17,10 @@ from tableau_local_mcp.formula_text import _unbracket
 from tableau_local_mcp.hierarchy_xml import _refuse_in_hierarchy
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _reply
+from tableau_local_mcp.value_places import _value_places
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
+    _dependency_copies,
     _dimension_type,
     _find_column_in_ds,
     _find_datasource,
@@ -157,6 +160,7 @@ _PROPERTIES = (
     "aggregation",
     "role",
     "geographic_role",
+    "bin_size",
 )
 
 
@@ -211,6 +215,7 @@ class SetFieldPropertiesInput(ToolInput):
         ]
         | None
     ) = Field(default=None, description="Geographic role; 'none' removes it")
+    bin_size: float | None = Field(default=None, gt=0, description="New size of a bin")
 
 
 def _change(label: str, old: str, new: str) -> str:
@@ -299,6 +304,69 @@ def _set_geographic_role(col: etree._Element, geographic_role: str) -> str:
     return _change("geographic role", old, geographic_role)
 
 
+def _parameter_caption(root: etree._Element, reference: str) -> str:
+    """Return the caption of the parameter a ``[Parameters].[…]`` reference names.
+
+    Returns:
+        The caption; the reference as stored when no parameter matches.
+    """
+    params = _parameters_ds(root)
+    for column in params.findall("column") if params is not None else []:
+        name = column.get("name", "")
+        if reference == f"[Parameters].{name}":
+            return column.get("caption") or _unbracket(name)
+    return reference
+
+
+def _set_bin_size(
+    root: etree._Element, ds: etree._Element, col: etree._Element, size: float
+) -> tuple[str, list[str]]:
+    """Change the size of a bin, in its definition and every copy of it.
+
+    Filters, colours, sorts, sets and aliases that name single bin values stay as
+    they are: no value of the old bins stands for one of the new ones.
+
+    Returns:
+        The change, e.g. ``bin size 500 → 250``, and the note naming what still
+        lists old bin values.
+
+    Raises:
+        ToolFailure: If the size is not finite, the field is no bin, or its size
+            is a parameter.
+    """
+    if not math.isfinite(size):
+        raise ToolFailure(f"bin_size must be a finite number, not {size}.")
+    label = col.get("caption") or _unbracket(col.get("name", ""))
+    calc = col.find("calculation[@class='bin']")
+    if calc is None:
+        raise ToolFailure(f"'{label}' is not a bin.")
+    # A fixed size would silently break the viewers' parameter control
+    if parameter := calc.get("size-parameter"):
+        raise ToolFailure(
+            f"The size of '{label}' is the parameter"
+            f" '{_parameter_caption(root, parameter)}'; change it with"
+            " modify_parameter."
+        )
+    old = calc.get("size") or _NOT_SET
+    new = str(int(size)) if size == int(size) else str(size)
+    copies = _dependency_copies(root, ds.get("name", ""), col.get("name", ""))
+    for column in (col, *copies):
+        definition = column.find("calculation[@class='bin']")
+        if definition is not None:
+            definition.set("size", new)
+
+    notes: list[str] = []
+    if old != new:
+        owners = dict.fromkeys(
+            # "set 'S'" already says what it is
+            p.owner if p.owner.startswith(p.kind) else f"{p.owner} ({p.kind})"
+            for p in _value_places(root, ds, col)
+        )
+        if owners:
+            notes.append(f"Still list old bin values: {', '.join(owners)}.")
+    return _change("bin size", old, new), notes
+
+
 def _rename_notes(renamed: _Renamed) -> list[str]:
     """Name what a rename also changed, kept and left untouched.
 
@@ -327,8 +395,9 @@ def _rename_notes(renamed: _Renamed) -> list[str]:
 @mcp.tool(
     description=(
         "Change a field's name, description, hidden state, default aggregation, role"
-        " (dimension or measure) or geographic role. Only the given properties change;"
-        " give at least one. Renaming changes only the name shown, so formulas and"
+        " (dimension or measure), geographic role or the size of a bin. Only the given"
+        " properties change; give at least one. Renaming changes only the name shown,"
+        " so formulas and"
         " sheets keep working; highlight, filter and URL actions get the new name too."
         " A field that a sheet uses directly can't be hidden."
     ),
@@ -339,13 +408,13 @@ async def modify_field(params: SetFieldPropertiesInput) -> str:
 
     Returns:
         One line naming each given property as old → new, then what a rename also
-        updated, kept or left untouched.
+        updated, kept or left untouched, and what still lists old bin values.
 
     Raises:
         ToolFailure: If no property is given, the field is not found, a sheet uses
             the field to hide directly, a field in a hierarchy is to become a
-            measure, or the new name is refused; the message says why. The workbook
-            is then unchanged.
+            measure, the bin size doesn't fit the field, or the new name is refused;
+            the message says why. The workbook is then unchanged.
     """
     tree = _parse_workbook_for_edit(params.file_path)
     if all(getattr(params, name) is None for name in _PROPERTIES):
@@ -379,6 +448,10 @@ async def modify_field(params: SetFieldPropertiesInput) -> str:
         parts.append(_set_role(col, params.role))
     if params.geographic_role is not None:
         parts.append(_set_geographic_role(col, params.geographic_role))
+    if params.bin_size is not None:
+        change, bin_notes = _set_bin_size(root, ds, col, params.bin_size)
+        parts.append(change)
+        notes += bin_notes
 
     _store_workbook(params.file_path, tree)
     return _reply(f"Changed field '{label}': {', '.join(parts)}.", *notes)

@@ -469,9 +469,10 @@
       }
     },
     "modify_field": {
-      "description": "Change a field's name, description, hidden state, default aggregation, role (dimension or measure) or geographic role. Only the given properties change; give at least one. Renaming changes only the name shown, so formulas and sheets keep working; highlight, filter and URL actions get the new name too. A field that a sheet uses directly can't be hidden.",
+      "description": "Change a field's name, description, hidden state, default aggregation, role (dimension or measure), geographic role or the size of a bin. Only the given properties change; give at least one. Renaming changes only the name shown, so formulas and sheets keep working; highlight, filter and URL actions get the new name too. A field that a sheet uses directly can't be hidden.",
       "parameters": {
         "SetFieldPropertiesInput.aggregation": "Default aggregation",
+        "SetFieldPropertiesInput.bin_size": "New size of a bin",
         "SetFieldPropertiesInput.data_source_name": "Datasource (auto if only one)",
         "SetFieldPropertiesInput.description": "Description; '' removes it",
         "SetFieldPropertiesInput.field_name": "Field to change",

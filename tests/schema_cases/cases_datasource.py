@@ -5,6 +5,7 @@ from schema_cases.schema_case import Case, parameter_copies
 from tableau_local_mcp.tools import (
     calc_fields,
     field_organization,
+    field_properties,
     filters_datasource,
     formatting,
     groups_bins,
@@ -444,6 +445,20 @@ CASES = [
         groups_bins.AddBinInput,
         {"field_name": "Amount", "bin_size": 100},
         xpath="//column[@caption='Amount (bin)']/calculation[@formula='[Amount]']",
+    ),
+    Case(
+        "modify_field-bin_size",
+        field_properties.modify_field,
+        field_properties.SetFieldPropertiesInput,
+        {"field_name": "Amount (bin)", "bin_size": 250},
+        xpath="//column[@caption='Amount (bin)']/calculation[@size='250']",
+        setup=(
+            (
+                groups_bins.add_bin,
+                groups_bins.AddBinInput,
+                {"field_name": "Amount", "bin_size": 500},
+            ),
+        ),
     ),
     Case(
         "modify_field_format-number",

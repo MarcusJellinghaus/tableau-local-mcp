@@ -8,6 +8,7 @@ from schema_cases.schema_case import Call, ReplyCase, _replace_once
 from tableau_local_mcp.tools import (
     calc_fields,
     encodings,
+    field_properties,
     groups_bins,
     parameters,
     sets,
@@ -172,6 +173,21 @@ REPLY_CASES_CALCS = [
         expect=("Added bin 'Amount (bin)'.",),
         absent=("100", "saved"),
         then=_encode_named,
+    ),
+    ReplyCase(
+        "modify_field-bin_size_reply",
+        field_properties.modify_field,
+        field_properties.SetFieldPropertiesInput,
+        {"field_name": "Amount (bin)", "bin_size": 250},
+        setup=(
+            (
+                groups_bins.add_bin,
+                groups_bins.AddBinInput,
+                {"field_name": "Amount", "bin_size": 500},
+            ),
+        ),
+        expect=("Changed field 'Amount (bin)': bin size 500 → 250.",),
+        absent=("Still list", "saved"),
     ),
     ReplyCase(
         "add_group-name",

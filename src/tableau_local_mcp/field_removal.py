@@ -197,9 +197,9 @@ def _hint(ds: etree._Element, elem: etree._Element, uses: list[_Use]) -> str | N
 
     Returns:
         The line for a calculated field, a set ``modify_set`` can change, or a
-        group, bin or parameter only formulas use; None otherwise. A group can be
-        changed in place. A removed parameter is meant to be gone, not renamed, so
-        its line points to a fixed value instead.
+        group, bin or parameter only formulas use; None otherwise. A group and a
+        bin's size can be changed in place. A removed parameter is meant to be gone,
+        not renamed, so its line points to a fixed value instead.
     """
     if ds.get("name") != _PARAMETERS and _is_calculated_field(ds, elem):
         return "To change only the formula, use modify_calculated_field."
@@ -213,6 +213,8 @@ def _hint(ds: etree._Element, elem: etree._Element, uses: list[_Use]) -> str | N
             )
         if _is_group(elem):
             return "To change the group in place, use modify_group."
+        if elem.find("calculation[@class='bin']") is not None:
+            return "To change the bin size, use modify_field(bin_size=…)."
         return (
             "Add a new one under another name, change the formulas with "
             "modify_calculated_field, then remove the old one."

@@ -303,7 +303,7 @@ def test_modify_field_needs_a_property(
         ToolFailure,
         match=(
             "^Give at least one property to change: new_name, description, hidden,"
-            " aggregation, role, geographic_role.$"
+            " aggregation, role, geographic_role, bin_size.$"
         ),
     ):
         _set(run_tool, path, "Region")

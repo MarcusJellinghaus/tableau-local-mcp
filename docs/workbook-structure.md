@@ -255,7 +255,7 @@ Upwards: `list_field_dependencies(field_name)` lists every place that uses a fie
 | Field from the data | – | `modify_field(field_name, new_name?, role?, aggregation?, hidden?, …)`, `modify_field_format(field_name, format_string)`, `add_alias(field_name, aliases)` | – (hide it instead) |
 | Calculated field | `add_calculated_field(field_name, formula, data_type?, compute_using?)` | `modify_calculated_field(field_name, formula?, data_type?, compute_using?)`; name and format as above | `remove_calculated_field(field_name)` |
 | Group | `add_group(group_name, field_name, groups)` | `modify_group(field_name, rename_groups?, remove_groups?, move_members?, remove_members?)`; the name: `modify_field(field_name, new_name?, …)` | `remove_calculated_field(field_name)` |
-| Bin | `add_bin(field_name, bin_size, bin_name?)` | only the name: `modify_field(field_name, new_name?, …)` | `remove_calculated_field(field_name)` |
+| Bin | `add_bin(field_name, bin_size, bin_name?)` | `modify_field(field_name, bin_size?, new_name?, …)`; a size set by a parameter: `modify_parameter(parameter_name, current_value?, …)` | `remove_calculated_field(field_name)` |
 | Set | `add_set(set_name, field_name, members?, top_n?, top_by_field?, …)`: either `members`, or `top_n` with `top_by_field` | `modify_set(set_name, add_members?, remove_members?, …)` | `remove_set(set_name)` |
 | Folder | `modify_folder(folder_name, field_names)` | the same tool; the list replaces the old one | an empty list clears it |
 | Hierarchy | `modify_hierarchy(hierarchy_name, field_names)` | the same tool; the list replaces the old one | an empty list removes it |
@@ -308,7 +308,6 @@ All of these need `dashboard_name`.
 - **Filter:** one filter shared by several worksheets.
 - **Dashboard:** changing the click link of an image, or the background colour of worksheets, containers, filter cards and legends.
 - **Action:** creating go-to-sheet, parameter and set actions. Existing ones are listed.
-- **Bin:** changing the bin size.
 - **Set, parameter:** renaming one.
 - **Colours:** changing the colour of one value.
 - **Story:** creating one.
