@@ -203,6 +203,8 @@
   "modify_folder-left_and_moved": "Set folder 'Main'. No longer in this folder: Region. Moved from folder 'Old': Amount.",
   "modify_folder-new": "Set folder 'Main'. The field list is no longer grouped by table.",
   "modify_folder-update": "Set folder 'Main'. No longer in this folder: Region.",
+  "modify_group-rename_and_remove": "Changed group 'G'.",
+  "modify_group-renamed": "Changed group 'G'.",
   "modify_hierarchy-move": "Set hierarchy 'Geo'. Moved from hierarchy 'Items': Region.",
   "modify_hierarchy-moved": "Set hierarchy 'Geo'. Moved from folder 'Old': Region. Moved from hierarchy 'Dates': Order Date. Removed hierarchy 'Dates': it has no field left.",
   "modify_hierarchy-new": "Set hierarchy 'Geo'.",

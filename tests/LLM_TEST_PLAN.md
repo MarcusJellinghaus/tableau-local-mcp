@@ -366,7 +366,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Table calculations | `add_calculated_field` | CALC-08, CALC-09, WS-05, FLOW-04 |
 | Parameters | `list_parameters`, `add_parameter`, `modify_parameter`, `remove_parameter` | READ-06, PAR-01, PAR-02, PAR-03, PAR-04, PAR-05, PAR-06 |
 | Sets | `list_sets`, `add_set`, `remove_set`, `modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08, SET-09 |
-| Groups and bins | `add_group`, `add_bin` | SET-01, SET-03, SET-06, SET-10, SET-11 |
+| Groups and bins | `add_group`, `add_bin`, `modify_group` | SET-01, SET-03, SET-06, SET-10, SET-11 |
 | Format, alias, folder | `modify_field_format`, `add_alias`, `modify_folder` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
 | Hierarchy | `modify_hierarchy` | FLD-08 |
 | Hide, description, aggregation | `modify_field` | FLD-01, FLD-03, FLOW-05 |

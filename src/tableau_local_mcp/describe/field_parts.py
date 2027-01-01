@@ -170,8 +170,9 @@ def _detail_lines(root: etree._Element, ds: etree._Element, key: str) -> list[st
     Returns:
         In this order, the lines that apply: ``hidden``, ``folder: F``,
         ``hierarchy: H (A > B)``, ``description: "D"``, ``aliases (N): v → a, …``,
-        one ``group G (N): m, …`` per group, ``compute using: F, …``; [] when none
-        is set or the field has no column.
+        one ``group G (N): m, …`` per group, ``group G: all other values`` for
+        Tableau's "Other", ``compute using: F, …``; [] when none is set or the field
+        has no column.
     """
     col = _datasource_fields(ds).get(key)
     if col is None:
@@ -191,6 +192,9 @@ def _detail_lines(root: etree._Element, ds: etree._Element, key: str) -> list[st
         lines += _wrap("aliases", [f"{value} → {alias}" for value, alias in aliases])
     for group, members in _group_members(col):
         lines += _wrap(f"group {group}", members)
+    calc = col.find("calculation[@class='categorical-bin']")
+    if calc is not None and (other := calc.get("default")) is not None:
+        lines.append(f"group {_bare_key(other)}: all other values")
     if using := _compute_using(col.find("calculation/table-calc")):
         labels = {f.key: f.label for f in _read_fields(ds)}
         names = []

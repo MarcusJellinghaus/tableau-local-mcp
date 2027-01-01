@@ -9,7 +9,7 @@ is removed together with its copies and the entries that only describe or organi
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.field_lookup import _sets
+from tableau_local_mcp.field_lookup import _is_group, _sets
 from tableau_local_mcp.field_reading import (
     _ACTION_PLACES,
     _CALC_KINDS,
@@ -24,12 +24,12 @@ from tableau_local_mcp.field_uses import (
     _accepted_owners,
     _field_of,
     _find_uses,
-    _sheet_datasource,
     _Use,
 )
 from tableau_local_mcp.formula_fields import _PARAMETERS, _is_calculated_field
 from tableau_local_mcp.hierarchy_xml import _is_hierarchy_item, _remove_hierarchy
 from tableau_local_mcp.set_xml import _set_form
+from tableau_local_mcp.value_places import _DELTAS, _own_datasource
 from tableau_local_mcp.xml_helpers import _dependency_copies, _ds_label
 
 # The place of the values a story point stores; the tools leave them, so they never refuse
@@ -197,8 +197,9 @@ def _hint(ds: etree._Element, elem: etree._Element, uses: list[_Use]) -> str | N
 
     Returns:
         The line for a calculated field, a set ``modify_set`` can change, or a
-        group, bin or parameter only formulas use; None otherwise. A removed parameter
-        is meant to be gone, not renamed, so its line points to a fixed value instead.
+        group, bin or parameter only formulas use; None otherwise. A group can be
+        changed in place. A removed parameter is meant to be gone, not renamed, so
+        its line points to a fixed value instead.
     """
     if ds.get("name") != _PARAMETERS and _is_calculated_field(ds, elem):
         return "To change only the formula, use modify_calculated_field."
@@ -210,6 +211,8 @@ def _hint(ds: etree._Element, elem: etree._Element, uses: list[_Use]) -> str | N
                 "Replace it in the formulas with a fixed value through "
                 "modify_calculated_field, or remove the fields that use it."
             )
+        if _is_group(elem):
+            return "To change the group in place, use modify_group."
         return (
             "Add a new one under another name, change the formulas with "
             "modify_calculated_field, then remove the old one."
@@ -302,28 +305,8 @@ _CLEANUP: tuple[tuple[str, str], ...] = (
     (".//windows//highlight/color-one-way/field", ""),
 )
 
-# The subtrees holding what a story point saved; the clean-up leaves them
-_DELTAS = frozenset({"currentDeltas", "capturedDeltas"})
-
 # The kinds of the "organised in" uses the reply names, in this order
 _ORGANISERS = ("folder", "hierarchy")
-
-
-def _own_datasource(
-    root: etree._Element, elem: etree._Element
-) -> etree._Element | None:
-    """Return the datasource the bare chains of an element belong to.
-
-    Returns:
-        The nearest top-level datasource around the element, else the datasource of the
-        worksheet around it, else None.
-    """
-    datasources = root.find("datasources")
-    for ancestor in elem.iterancestors("datasource"):
-        if datasources is not None and ancestor.getparent() is datasources:
-            return ancestor
-    sheet = next(elem.iterancestors("worksheet"), None)
-    return _sheet_datasource(root, sheet) if sheet is not None else None
 
 
 def _kept(entry: etree._Element, removed: etree._Element) -> bool:

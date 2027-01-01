@@ -183,6 +183,25 @@ REPLY_CASES_CALCS = [
         then=_encode_named,
     ),
     ReplyCase(
+        "modify_group-renamed",
+        groups_bins.modify_group,
+        groups_bins.ModifyGroupInput,
+        {"field_name": "g", "rename_groups": {"N": "Up"}},
+        setup=(
+            (
+                groups_bins.add_group,
+                groups_bins.AddGroupInput,
+                {
+                    "group_name": "G",
+                    "field_name": "Region",
+                    "groups": {"N": ["North"]},
+                },
+            ),
+        ),
+        expect=("Changed group 'G'.",),
+        absent=("North", "saved"),
+    ),
+    ReplyCase(
         "add_set-name",
         sets.add_set,
         sets.AddSetInput,

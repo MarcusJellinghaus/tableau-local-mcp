@@ -369,6 +369,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   colour entry. A set that shares its stored name with a field takes only `InOut` instances,
   and leaves the bare-name entries to the field. Story-point values stay. The reply line names
   the folders and hierarchies the field was removed from
+- `value_places.py`: every place that names a value of a field (filters and sets, colours,
+  sorts, nested groups, aliases; not story points), and `_follow_labels`, which renames or
+  cleans up a group's labels there and syncs the group's copies, for `modify_group`
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, as is any value or named-connection caption with an
@@ -434,7 +437,8 @@ and `replies`,
 `formula_fields`, `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
 `field_rename`, `action_xml`, `field_lookup`, `formula_fields`, `field_refs`, `xml_helpers`,
 `xml_order` and `formula_text`, `field_removal` → `field_uses`, `field_reading`, `field_lookup`,
-`formula_fields`, `set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`,
+`formula_fields`, `value_places`, `set_xml` and `xml_helpers`, `value_places` → `field_uses`,
+`field_reading`, `field_lookup`, `field_refs`, `set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`,
 `xml_order` and `formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `extract_values` → `formula_fields` and
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`, `palette_xml`,

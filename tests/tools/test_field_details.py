@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tableau_local_mcp import state
 from tableau_local_mcp.reply_stop import LINE_CHARS
 from tableau_local_mcp.tools import (
     calc_fields,
@@ -19,6 +20,7 @@ from tableau_local_mcp.tools import (
     workbook,
 )
 from tableau_local_mcp.tools.sets import ListSetsInput
+from tableau_local_mcp.workbook_io import _check_path
 
 Run = Callable[..., str]
 
@@ -141,6 +143,29 @@ def test_a_group_names_its_field_and_members(run_tool: Run, path: Path) -> None:
         "group East+West (2): East, West",
         "group North (1): North",
     ], lines
+
+
+def test_a_group_with_other_says_what_it_holds(run_tool: Run, path: Path) -> None:
+    _set(
+        run_tool,
+        groups_bins.add_group,
+        groups_bins.AddGroupInput,
+        path,
+        group_name="Region Groups",
+        field_name="Region",
+        groups={"North": ["North"]},
+    )
+    calc = (
+        state.context.workbooks[_check_path(str(path))]
+        .getroot()
+        .find(".//column[@name='[Region Groups]']/calculation")
+    )
+    assert calc is not None
+    calc.set("default", '"Other"')
+
+    lines = _fields(run_tool, path, field_name="Region Groups")
+
+    assert lines[-2:] == ["group North (1): North", "group Other: all other values"]
 
 
 @pytest.mark.parametrize(

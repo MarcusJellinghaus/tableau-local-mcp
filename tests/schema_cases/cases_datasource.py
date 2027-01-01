@@ -388,6 +388,31 @@ CASES = [
         ),
     ),
     Case(
+        "modify_group-rename_and_remove",
+        groups_bins.modify_group,
+        groups_bins.ModifyGroupInput,
+        {
+            "field_name": "G",
+            "rename_groups": {"North": "Up"},
+            "remove_groups": ["South"],
+        },
+        xpath=(
+            "//column[@caption='G']/calculation[count(bin)=1]"
+            "/bin[@value='\"Up\"'][@default-name='false']"
+        ),
+        setup=(
+            (
+                groups_bins.add_group,
+                groups_bins.AddGroupInput,
+                {
+                    "group_name": "G",
+                    "field_name": "Region",
+                    "groups": {"North": ["East"], "South": ["West"]},
+                },
+            ),
+        ),
+    ),
+    Case(
         "add_bin-amount",
         groups_bins.add_bin,
         groups_bins.AddBinInput,

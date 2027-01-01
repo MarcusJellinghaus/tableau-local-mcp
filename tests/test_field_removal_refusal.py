@@ -181,20 +181,26 @@ def test_set_used_by_a_formula_names_modify_set_unless_condition(
 
 
 @pytest.mark.parametrize(
-    ("xml", "name", "caption"),
+    ("xml", "name", "caption", "hint"),
     [
-        pytest.param(REGION_GROUP, "[Region (group)]", "Region (group)", id="group"),
-        pytest.param(AMOUNT_BIN, "[Amount (bin)]", "Amount (bin)", id="bin"),
+        pytest.param(
+            REGION_GROUP,
+            "[Region (group)]",
+            "Region (group)",
+            "To change the group in place, use modify_group.",
+            id="group",
+        ),
+        pytest.param(AMOUNT_BIN, "[Amount (bin)]", "Amount (bin)", _ADD_NEW, id="bin"),
     ],
 )
-def test_group_and_bin_used_by_a_formula_get_the_add_new_hint(
-    xml: str, name: str, caption: str
+def test_group_and_bin_used_by_a_formula_get_a_hint(
+    xml: str, name: str, caption: str, hint: str
 ) -> None:
     user = calc("User", "[User]", f"COUNTD({name})")
     text = _refusal(in_sales(xml), in_sales(user), name=name)
     assert text.splitlines() == [
         f"Can't remove '{caption}': first remove it from formula 'User'.",
-        _ADD_NEW,
+        hint,
     ]
 
 

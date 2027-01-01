@@ -500,6 +500,16 @@
         "OrganizeFoldersInput.folder_name": "Name of the folder to create or update"
       }
     },
+    "modify_group": {
+      "description": "Rename or remove the group labels of a group field.\n\nFilters, sets, colours, sorts, aliases and other groups that name a label follow\na rename and are cleaned up after a removal. Formulas are not rewritten.",
+      "parameters": {
+        "ModifyGroupInput.data_source_name": "Datasource name (auto-selected if only one)",
+        "ModifyGroupInput.field_name": "The group field (e.g., 'Region Groups')",
+        "ModifyGroupInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyGroupInput.remove_groups": "Group labels to remove; their members show their own value",
+        "ModifyGroupInput.rename_groups": "Group labels to rename, {old: new}"
+      }
+    },
     "modify_hierarchy": {
       "description": "Set the fields of a hierarchy (drill path), creating the hierarchy if needed.\n\nThe list replaces the hierarchy's fields, from top to bottom; an empty list\nremoves the hierarchy, not its fields. Only dimensions are accepted. A field\ngiven here leaves its folder or other hierarchy, and the reply names it.",
       "parameters": {

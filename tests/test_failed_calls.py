@@ -245,6 +245,29 @@ CASES = [
     pytest.param(
         [
             (
+                groups_bins.add_group,
+                groups_bins.AddGroupInput,
+                {
+                    "data_source_name": "Sales",
+                    "group_name": "G",
+                    "field_name": "Region",
+                    "groups": {"North": ["East"]},
+                },
+            )
+        ],
+        groups_bins.modify_group,
+        groups_bins.ModifyGroupInput,
+        {
+            "data_source_name": "Sales",
+            "field_name": "G",
+            "remove_groups": ["Nope"],
+        },
+        None,
+        id="change-group",
+    ),
+    pytest.param(
+        [
+            (
                 worksheets_create.create_worksheet,
                 worksheets_create.CreateWorksheetInput,
                 {

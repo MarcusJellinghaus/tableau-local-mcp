@@ -2492,6 +2492,60 @@
       "type": "object"
     }
   },
+  "modify_group": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Change a Group"
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyGroupInput": {
+          "additionalProperties": false,
+          "properties": {
+            "data_source_name": {
+              "type": "string"
+            },
+            "field_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "remove_groups": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rename_groups": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "file_path",
+            "field_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyGroupInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
   "modify_hierarchy": {
     "annotations": {
       "destructiveHint": true,
