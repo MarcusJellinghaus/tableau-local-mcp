@@ -79,7 +79,7 @@ States: `todo`, `ok`, `wrong: <what is seen>`, `not testable: <why>`. "The file 
    2. Look after about 6 seconds. Wait longer only if the sheet isn't drawn yet: bigger workbooks took 20 to 25. Judge by the drawn sheet: the entry "Opening workbook" can stay in the window list after loading. Take a screenshot and compare it with "must be visible". A locked screen → section "Stopping"; in a test run, note it in the tracker and the row stays `todo`.
    3. Quit through the menu **Tableau Public > Quit Tableau Public**. If a save dialog appears, choose "Don't Save". Wait 7 seconds before the next file: Tableau takes a while to end. A locked screen → section "Stopping"; in a test run, note it in the tracker and the row stays `todo`.
    4. Update the tracker, raise `Cases since the last stock-taking` by one, and write one line in the chat.
-3. **Something is wrong** → look at the XML and find out which setting Tableau ignores or rejects. If the right notation is unknown, don't guess more than twice: make the thing once in Tableau, save it locally, read the file. Ask the user before that save.
+3. **Something is wrong** → look at the XML (with `read_xml` if the server's tools are available, else by reading the file as before) and find out which setting Tableau ignores or rejects. If the right notation is unknown, don't guess more than twice: make the thing once in Tableau, save it locally, read the file. Ask the user before that save.
 4. **Tidy up:** `status` says `not running`, then `app_release`.
 
 ## 5. Issues

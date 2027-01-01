@@ -40,6 +40,7 @@ Users ask in Tableau's words, and XML names can mislead: a set is stored as `gro
 |---|---|
 | `list` | show many |
 | `describe` | show one in detail, or an overview |
+| `read` | show what is in the file |
 | `create` | a new workbook, worksheet or dashboard |
 | `add` | anything new inside them |
 | `modify` | every change, including renaming |

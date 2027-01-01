@@ -6,11 +6,12 @@ An MCP server (stdio). Design and improve Tableau dashboards in local workbook f
 person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
 [Scope](../scope.md).
 
-The server has 66 tools, plus `query_extract` with `--allow-sql-queries`. All of them live in
+The server has 67 tools, plus `query_extract` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses; for example, `tools/worksheet_shelves.py` holds `modify_shelves` and
 `tools/dashboard_items.py` and `tools/dashboard_item_modify.py` add, remove and
-change one dashboard item. `src/tableau_local_mcp/server.py` holds the registration import and
+change one dashboard item, and `tools/read_xml.py` shows one part of the workbook XML with its
+secrets hidden. `src/tableau_local_mcp/server.py` holds the registration import and
 `main()`, which also registers `query_extract` when the flag is set.
 
 `__main__.py` dispatches: a first argument named in `_COMMANDS` (command name → module path)
@@ -45,7 +46,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_.fcp.WorkbookFingerprinting.<true|false>...`. Other `_.fcp.*` names stay; names only, never
   the ID values
 - `fingerprint_command.py`: the command `tableau-local-mcp fingerprint check|strip <files>`
-- `twb_writer.py`: write a workbook tree in Tableau's XML style and check the content is unchanged
+- `twb_writer.py`: write a workbook tree in Tableau's XML style and check the content is
+  unchanged; `numbered_text` returns the written lines with each element's first and last line
 - `csv_workbook.py`: read a CSV file (separator, encoding, header, column types, typed cells
   with nulls) and build the tree, with its extract XML, and the package bytes of a new
   workbook from it. Headers become Tableau's inner names (`_inner_name`); a header that
@@ -562,6 +564,11 @@ the free text of the docstring.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Connection attributes reach a reply only through the allow list of `datasource_info.py`; user
   names, passwords, tokens and connect strings never do.
+- `read_xml` hides values in a copy of the tree before it shows anything: on a `connection`
+  element every attribute outside the allow list `_CONNECTION_ATTRS` (`datasource_info.py`); the
+  allowed ones, `repository-location` attributes and `named-connection` captions as
+  `_shown_value` shows them; the `value` of `customization` and of an extension `setting`; and
+  the root's fingerprint attributes. Names are compared without the `_.fcp.…` prefix.
 - Only `save_workbook` changes a user's workbook on disk; `create_workbook` writes a
   new one and never replaces a file. The exception is the command `fingerprint strip`, which
   replaces a file with the same file without its fingerprint. On a file that a running server

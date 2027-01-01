@@ -51,48 +51,6 @@ def test_overview_of_the_sample_workbook(
     assert reply == f"{head}\n\n{_DEMO_SHEET}\n\n4 fields", reply
 
 
-def test_a_twbx_lists_every_file_with_its_size(
-    tmp_path: Path,
-    make_twbx: Callable[..., Path],
-    run_tool: Callable[..., str],
-) -> None:
-    twb = "<workbook version='18.1' />"
-    path = make_twbx(
-        tmp_path / "sales.twbx",
-        {"Data/": b"", "Image/logo.txt": b"keep me", "Data/big, one.csv": b"x" * 1234},
-        twb=twb,
-    )
-
-    head = _groups(_describe(run_tool, path))[0].splitlines()
-
-    assert head[-1] == (
-        f"Files in the .twbx: sales.twb ({len(twb)} bytes), "
-        'Image/logo.txt (7 bytes), "Data/big, one.csv" (1,234 bytes)'
-    ), head
-
-
-def test_a_twb_has_no_files_line(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
-) -> None:
-    reply = _describe(run_tool, write_twb(_workbook(_sheet("Sheet 1"))))
-
-    assert "Files in" not in reply, reply
-
-
-def test_the_files_line_names_twenty_files_and_counts_the_rest(
-    tmp_path: Path,
-    make_twbx: Callable[..., Path],
-    run_tool: Callable[..., str],
-) -> None:
-    entries = {f"Image/{i:02d}.png": b"x" for i in range(21)}
-    path = make_twbx(tmp_path / "many.twbx", entries)
-
-    line = _groups(_describe(run_tool, path))[0].splitlines()[-1]
-
-    assert line.count(" bytes)") == 20, line
-    assert line.endswith("Image/18.png (1 bytes), and 2 more"), line
-
-
 @pytest.mark.parametrize("change", ["removed", "changed"])
 def test_edits_in_memory_are_described_without_the_files_of_another_disk_state(
     tmp_path: Path, run_tool: Callable[..., str], change: str

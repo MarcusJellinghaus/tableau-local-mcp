@@ -6,7 +6,7 @@ doubt); of an absolute path only the file name.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from lxml import etree
 
@@ -15,6 +15,15 @@ _ABSOLUTE = re.compile(r"[A-Za-z]:|[/\\]")
 # The only list of connection attributes that may hold a path.
 _PATH_ATTRS = frozenset({"server", "dbname", "filename"})
 _HIDDEN_ATTRS = frozenset({"username"})
+# The only connection attributes a reply may show, in the order of ConnectionInfo's fields
+_CONNECTION_ATTRS = (
+    "class",
+    "filename",
+    "server",
+    "port",
+    "dbname",
+    "server-ds-friendly-name",
+)
 # A secret or user key followed by "=": hides the whole value. A secret key also counts
 # at the end of a longer key ("ClientSecret", "AccessToken"); the short user keys and
 # "sig" only as a whole key, so "design=2.csv" and "guid=1.csv" stay shown.
@@ -176,14 +185,9 @@ def _read_datasource(ds: etree._Element) -> DatasourceInfo:
     repo = ds.find("repository-location")
     site = _shown_value("site", repo.get("site", "")) if repo is not None else ""
     connections = tuple(
-        ConnectionInfo(
-            _shown_attr(conn, "class"),
-            _shown_attr(conn, "filename"),
-            _shown_attr(conn, "server"),
-            _shown_attr(conn, "port"),
-            _shown_attr(conn, "dbname"),
-            _shown_attr(conn, "server-ds-friendly-name"),
-            site,
+        replace(
+            ConnectionInfo(*(_shown_attr(conn, attr) for attr in _CONNECTION_ATTRS)),
+            site=site,
         )
         for conn in _real_connections(ds)
     )

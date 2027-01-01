@@ -619,6 +619,17 @@
         "HyperQueryInput.sql": "SQL query to execute against the Hyper file. Must be one SELECT or WITH query; refused if it contains the word 'external' or a Unicode escape (U& followed by a quote). Use double-quoted identifiers for table/column names. Example: SELECT \"Category\", SUM(\"Sales\") FROM \"Extract\".\"Extract\" GROUP BY \"Category\" ORDER BY SUM(\"Sales\") DESC"
       }
     },
+    "read_xml": {
+      "description": "Show the XML of one part of a .twb or .twbx, written in Tableau's style.\n\nUse it only if the other tools don't show what is needed. Name exactly one of\nworksheet_name, dashboard_name, data_source_name or part. Secrets are hidden. A\nlong result is cut; first_line continues it.",
+      "parameters": {
+        "ReadXmlInput.dashboard_name": "Dashboard or story to show",
+        "ReadXmlInput.data_source_name": "Datasource caption or name, or Parameters",
+        "ReadXmlInput.file_path": "Workbook path, relative to the project folder",
+        "ReadXmlInput.first_line": "Line to continue a cut reply from",
+        "ReadXmlInput.part": "Top-level element by XML name, e.g. windows",
+        "ReadXmlInput.worksheet_name": "Worksheet to show"
+      }
+    },
     "remove_action": {
       "description": "Remove one of the workbook's actions by its name, ignoring case.\n\nCovers filter, highlight, URL, go-to-sheet, change-parameter and change-set-values\nactions. When several share the name, the first one is removed. Actions of a\ndatasource are not touched.",
       "parameters": {

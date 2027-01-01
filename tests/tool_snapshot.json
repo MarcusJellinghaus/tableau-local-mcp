@@ -3056,6 +3056,56 @@
       "type": "object"
     }
   },
+  "read_xml": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "inputSchema": {
+      "$defs": {
+        "ReadXmlInput": {
+          "additionalProperties": false,
+          "properties": {
+            "dashboard_name": {
+              "type": "string"
+            },
+            "data_source_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "first_line": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "part": {
+              "type": "string"
+            },
+            "worksheet_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_path"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ReadXmlInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
   "remove_action": {
     "annotations": {
       "destructiveHint": true,

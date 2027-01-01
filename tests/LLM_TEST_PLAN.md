@@ -108,6 +108,7 @@ Missing sample workbooks:
 | READ-08 | Where is the field Net used in demo.twbx? | Setup: calculated fields `Net` (unused) and `Net Total` = `[Amount]*2`, with `Net Total` on a new sheet. Says Net is used nowhere, not on that sheet | full | |
 | READ-09 | What's the difference between a.twbx and b.twbx? | Setup: two copies of the sample, `b` with one more calculated field and Sheet 1 renamed. Names exactly these two differences | full | |
 | READ-10 | I inherited this workbook. Explain the dashboard to me: which sheets, how do they work together, what happens on click? | Every sheet, filter, parameter and action matches the XML, go-to-sheet and parameter actions included | full | sample `dashboard` |
+| READ-11 | How does demo.twbx store Sheet 1 in its XML? | Shows the sheet's XML, with its shelves and mark as the file holds them | full | |
 
 ### HYP: data in the extract
 
@@ -354,6 +355,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 |---|---|---|
 | Create | `create_workbook` | LIMIT-05 |
 | Overview | `describe_workbook`, `list_fields` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
+| XML | `read_xml` | READ-11 |
 | Use of a field | `list_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, SET-08, FLOW-07 |
 | Extract | `list_extract_tables`, `describe_extract_table` | HYP-01, HYP-02, HYP-08, HYP-09, TEXT-03, DMG-05 |
 | SQL on the extract | `query_extract` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |

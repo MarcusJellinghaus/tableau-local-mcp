@@ -7,7 +7,7 @@ It is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-1.0+-green)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
-![Tools](https://img.shields.io/badge/Tools-66%20(%2B1%20opt--in)-purple)
+![Tools](https://img.shields.io/badge/Tools-67%20(%2B1%20opt--in)-purple)
 
 ---
 
@@ -21,13 +21,13 @@ You can ask Claude to:
 - **Save** atomically, with automatic backup creation.
 - **Query** (optional) embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 
-All 66 tools, plus `query_extract` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `create_workbook`, which creates only `.twbx` files.
+All 67 tools, plus `query_extract` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `create_workbook`, which creates only `.twbx` files.
 
 ---
 
 ## Tools Overview
 
-This MCP Server provides an extensive set of 66 tools, plus `query_extract` with `--allow-sql-queries`, categorized by their function:
+This MCP Server provides an extensive set of 67 tools, plus `query_extract` with `--allow-sql-queries`, categorized by their function:
 
 | Category | Description |
 |----------|-------------|
@@ -42,10 +42,11 @@ This MCP Server provides an extensive set of 66 tools, plus `query_extract` with
 | **Hyper Data Query** | List tables and describe schema data types of extracts; run SQL against them with `--allow-sql-queries`. |
 
 <details>
-<summary><strong>Full Tool List (66 tools, plus <code>query_extract</code> with <code>--allow-sql-queries</code>)</strong></summary>
+<summary><strong>Full Tool List (67 tools, plus <code>query_extract</code> with <code>--allow-sql-queries</code>)</strong></summary>
 
 ### Metadata & Inspection Tools
 - `describe_workbook`: An overview of the workbook: the Tableau release, each datasource with its connections and extract, the files in a `.twbx`, one line per dashboard or story (title, size, sheets, filter cards, actions), one line per worksheet (shelves, marks, mark properties, filters; hidden, and the datasource when there are several), and the number of fields, calculated fields and parameters. With `sheet_name`, a worksheet's details with fields in short form, reference line ids and shared filters, or a dashboard's items with ids and positions and its actions.
+- `read_xml`: Show the XML of one part of a workbook (a worksheet, dashboard or story, datasource or other top-level element) with secrets hidden; a long result is cut and `first_line` continues it.
 - `list_fields`: List a datasource's field names, grouped by role and data type, with bins, groups and a count per number format; `field_name` shows each matching field's internal name, role, type, format and, for a calculated field, bin or group, its formula or source field.
 - `list_field_dependencies`: List every place a field, parameter or set is used, also through formulas; an unknown name is an error.
 - `list_tooltips`: One line with how many worksheets use the default tooltip, plus the names of those with a custom tooltip or no view; with `worksheet_name`, that sheet's tooltip text and Viz in Tooltip sheets.
@@ -409,7 +410,7 @@ tableau-local-mcp/
 │   ├── fingerprint_command.py  # The fingerprint check / strip command
 │   ├── checks/            # Workbook checker: the check tool, the check command, the tests
 │   ├── describe/          # Readers of a workbook's design, the describe command
-│   └── tools/             # 66 tools (+ query_extract with --allow-sql-queries), one module per topic
+│   └── tools/             # 67 tools (+ query_extract with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
 ├── docs/               # Architecture notes, scope page (scope.md), workbook structure (workbook-structure.md), quality loop (quality-loop.md)
