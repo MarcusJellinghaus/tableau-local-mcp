@@ -30,6 +30,10 @@
   - other tags: `<activation type='on-select|on-hover'/>` without `auto-clear`; **no**
     `<activation>` for `menu`.
 - Manifest: `_add_manifest_entry(root, "NavigationAction")`.
+- Client-facing text of `add_action`: the docstring's list of action types and the
+  `action_type` field description name `go-to-sheet`. The docstring rule "Every source and
+  target must be a worksheet on the dashboard" is limited to what it still holds for: a
+  go-to-sheet target is any worksheet, dashboard or story except the source dashboard.
 - `_check_unused_inputs`: go-to-sheet needs `target_sheet_name` and refuses
   `target_worksheets`, `field_mappings`, `url`, `highlight_fields`; other types refuse
   `target_sheet_name`.

@@ -31,6 +31,9 @@
   `field_uses._measure_values`, `field_reading._chains`, `_new_action(...,
   tag="edit-parameter-action")`, `_add_source`, `_add_params`.
 - Manifest: `ParameterAction`, `ParameterActionClearSelection`.
+- Client-facing text of `add_action`: the docstring's list of action types and the
+  `action_type` field description name `change-parameter`. The docstring rule on sources and
+  targets stays true: this type has sources on the dashboard and no target sheet.
 - Sets are refused, as `_mapping_pairs` does.
 - `action_describe`: add detail `Aggregation <word>` from `agg-type`, in the tool's words
   (`attr`→`none`, `average`→`avg`, `count-d`→`countd`). Docstring: `source-field` and
