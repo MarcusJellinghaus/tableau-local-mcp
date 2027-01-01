@@ -25,6 +25,10 @@ No new function. In `add_mark_property` the flag `replaced: bool` becomes
 - Single-field shelves: when the shelf holds exactly `[ref]`, leave the element where it is.
   Removing and appending it would reorder the encodings and count as a change.
 - `old_refs` still goes to `_drop_legends`.
+- Label: when the pane already shows mark labels (a `mark-labels-show` format with value
+  `true` in its mark style rule), don't call `_set_mark_labels(pane, True)`. It removes that
+  format and appends it again at the end of the rule, which changes the tree when another
+  format follows it.
 - `No change` uses the message Detail and Tooltip have; nothing is stored. A call that still
   changes something (mark labels turned on) is stored and says `Added`.
 - Update the docstring and the `add_mark_property` line of `README.md`. Regenerate the reply
@@ -36,7 +40,8 @@ No new function. In `add_mark_property` the flag `replaced: bool` becomes
 if single-field shelf and columns on it == [ref]: present = True
 else (single-field): remove all; olds = removed columns other than ref and ""
 if not present: add element
-... labels, legends, dependencies as before
+if label and mark labels not shown yet: turn them on
+... legends, dependencies as before
 if _tree_hash(tree) == before: return "No change: …"
 head = "Replaced <prop> <olds> with <new> …" if olds else "Added <prop> <new> …"
 ```
@@ -53,6 +58,8 @@ head = "Replaced <prop> <olds> with <new> …" if olds else "Added <prop> <new> 
 - The same field again on a single-field shelf: `No change`, workbook unchanged, legend card
   and zone kept.
 - The same label with mark labels off: labels turned on and stored.
+- The same label again, with another `<format>` following `mark-labels-show` in the mark
+  style rule: `No change`, workbook unchanged.
 - Update the existing expected `Replaced …` replies of `add_mark_property`. Replies of other
   tools stay.
 
