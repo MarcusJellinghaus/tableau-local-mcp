@@ -15,11 +15,19 @@
 
 - `filter_sharing.py`: `_existing_filter(sheets, info) -> tuple[Element, Element]` — the
   worksheet and `<filter>` to copy.
-- `filters_worksheet.py`: with `shared_worksheet_names`, no `values` and mode not `all`, use
+- `filters_worksheet.py`: with `shared_worksheet_names`, no `values` and mode `include`, use
   it instead of building a filter. Docstring and `values` description say so.
 
 ## HOW
 
+- The join's checks, placement and reply sentences live in `filter_sharing.py`, as in step 3.
+  `tools/filters_worksheet.py` must stay ≤600 lines.
+- `mode='exclude'` without `values` is refused as an unused input (the copied filter decides
+  include or exclude); it never joins.
+- Before placing, resolve `info` again from the template's `column` (`_resolve_sheet_field`)
+  and pass that to `_share_filter`, not the `info` of the input, so each target sheet gets
+  dependencies and card cleanup for the template's column instance. Refuse when the resolved
+  `qualified_ref` differs from the template's `column` (e.g. a legacy ref).
 - Find filters with `field_lookup._same_field(info["qualified_ref"],
   legacy_ref=_legacy_ref(info))` over all named sheets.
 - Number: the template's own `filter-group`, else `_next_filter_group`.
@@ -49,6 +57,10 @@ weren't named have the number too, `Shared by 'A', 'B', 'C'.` (`_shared_sheets`)
 - `tests/tools/test_shared_filter_join.py`: join an unshared filter (new number); add a sheet
   later to a shared one (number kept, unnamed members stay); identical unshared filters on two
   sheets join; refused: none, different content, two group numbers, quantitative, relative
-  date, Top N, condition, sheet of another data source — workbook unchanged.
+  date, Top N, condition, sheet of another data source, `mode='exclude'` without `values` —
+  workbook unchanged.
+- Same file, template whose column differs from the input's: by suffix, every target sheet
+  gets the template's column, its column instance and no card cleanup for another instance;
+  a legacy ref is refused, workbook unchanged.
 - `tests/schema_cases/cases_filters.py`, `reply_cases_filters.py` + snapshots.
 - Slow or integration tests: none.

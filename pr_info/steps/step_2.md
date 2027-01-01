@@ -46,7 +46,9 @@ per source sheet: refs on rows, cols, pane encodings + _measure_values
     keep those whose column-instance (or direct name) is info's column
     if info["explicit"]: keep only info["qualified_ref"]
 refuse, naming sheets: any sheet with none; not exactly one ref common to all
-refuse date part; agg = given word, else from the instance's derivation
+refuse date part
+refuse a given aggregation other than none on an aggregated calculated field
+agg = given word, else from the instance's derivation
 check result kind of (agg, column datatype) against the parameter's datatype
 ```
 
@@ -70,7 +72,8 @@ check result kind of (agg, column datatype) against the parameter's datatype
 - `tests/tools/test_action_parameter.py`: create, list, remove; aggregation left out and
   given; Measure Values source; every refusal (unknown parameter or field, set, date part,
   field missing on one sheet or only in a filter, differing forms, type mismatch incl. text
-  field into number parameter without count, each unused/missing input) leaves the workbook
+  field into number parameter without count, `sum` on an aggregated calculated field with a
+  number parameter, each unused/missing input) leaves the workbook
   unchanged; field rename keeps the action valid; `remove_parameter` and removing a used
   calculated field are refused.
 - `tests/schema_cases/cases_dashboards.py`, `reply_cases_dashboards.py` + snapshots.

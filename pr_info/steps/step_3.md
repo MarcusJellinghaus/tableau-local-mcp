@@ -27,6 +27,9 @@
 
 ## HOW
 
+- The shared checks (all refusals below), the placement and the reply sentences live in
+  `filter_sharing.py`; the tool module only calls them. `tools/filters_worksheet.py` must stay
+  ≤600 lines.
 - `add_worksheet_filter` and `add_relative_date_filter` both call `_replace_filter`
   (behaviour unchanged for one sheet).
 - `add_worksheet_filter` finds every named sheet with `_worksheet_named`.
@@ -40,12 +43,18 @@
 ## ALGORITHM
 
 ```
-sheets = unique([worksheet_name, *shared_worksheet_names]); check datasources
+first = _worksheet_named(root, worksheet_name)
+sheets = unique elements([first, *(_worksheet_named(root, n) for n in shared_worksheet_names)])
+refuse fewer than two; check datasources
 template = _categorical_filter(...); group = _next_filter_group(root)
 for ws in sheets: copy template, set filter-group, _replace_filter
-note = _sharing_note(root, worksheet_name, all removed, replaced=True)
-cards = _sheets_with_card(root, other sheets, column)
+note = _sharing_note(root, first.get("name"), all removed, replaced=True)
+cards = _sheets_with_card(root, names of sheets after first, column)
 ```
+
+Duplicates are dropped by resolved worksheet, not by input text, so `A` plus `a` is one
+sheet. `_sharing_note`, the card lookup and the reply use the worksheets' real names, so the
+note never names the edited sheet.
 
 ## DATA
 
@@ -59,7 +68,9 @@ and the removed board cards and repairs as today.
 - `tests/tools/test_shared_filter_add.py`: two and three sheets; one already filtered on the
   field; mode `all` (box only on the first sheet); a second shared filter gets another number,
   also above one in `shared-views` or a story; old group partly named → note; existing cards
-  named; each refusal leaves the workbook unchanged; names match in any case; replacing or
+  named; each refusal leaves the workbook unchanged; names match in any case; `A` plus `a`
+  is refused as fewer than two sheets; `worksheet_name` in another case, on a sheet of an old
+  group, is never named by the note; replacing or
   removing one sheet's filter afterwards still gives the sharing note; `duplicate_worksheet`
   keeps the number.
 - `tests/test_filter_groups.py`: `_next_filter_group` (none, several, set `ui-builder`
