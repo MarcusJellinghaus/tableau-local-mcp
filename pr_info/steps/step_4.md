@@ -62,5 +62,8 @@ Reply notes, kept apart so that a typo is visible:
 last member moved away (clean-up and a refusal); already-empty label stays; number, date and
 `%null%` members; group with `default` (move to Other, move out of Other, no second Other);
 rename plus move into the new name; each contradiction; second identical call unchanged.
+A move and a removal on a group used on a sheet, as colour and in a filter: the sheet keeps
+its uses, and the `<column>` copies in `<datasource-dependencies>` get the new members
+(also the copies of a changed nested group).
 Schema and reply cases; snapshots.
 Slow or integration tests: none.
