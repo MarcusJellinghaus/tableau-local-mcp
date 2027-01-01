@@ -214,7 +214,10 @@ def _all_but_nothing(except_filter: etree._Element) -> None:
 
 
 def _remove_member(place: _Place, label: str) -> None:
-    """Take a member out of a filter or set, with the unions it leaves empty.
+    """Take a member out of a filter or set, with the tuples and unions it empties.
+
+    A ``crossjoin`` is one combination of values, so it goes as a whole when one of
+    its parts has no value left.
 
     Raises:
         ToolFailure: If the filter would show nothing or the set would be empty.
@@ -225,7 +228,9 @@ def _remove_member(place: _Place, label: str) -> None:
         if parent is None or parent.tag != "groupfilter":
             break
         function = parent.get("function")
-        if function == "union":
+        if function == "crossjoin":
+            node = parent
+        elif function == "union":
             parent.remove(node)
             if len(parent):
                 return
@@ -315,7 +320,7 @@ def _follow_labels(
     ds: etree._Element,
     col: etree._Element,
     labels: dict[str, str | None],
-) -> list[str]:
+) -> tuple[list[str], list[tuple[str, list[str]]]]:
     """Rename or clean up the places that name labels of a group, and sync its copies.
 
     The group's own bins are already changed. A nested group that loses a label with
@@ -328,7 +333,8 @@ def _follow_labels(
         labels: Old label -> new label, or None for a removed one.
 
     Returns:
-        The owners of the places a removed label was cleaned out of, each once.
+        The owners of the places a removed label was cleaned out of, each once, and
+        (caption, emptied labels) for each nested group that lost labels.
 
     Raises:
         ToolFailure: If a range ends at a changed label, a filter would show nothing
@@ -365,11 +371,16 @@ def _follow_labels(
             _drop_bucket(place.elem)
         else:
             _remove_member(place, label)
+    lost: list[tuple[str, list[str]]] = []
     for nested, gone_labels in emptied.items():
-        cleaned += _follow_labels(root, ds, nested, gone_labels)
+        name = nested.get("caption") or nested.get("name", "").strip("[]")
+        lost.append((name, list(gone_labels)))
+        owners, deeper = _follow_labels(root, ds, nested, gone_labels)
+        cleaned += owners
+        lost += deeper
     for group in dict.fromkeys((col, *changed)):
         _sync_copies(root, ds, group)
-    return list(dict.fromkeys(cleaned))
+    return list(dict.fromkeys(cleaned)), lost
 
 
 def _formulas_naming(

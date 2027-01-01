@@ -76,6 +76,10 @@ def test_remove_cleans_up_every_place_and_cascades(
     assert reply.startswith("Changed group 'Devices'. Cleaned up 'Gadgets' in: ")
     for owner in ("set 'S'", "sheet 'Sheet 1'", "data source 'Sales'", "group 'Size'"):
         assert owner in reply
+    assert reply.endswith(
+        "Removed empty group(s) of 'Sector': Tech. "
+        "Removed empty group(s) of 'Size': Big."
+    )
     assert list(_bins(path, "Devices")) == ["Toys"]
     assert _members(path, ".//worksheet//filter") == ["Toys"]
     assert _members(path, ".//datasource/filter") == ["Toys"]
@@ -452,7 +456,10 @@ def test_a_move_to_other_takes_the_member_out(
 
     reply = _change(run_tool, path, move_members={"Other": ["Gizmo", "Doohickey"]})
 
-    assert reply == "Changed group 'Devices'. Moved from Gadgets: Gizmo."
+    assert reply == (
+        "Changed group 'Devices'. Moved from Gadgets: Gizmo. "
+        "In no group, nothing changed (shown under Other): Doohickey."
+    )
     assert _bins(path, "Devices") == {"Gadgets": ["Widget"], "Toys": ["Kite"]}
     _assert_copies_equal(path, "Devices")
     _assert_valid(path, schema_errors)

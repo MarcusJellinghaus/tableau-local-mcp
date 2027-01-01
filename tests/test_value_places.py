@@ -63,7 +63,7 @@ def test_every_place_is_rewritten() -> None:
     root, ds, col = _workbook()
     before = [p for p in _value_places(root, ds, col) if p.value() == "Gadgets"]
 
-    assert _follow_labels(root, ds, col, {"Gadgets": "Gear"}) == []
+    assert _follow_labels(root, ds, col, {"Gadgets": "Gear"}) == ([], [])
 
     assert [p.value() for p in before] == ["Gear"] * len(before)
     assert "Gadgets" not in [p.value() for p in _value_places(root, ds, col)]
@@ -85,7 +85,9 @@ def test_story_points_and_other_fields_stay() -> None:
 def test_a_removed_label_is_cleaned_up() -> None:
     root, ds, col = _workbook()
 
-    cleaned = _follow_labels(root, ds, col, {"Gadgets": None})
+    cleaned, nested = _follow_labels(root, ds, col, {"Gadgets": None})
+
+    assert nested == [("Sector", ["Tech"]), ("Size", ["Big"])]
 
     assert set(cleaned) == {
         "set 'S'",

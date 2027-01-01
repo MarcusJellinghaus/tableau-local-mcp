@@ -364,12 +364,15 @@ def _change_members(
     other = _member_value(default) if default is not None else None
     moved: dict[str, list[str]] = {}
     added: list[str] = []
+    unchanged: list[str] = []
     for target, members in moves.items():
         for member in members:
             held = _labels_of(calc, member)
             for label in _take_out(calc, member, keep=target):
                 moved.setdefault(label, []).append(member)
-            if target != other and target not in held:
+            if target == other and not held:
+                unchanged.append(member)
+            elif target != other and target not in held:
                 _put_in(calc, target, member, datatype)
                 if not held:
                     added.append(member)
@@ -385,6 +388,11 @@ def _change_members(
     if added:
         shown = f" (shown under {other})" if other is not None else ""
         notes.append(f"Added, was in no group{shown}: {', '.join(added)}.")
+    if unchanged:
+        notes.append(
+            f"In no group, nothing changed (shown under {other}): "
+            f"{', '.join(unchanged)}."
+        )
     notes += _notes("Removed from", removed)
     if nowhere:
         notes.append(f"In no group: {', '.join(nowhere)}.")
@@ -505,7 +513,7 @@ async def modify_group(params: ModifyGroupInput) -> str:
     if emptied:
         notes.append(f"Removed empty group(s): {', '.join(emptied)}.")
     root = tree.getroot()
-    cleaned = _follow_labels(root, ds, col, labels)
+    cleaned, nested = _follow_labels(root, ds, col, labels)
     formulas = _formulas_naming(root, ds, col, list(labels))
 
     _store_workbook(params.file_path, tree)
@@ -515,6 +523,10 @@ async def modify_group(params: ModifyGroupInput) -> str:
         f"Changed group '{caption}'.",
         *notes,
         f"Cleaned up {removed} in: {', '.join(cleaned)}." if cleaned else "",
+        *(
+            f"Removed empty group(s) of '{name}': {', '.join(gone)}."
+            for name, gone in nested
+        ),
         f"Formulas that still name {changed}: {', '.join(formulas)}."
         if formulas
         else "",
