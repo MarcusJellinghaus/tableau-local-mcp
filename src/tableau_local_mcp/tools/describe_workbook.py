@@ -10,6 +10,7 @@ from pydantic import ConfigDict, Field
 from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import _dashboard_sheets, _workbook_actions
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.dashboard_fits import _dashboard_fits, _fit_word
 from tableau_local_mcp.dashboard_layout_xml import (
     _format_zone_block,
     _read_dashboard,
@@ -45,7 +46,7 @@ from tableau_local_mcp.worksheet_view import (
     _overview_line,
     _short_ref,
 )
-from tableau_local_mcp.worksheet_xml import _is_hidden
+from tableau_local_mcp.worksheet_xml import _find_worksheet_window, _is_hidden
 from tableau_local_mcp.xml_helpers import _ds_label, _field_caption
 from tableau_local_mcp.xml_order import _zone_kind
 
@@ -426,10 +427,14 @@ def _details(
         lines += _settings_lines(root, ws, info)
         if shared := _shared_line(root, ws):
             lines.append(shared)
+        window = _find_worksheet_window(root, ws.get("name", ""))
+        if window is not None and (fit := _fit_word(window.find("viewpoint"))):
+            lines.append(f"fit in its own tab: {fit}")
         blocks.append("\n".join(lines))
     descs = [_describe_action(root, a) for a in _workbook_actions(root)]
     for db in dashboards:
-        block = _format_zone_block(_read_dashboard(root, db))
+        fits = _dashboard_fits(root, db.get("name", ""))
+        block = _format_zone_block(_read_dashboard(root, db), fits)
         phrases = _board_actions(root, db, descs)
         if phrases:
             block += "\nactions:\n" + "\n".join(f"  {p}" for p in phrases)
@@ -463,10 +468,10 @@ async def describe_workbook(params: DescribeWorkbookInput) -> str:
     fields, calculated fields and parameters. With sheet_name: a worksheet's details,
     fields in short form (``sum:Amount:qk``) that other tools take, manual sort
     orders, reference line ids and labels, axis titles and fixed ranges, legends,
-    compute using, shared filters; a dashboard's items as ``id kind name x,y w×h``
-    (the ids work in modify_dashboard_item and remove_dashboard_item) and its actions.
-    A worksheet and a dashboard of one name are both shown. Secrets of connections
-    are never shown.
+    compute using, shared filters, the fit of its own tab; a dashboard's items as
+    ``id kind name x,y w×h`` (the ids work in modify_dashboard_item and
+    remove_dashboard_item), each sheet's fit there, and its actions. A worksheet and a
+    dashboard of one name are both shown. Secrets of connections are never shown.
 
     Returns:
         The overview lines, or the details of the named sheets.

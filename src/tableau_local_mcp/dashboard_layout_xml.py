@@ -1,6 +1,7 @@
 """Zone reader and formatter: the zone lines of the dashboard and analysis tools."""
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from lxml import etree
@@ -232,8 +233,13 @@ def _zone_line(zone: Zone) -> str:
     return "  " * zone.depth + " ".join(part for part in parts if part)
 
 
-def _format_zone_block(layout: DashboardLayout) -> str:
+def _format_zone_block(
+    layout: DashboardLayout, fits: Mapping[str, str] | None = None
+) -> str:
     """Format a header plus one line per zone: id kind name x,y w×h, nested by two spaces.
+
+    ``fits`` maps a sheet to its fit on this dashboard, which ends the line of the
+    sheet's worksheet zone.
 
     Returns:
         The lines joined with newlines, no trailing newline; the header alone for
@@ -248,4 +254,8 @@ def _format_zone_block(layout: DashboardLayout) -> str:
         f"{_dashboard_label(layout)} {layout.size}{notes},"
         f" items id kind name x,y w×h ({unit}):"
     )
-    return "\n".join([header, *(_zone_line(zone) for zone in layout.zones)])
+    lines = [header]
+    for zone in layout.zones:
+        fit = (fits or {}).get(zone.name) if zone.kind == "worksheet" else None
+        lines.append(f"{_zone_line(zone)} {fit}" if fit else _zone_line(zone))
+    return "\n".join(lines)

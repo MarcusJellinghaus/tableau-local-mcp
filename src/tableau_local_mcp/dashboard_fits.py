@@ -8,6 +8,45 @@ helpers: the module imports nothing from the package.
 from lxml import etree
 
 
+def _dashboard_window(root: etree._Element, name: str) -> etree._Element | None:
+    """Return the window of the named dashboard, or None without one."""
+    return next(
+        (
+            w
+            for w in root.findall("./windows/window")
+            if w.get("class") == "dashboard" and w.get("name") == name
+        ),
+        None,
+    )
+
+
+def _fit_word(vp: etree._Element | None) -> str:
+    """Name the fit a viewpoint stores, as the ``fit`` input takes it.
+
+    Returns:
+        The word, or "" without a viewpoint, a zoom or a known zoom type.
+    """
+    zoom = vp.find("zoom") if vp is not None else None
+    zoom_type = zoom.get("type", "") if zoom is not None else ""
+    return zoom_type if zoom_type in _FIT_WORDS else ""
+
+
+def _dashboard_fits(root: etree._Element, dashboard_name: str) -> dict[str, str]:
+    """Read the fits of the sheets on a dashboard.
+
+    Returns:
+        The fit word of each sheet that has one.
+    """
+    window = _dashboard_window(root, dashboard_name)
+    if window is None:
+        return {}
+    return {
+        vp.get("name", ""): word
+        for vp in window.findall("viewpoints/viewpoint")
+        if (word := _fit_word(vp))
+    }
+
+
 def _add_viewpoint(
     root: etree._Element, dashboard_name: str, sheet: str
 ) -> etree._Element | None:
@@ -19,14 +58,7 @@ def _add_viewpoint(
     Returns:
         The sheet's viewpoint, existing or new; None when the dashboard has no window.
     """
-    win = next(
-        (
-            w
-            for w in root.findall("./windows/window")
-            if w.get("class") == "dashboard" and w.get("name") == dashboard_name
-        ),
-        None,
-    )
+    win = _dashboard_window(root, dashboard_name)
     if win is None:
         return None
     vps = win.find("viewpoints")

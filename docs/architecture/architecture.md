@@ -234,7 +234,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_child_boxes`) and moving a zone with its descendants (`_move_zone`)
 - `dashboard_fits.py`: the fits of sheets on a dashboard: a sheet's viewpoint on a dashboard
   (`_add_viewpoint`), its `<zoom>` (`_write_zoom`, also used for worksheet windows) and the
-  fits a layout needs, merged with the sheet's own (`_apply_fits`)
+  fits a layout needs, merged with the sheet's own (`_apply_fits`); reading them (`_fit_word`)
 - `dashboard_build.py`: the layout-tree builder: a nested tree of containers, worksheets,
   filters, legends (a `legend` node with its `mark_property`, zone from
   `legend_xml._legend_attrs`), texts, titles, parameter controls and blanks as a dashboard's zones
