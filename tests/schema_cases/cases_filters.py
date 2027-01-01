@@ -97,7 +97,7 @@ _SHARED_CASES = [
             "field_name": "Region",
             **args,
         },
-        xpath="//worksheets[count(worksheet/table/view/filter[@filter-group='1'])=2]",
+        xpath="//worksheets[count(worksheet/table/view/filter[@filter-group='3'])=2]",
     )
     for name, args in (("values", {"values": ["East"]}), ("all", {"mode": "all"}))
 ] + [
@@ -110,7 +110,7 @@ _SHARED_CASES = [
             "shared_worksheet_names": ["Sheet 1"],
             "field_name": "Region",
         },
-        xpath="//worksheets[count(worksheet/table/view/filter[@filter-group='1'])=2]",
+        xpath="//worksheets[count(worksheet/table/view/filter[@filter-group='3'])=2]",
         setup=(_REGION_FILTER,),
     )
 ]

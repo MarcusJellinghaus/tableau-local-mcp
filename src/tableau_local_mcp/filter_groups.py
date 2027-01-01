@@ -6,6 +6,9 @@ Imports nothing from the package.
 from lxml import etree
 
 _MAX_SHEETS = 10  # sheets the note names before "N more"
+# Tableau doesn't share the filters of group 1: a card changes its own sheet only.
+# Its own workbooks start at 3.
+_FIRST_GROUP = 3
 
 
 def _view_filters(ws: etree._Element) -> list[etree._Element]:
@@ -52,10 +55,11 @@ def _next_filter_group(root: etree._Element) -> int:
     so the new filter joins no existing one.
 
     Returns:
-        1 + the highest ``filter-group`` number, or 1 without any.
+        1 + the highest ``filter-group`` number, at least ``_FIRST_GROUP``.
     """
     numbers = (f.get("filter-group", "") for f in root.iter("filter"))
-    return 1 + max((int(n) for n in numbers if n.isdigit()), default=0)
+    highest = max((int(n) for n in numbers if n.isdigit()), default=0)
+    return max(highest + 1, _FIRST_GROUP)
 
 
 def _sharing_note(

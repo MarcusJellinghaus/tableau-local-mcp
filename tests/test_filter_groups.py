@@ -173,9 +173,10 @@ def test_view_filters_are_those_of_the_view() -> None:
     assert not _view_filters(etree.fromstring("<worksheet name='S' />"))
 
 
-def test_next_number_without_a_group_is_one() -> None:
+def test_next_number_without_a_group_is_three() -> None:
+    """Tableau doesn't share the filters of group 1."""
     root = _workbook(_sheet("Sheet 1", ("[Region]", None)))
-    assert _next_filter_group(root) == 1
+    assert _next_filter_group(root) == 3
 
 
 def test_next_number_is_above_the_highest_of_the_workbook() -> None:
@@ -189,8 +190,8 @@ def test_next_number_is_above_the_highest_of_the_workbook() -> None:
 
 def test_next_number_ignores_the_builder_of_sets() -> None:
     root = _workbook(
-        _sheet("Sheet 1", ("[Region]", "1")),
+        _sheet("Sheet 1", ("[Region]", "4")),
         extra="<datasources><datasource><group xmlns:user='u'"
         " user:ui-builder='filter-group' filter-group='9'/></datasource></datasources>",
     )
-    assert _next_filter_group(root) == 2
+    assert _next_filter_group(root) == 5

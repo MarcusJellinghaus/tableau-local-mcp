@@ -152,7 +152,7 @@ cols: [Month, cut to month]
 | Filter | Applies to | Where |
 |---|---|---|
 | Worksheet filter | one worksheet | `filter` in the worksheet |
-| Shared filter | several worksheets | a `filter` in each worksheet, with the same `filter-group` number |
+| Shared filter | several worksheets | a `filter` in each worksheet, with the same `filter-group` number (3 or higher; Tableau doesn't share number 1) |
 | Data source filter | everything that uses the data source | `filter` in the data source |
 | Filter action | the target sheets, after a click or hover | `actions` |
 

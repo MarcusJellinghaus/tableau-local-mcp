@@ -142,7 +142,7 @@ def test_join_an_unshared_filter(
     )
     [first] = _filters(path, "Sheet 1")
     [second] = _filters(path, "Sheet 2")
-    assert first.get("filter-group") == "1"
+    assert first.get("filter-group") == "3"
     assert etree.tostring(first).strip() == etree.tostring(second).strip()
     assert _members(path, "Sheet 2") == ['"East"', '"West"']
     assert schema_errors(path) == []
@@ -164,7 +164,7 @@ def test_add_a_sheet_later_to_a_shared_filter(
         " Copied from 'Sheet 1'. Shared by 'Sheet 1', 'Sheet 2', 'Sheet 3'."
     )
     for sheet in ("Sheet 1", "Sheet 2", "Sheet 3"):
-        assert _groups(path, sheet) == ["1"], sheet
+        assert _groups(path, sheet) == ["3"], sheet
         assert _members(path, sheet) == ['"East"'], sheet
     assert schema_errors(path) == []
 
@@ -184,7 +184,7 @@ def test_identical_unshared_filters_join(
         "Shared filter none:Region:nk: replaced on 'Sheet 1', 'Sheet 2'."
         " Copied from 'Sheet 1'."
     )
-    assert _groups(path, "Sheet 1") == _groups(path, "Sheet 2") == ["1"]
+    assert _groups(path, "Sheet 1") == _groups(path, "Sheet 2") == ["3"]
     assert schema_errors(path) == []
 
 

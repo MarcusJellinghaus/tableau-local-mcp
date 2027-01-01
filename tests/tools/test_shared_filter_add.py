@@ -108,7 +108,7 @@ def test_two_sheets_share_identical_filters(
     assert reply == "Shared filter none:Region:nk: added on 'Sheet 1', 'Sheet 2'."
     [first] = _filters(path, "Sheet 1")
     [second] = _filters(path, "Sheet 2")
-    assert first.get("filter-group") == "1"
+    assert first.get("filter-group") == "3"
     assert etree.tostring(first).strip() == etree.tostring(second).strip()
     assert schema_errors(path) == []
 
@@ -129,7 +129,7 @@ def test_three_sheets_and_one_already_filtered(
         " replaced on 'Sheet 1'."
     )
     for sheet in ("Sheet 1", "Sheet 2", "Sheet 3"):
-        assert _groups(path, sheet) == ["1"], sheet
+        assert _groups(path, sheet) == ["3"], sheet
     assert schema_errors(path) == []
 
 
@@ -142,7 +142,7 @@ def test_mode_all_shows_the_box_only_on_the_first_sheet(
 
     _add(path, run_tool, shared=["Sheet 2"], mode="all")
 
-    assert _groups(path, "Sheet 1") == _groups(path, "Sheet 2") == ["1"]
+    assert _groups(path, "Sheet 1") == _groups(path, "Sheet 2") == ["3"]
     assert (_boxes(path, "Sheet 1"), _boxes(path, "Sheet 2")) == (1, 0)
     assert schema_errors(path) == []
 
@@ -155,8 +155,8 @@ def test_a_second_shared_filter_gets_another_number(
 
     _add(path, run_tool, shared=["Sheet 2"], field_name="Order Date", mode="all")
 
-    assert _groups(path, "Sheet 1") == ["1", "2"]
-    assert _groups(path, "Sheet 2") == ["1", "2"]
+    assert _groups(path, "Sheet 1") == ["3", "4"]
+    assert _groups(path, "Sheet 2") == ["3", "4"]
 
 
 @pytest.mark.parametrize(
@@ -190,8 +190,8 @@ def test_an_old_group_partly_named_keeps_its_other_sheet(
         "Shared filter none:Region:nk: replaced on 'Sheet 1', 'Sheet 2'."
         " No longer shared; the old filter stays on 'Sheet 3'."
     )
-    assert _groups(path, "Sheet 1") == _groups(path, "Sheet 2") == ["2"]
-    assert _groups(path, "Sheet 3") == ["1"]
+    assert _groups(path, "Sheet 1") == _groups(path, "Sheet 2") == ["4"]
+    assert _groups(path, "Sheet 3") == ["3"]
 
 
 def test_existing_filter_box_on_another_sheet_is_named(
@@ -309,4 +309,4 @@ def test_duplicate_worksheet_keeps_the_number(
 
     _third_sheet(path, run_tool)
 
-    assert _groups(path, "Sheet 3") == ["1"]
+    assert _groups(path, "Sheet 3") == ["3"]
