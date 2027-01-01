@@ -201,6 +201,7 @@ def test_a_sheet_and_a_dashboard_of_one_name_are_both_shown(
         "Sheet 2 (datasource Orders)",
         "columns: none:Region:nk",
         "marks: automatic",
+        "dashboards: none",
     ], reply
     assert zones.splitlines()[:2] == [
         "Sheet 2 1200×900, items id kind name x,y w×h (100000 = full width/height):",
@@ -233,8 +234,8 @@ def test_shared_filters_name_the_other_sheets(
     first = _lines(run_tool, path, "Sheet 1")
     second = _lines(run_tool, path, "Sheet 2")
 
-    assert first[-1] == "shared filters: Category with Sheet 2", first
-    assert second[-1] == "shared filters: Category with Sheet 1", second
+    assert "shared filters: Category with Sheet 2" in first, first
+    assert "shared filters: Category with Sheet 1" in second, second
 
 
 def test_unknown_name_fails_and_names_the_sheets(

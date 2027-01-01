@@ -120,6 +120,7 @@ def test_sheet_without_settings_keeps_its_details(
         "rows: none:Region:nk",
         "columns: sum:Amount:qk",
         "marks: Automatic",
+        "dashboards: none",
     ], lines
 
 
@@ -167,9 +168,10 @@ def test_axis_title_and_fixed_range_are_shown(
 
     lines = _lines(run_tool, path)
 
-    assert lines[-2:] == [
+    assert lines[-3:] == [
         'axis sum:Amount:qk: title "Revenue", range 0.0 to 1000.0',
         "axes: title hidden",
+        "dashboards: none",
     ], lines
 
 
