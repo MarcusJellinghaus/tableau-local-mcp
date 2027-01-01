@@ -22,6 +22,7 @@ from llm_test_sheets import (
     PRODUCT_GROUP,
     REGION,
     TARGET_LINE,
+    TEXT_PARAMETER,
     THRESHOLD,
     TOP_PRODUCTS,
     bar_sheet,
@@ -436,6 +437,31 @@ _REGION_ON_COLOR = [
     ),
     ("<encodings>", f"<encodings><color column='{REGION}' />"),
 ]
+# Sheet 1, and below it the bar chart Regions, on the dashboard Overview
+_TWO_CHARTS = [
+    *_REGIONS,
+    *_dashboards(
+        "Overview",
+        height=47000,
+        more_zones=_REGIONS_ZONE,
+        sheets=("Sheet 1", "Regions"),
+    ),
+]
+_two_charts = _with(*_TWO_CHARTS)
+
+
+def _details_dashboard(folder: Path) -> None:
+    """Add a dashboard Details beside Overview with its two charts."""
+    # The digit 5 keeps its ids apart from those of Overview
+    details = _dashboard("Details", 5, 94000, "")
+    window = _dashboard_window("Details", 5, ("Sheet 1",))
+    _edit(
+        folder / "demo.twbx",
+        *_TWO_CHARTS,
+        ("</dashboards>", f"{details}</dashboards>"),
+        ("</windows>", f"{window}</windows>"),
+    )
+
 
 BEFORE: dict[str, Callable[[Path], None]] = {
     "READ-08": _net_total_on_new_sheet,
@@ -489,26 +515,21 @@ BEFORE: dict[str, Callable[[Path], None]] = {
         datasource_filter("Region", ["West", "North", "South"]),
         filters_on_sheet(Region=["West", "North"], Product=["Gadget", "Widget"]),
     ),
+    "FILT-10": _two_charts,
     "DASH-03": _overview,
     "DASH-04": _overview,
     "DASH-05": _with(*_dashboards("Overview", "Old")),
     "DASH-06": _with(*_dashboards("Overview", height=84000, more_zones=_TEXT_ZONE)),
     "DASH-07": _overview_with_filter,
     "DASH-08": _overview_with_filter,
-    "DASH-09": _with(
-        *_REGIONS,
-        *_dashboards(
-            "Overview",
-            height=47000,
-            more_zones=_REGIONS_ZONE,
-            sheets=("Sheet 1", "Regions"),
-        ),
-    ),
+    "DASH-09": _two_charts,
     "DASH-10": _overview,
     "DASH-11": _with(*_dashboards("Overview", actions=_SEARCH_ACTION)),
     "DASH-13": _with(*_REGION_ON_COLOR, *_dashboards("Overview")),
     "DASH-14": _with(*_dashboards("Overview", height=84000, more_zones=_NOTE_ZONE)),
     "DASH-15": _with(*_dashboards("Overview", height=84000, more_zones=_NOTE_ZONE)),
+    "DASH-16": _details_dashboard,
+    "DASH-17": _with(*_TWO_CHARTS, TEXT_PARAMETER),
     "SAVE-04": _plain_twb,
     "SAVE-05": _make_read_only,
     "SAVE-06": _with_fields(_TAX),
