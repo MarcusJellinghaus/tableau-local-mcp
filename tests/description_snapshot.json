@@ -501,12 +501,14 @@
       }
     },
     "modify_group": {
-      "description": "Rename or remove the group labels of a group field.\n\nFilters, sets, colours, sorts, aliases and other groups that name a label follow\na rename and are cleaned up after a removal. Formulas are not rewritten.",
+      "description": "Change the labels and members of a group field; give only the changes.\n\nRenames come first, then removed groups, then moved and removed members. A moved\nmember leaves all other groups; members are not checked against the data. A group\nthat loses its last member is removed. Filters, sets, colours, sorts, aliases and\nother groups that name a label follow a rename and are cleaned up after a\nremoval. Formulas are not rewritten.",
       "parameters": {
         "ModifyGroupInput.data_source_name": "Datasource name (auto-selected if only one)",
         "ModifyGroupInput.field_name": "The group field (e.g., 'Region Groups')",
         "ModifyGroupInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyGroupInput.move_members": "Members to move, {label: [members]}; a missing label is added",
         "ModifyGroupInput.remove_groups": "Group labels to remove; their members show their own value",
+        "ModifyGroupInput.remove_members": "Members to take out of their group",
         "ModifyGroupInput.rename_groups": "Group labels to rename, {old: new}"
       }
     },

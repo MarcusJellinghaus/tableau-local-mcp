@@ -202,6 +202,25 @@ REPLY_CASES_CALCS = [
         absent=("North", "saved"),
     ),
     ReplyCase(
+        "modify_group-moved",
+        groups_bins.modify_group,
+        groups_bins.ModifyGroupInput,
+        {"field_name": "G", "move_members": {"Up": ["North"]}},
+        setup=(
+            (
+                groups_bins.add_group,
+                groups_bins.AddGroupInput,
+                {
+                    "group_name": "G",
+                    "field_name": "Region",
+                    "groups": {"N": ["North", "South"]},
+                },
+            ),
+        ),
+        expect=("Changed group 'G'.", "Moved from N: North."),
+        absent=("South", "saved"),
+    ),
+    ReplyCase(
         "add_set-name",
         sets.add_set,
         sets.AddSetInput,

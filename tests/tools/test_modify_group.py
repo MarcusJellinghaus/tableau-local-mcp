@@ -1,7 +1,8 @@
-"""modify_group: rename and remove the labels of a group, wherever they are named."""
+"""modify_group: change the labels and members of a group.
 
-from collections.abc import Callable
-from pathlib import Path
+A renamed or removed label is followed wherever it is named.
+"""
+
 from typing import Any
 
 import pytest
@@ -9,10 +10,11 @@ from group_samples import (
     CALC,
     COLOURS,
     DEVICES,
-    SECTOR,
     SHARED,
-    SIZE,
     SORT,
+    Errors,
+    Run,
+    Write,
     categorical,
     excluding,
     group_bin,
@@ -21,83 +23,18 @@ from group_samples import (
     member,
     union,
 )
+from group_samples import assert_copies_equal as _assert_copies_equal
+from group_samples import assert_valid as _assert_valid
+from group_samples import bins_of as _bins
+from group_samples import buckets_of as _buckets
+from group_samples import change_group as _change
+from group_samples import columns_of as _columns
+from group_samples import members_of as _members
+from group_samples import used_group as _used
+from group_samples import xml_text as _xml
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from set_samples import cached, set_group
-
-from tableau_local_mcp.checks.run import check_root
-from tableau_local_mcp.tools import groups_bins
-
-Run = Callable[..., str]
-Write = Callable[[str], Path]
-Errors = Callable[[Path], list[str]]
-
-_COPIES = (DEVICES, SECTOR, SIZE)
-
-
-def _used(**parts: Any) -> str:
-    """The group used on Sheet 1 as filter, sort and colour, with copies."""
-    defaults: dict[str, Any] = {
-        "sheet_filters": categorical(union("Gadgets", "Toys")),
-        "sort": SORT,
-        "colours": COLOURS,
-        "copies": _COPIES,
-    }
-    return grouped(**{**defaults, **parts})
-
-
-def _change(run_tool: Run, path: Path, **args: Any) -> str:
-    return run_tool(
-        groups_bins.modify_group,
-        groups_bins.ModifyGroupInput,
-        file_path=str(path),
-        **{"field_name": "Devices", **args},
-    )
-
-
-def _assert_valid(path: Path, schema_errors: Errors) -> None:
-    assert schema_errors(path) == []
-    assert [f.text for f in check_root(cached(path).getroot())] == []
-
-
-def _xml(elem: etree._Element) -> str:
-    return "".join(etree.tostring(elem, encoding="unicode").split())
-
-
-def _columns(path: Path, name: str) -> list[etree._Element]:
-    """The datasource column of a group, then its copies."""
-    found = cached(path).getroot().xpath(f"//column[@name='[{name}]'][calculation]")
-    assert isinstance(found, list)
-    return [c for c in found if isinstance(c, etree._Element)]
-
-
-def _assert_copies_equal(path: Path, name: str) -> None:
-    first, *copies = _columns(path, name)
-    assert copies
-    for copy in copies:
-        for tag in ("calculation", "aliases"):
-            mine, theirs = first.find(tag), copy.find(tag)
-            assert (mine is None) == (theirs is None)
-            if mine is not None and theirs is not None:
-                assert _xml(mine) == _xml(theirs)
-
-
-def _bins(path: Path, name: str) -> dict[str, list[str]]:
-    return {
-        b.get("value", "").strip('"'): [(v.text or "").strip('"') for v in b]
-        for b in _columns(path, name)[0].iterfind("calculation/bin")
-    }
-
-
-def _members(path: Path, xpath: str) -> list[str]:
-    return [
-        gf.get("member", "").strip('"')
-        for gf in cached(path).getroot().iterfind(f"{xpath}//groupfilter[@member]")
-    ]
-
-
-def _buckets(path: Path, xpath: str) -> list[str]:
-    return [(b.text or "").strip('"') for b in cached(path).getroot().iterfind(xpath)]
 
 
 def test_rename_follows_into_every_place(
@@ -265,11 +202,11 @@ _RANGE = (
             "Set 'Only' would be empty without 'Gadgets'",
             id="set",
         ),
-        pytest.param(grouped(), {}, "Give rename_groups or remove_groups", id="none"),
+        pytest.param(grouped(), {}, "Give rename_groups, remove_groups", id="none"),
         pytest.param(
             grouped(),
             {"rename_groups": {}, "remove_groups": []},
-            "Give rename_groups or remove_groups",
+            "Give rename_groups, remove_groups",
             id="empty",
         ),
         pytest.param(
@@ -394,3 +331,251 @@ def test_a_group_without_uses(
     assert reply == "Changed group 'Plain'."
     assert _bins(path, "Plain") == {}
     _assert_valid(path, schema_errors)
+
+
+def test_a_move_and_a_removal_keep_the_uses_and_update_the_copies(
+    run_tool: Run, write_twb: Write, schema_errors: Errors
+) -> None:
+    path = write_twb(_used())
+
+    reply = _change(
+        run_tool, path, move_members={"Toys": ["Gizmo"]}, remove_members=["Kite"]
+    )
+
+    assert reply == (
+        "Changed group 'Devices'. Moved from Gadgets: Gizmo. Removed from Toys: Kite."
+    )
+    assert _bins(path, "Devices") == {"Gadgets": ["Widget"], "Toys": ["Gizmo"]}
+    assert _members(path, ".//worksheet//filter") == ["Gadgets", "Toys"]
+    assert _members(path, ".//datasource/group") == ["Gadgets", "Toys"]
+    assert _buckets(path, ".//encoding/map/bucket") == ["Gadgets", "Toys"]
+    assert _buckets(path, ".//manual-sort//bucket") == ["Gadgets", "Toys"]
+    _assert_copies_equal(path, "Devices")
+    _assert_valid(path, schema_errors)
+
+
+def test_a_move_creates_a_missing_label(
+    run_tool: Run, write_twb: Write, schema_errors: Errors
+) -> None:
+    path = write_twb(_used())
+
+    _change(run_tool, path, move_members={"New": ["Gizmo"]})
+
+    assert _bins(path, "Devices") == {
+        "Gadgets": ["Widget"],
+        "Toys": ["Kite"],
+        "New": ["Gizmo"],
+    }
+    _assert_copies_equal(path, "Devices")
+    _assert_valid(path, schema_errors)
+
+
+def test_a_member_leaves_all_other_labels(run_tool: Run, write_twb: Write) -> None:
+    plain = group_column(
+        "Plain",
+        "Product",
+        group_bin("A", "x", "y") + group_bin("B", "x") + group_bin("C", "z"),
+    )
+    path = write_twb(grouped(columns=(plain,), sets=()))
+
+    reply = _change(run_tool, path, field_name="Plain", move_members={"A": ["x"]})
+
+    assert reply == (
+        "Changed group 'Plain'. Moved from B: x. Removed empty group(s): B."
+    )
+    assert _bins(path, "Plain") == {"A": ["x", "y"], "C": ["z"]}
+
+
+def test_an_emptied_label_is_cleaned_up_like_a_removed_one(
+    run_tool: Run, write_twb: Write, schema_errors: Errors
+) -> None:
+    path = write_twb(_used())
+
+    reply = _change(run_tool, path, move_members={"Gadgets": ["Kite"]})
+
+    assert reply.startswith(
+        "Changed group 'Devices'. Moved from Toys: Kite. "
+        "Removed empty group(s): Toys. Cleaned up 'Toys' in: "
+    )
+    assert _bins(path, "Devices") == {"Gadgets": ["Gizmo", "Widget", "Kite"]}
+    assert _members(path, ".//worksheet//filter") == ["Gadgets"]
+    assert _members(path, ".//datasource/group") == ["Gadgets"]
+    assert _buckets(path, ".//encoding/map/bucket") == ["Gadgets"]
+    assert _bins(path, "Sector") == {"Tech": ["Gadgets"], "Leisure": ["Other"]}
+    for name in ("Devices", "Sector", "Size"):
+        _assert_copies_equal(path, name)
+    _assert_valid(path, schema_errors)
+
+
+def test_a_renamed_label_that_is_emptied_is_cleaned_up_by_its_old_name(
+    run_tool: Run, write_twb: Write
+) -> None:
+    path = write_twb(_used())
+
+    _change(run_tool, path, rename_groups={"Toys": "Play"}, remove_members=["Kite"])
+
+    assert list(_bins(path, "Devices")) == ["Gadgets"]
+    assert _members(path, ".//worksheet//filter") == ["Gadgets"]
+
+
+def test_an_empty_label_that_is_not_touched_stays(
+    run_tool: Run, write_twb: Write
+) -> None:
+    plain = group_column("Plain", "Product", group_bin("A", "x") + group_bin("E"))
+    path = write_twb(grouped(columns=(plain,), sets=()))
+
+    reply = _change(run_tool, path, field_name="Plain", move_members={"B": ["x"]})
+
+    assert "Removed empty group(s): A." in reply
+    assert _bins(path, "Plain") == {"E": [], "B": ["x"]}
+
+
+def test_a_label_emptied_and_refilled_stays(run_tool: Run, write_twb: Write) -> None:
+    path = write_twb(_used())
+
+    reply = _change(
+        run_tool, path, move_members={"Gadgets": ["Kite"], "Toys": ["Gizmo"]}
+    )
+
+    assert "Removed empty" not in reply
+    assert _bins(path, "Devices") == {
+        "Gadgets": ["Widget", "Kite"],
+        "Toys": ["Gizmo"],
+    }
+    assert _members(path, ".//worksheet//filter") == ["Gadgets", "Toys"]
+
+
+def test_a_move_to_other_takes_the_member_out(
+    run_tool: Run, write_twb: Write, schema_errors: Errors
+) -> None:
+    path = write_twb(_used())
+
+    reply = _change(run_tool, path, move_members={"Other": ["Gizmo", "Doohickey"]})
+
+    assert reply == "Changed group 'Devices'. Moved from Gadgets: Gizmo."
+    assert _bins(path, "Devices") == {"Gadgets": ["Widget"], "Toys": ["Kite"]}
+    _assert_copies_equal(path, "Devices")
+    _assert_valid(path, schema_errors)
+
+
+def test_a_move_out_of_other(run_tool: Run, write_twb: Write) -> None:
+    path = write_twb(_used())
+
+    reply = _change(run_tool, path, move_members={"Toys": ["Doohickey"]})
+
+    assert reply == (
+        "Changed group 'Devices'. "
+        "Added, was in no group (shown under Other): Doohickey."
+    )
+    assert _bins(path, "Devices")["Toys"] == ["Kite", "Doohickey"]
+
+
+def test_the_reply_tells_what_was_in_no_group(run_tool: Run, write_twb: Write) -> None:
+    plain = group_column("Plain", "Product", group_bin("A", "x"))
+    path = write_twb(grouped(columns=(plain,), sets=()))
+
+    reply = _change(
+        run_tool,
+        path,
+        field_name="Plain",
+        move_members={"A": ["Gizmoo"]},
+        remove_members=["Nope"],
+    )
+
+    assert reply == (
+        "Changed group 'Plain'. Added, was in no group: Gizmoo. In no group: Nope."
+    )
+
+
+def test_a_move_into_the_new_name_of_a_rename(
+    run_tool: Run, write_twb: Write, schema_errors: Errors
+) -> None:
+    path = write_twb(_used())
+
+    _change(
+        run_tool,
+        path,
+        rename_groups={"Toys": "Play"},
+        move_members={"Play": ["Gizmo"]},
+    )
+
+    assert _bins(path, "Devices") == {
+        "Gadgets": ["Widget"],
+        "Play": ["Kite", "Gizmo"],
+    }
+    assert _members(path, ".//worksheet//filter") == ["Gadgets", "Play"]
+    _assert_copies_equal(path, "Devices")
+    _assert_valid(path, schema_errors)
+
+
+def test_a_second_identical_call_changes_nothing(
+    run_tool: Run, write_twb: Write
+) -> None:
+    path = write_twb(_used())
+    args: dict[str, Any] = {
+        "move_members": {"Gadgets": ["Kite"], "New": ["Gizmo"]},
+        "remove_members": ["Widget"],
+    }
+    _change(run_tool, path, **args)
+    before = etree.tostring(cached(path))
+
+    reply = _change(run_tool, path, **args)
+
+    assert reply == "Changed group 'Devices'. In no group: Widget."
+    assert etree.tostring(cached(path)) == before
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        pytest.param(
+            {"move_members": {"Toys": ["Gizmo"], "New": ['"Gizmo"']}},
+            "'Gizmo' can't be moved to two groups",
+            id="two-moves",
+        ),
+        pytest.param(
+            {"move_members": {"Toys": ["Gizmo"]}, "remove_members": ["Gizmo"]},
+            "'Gizmo' can't be both moved and removed",
+            id="move-and-remove",
+        ),
+        pytest.param(
+            {
+                "rename_groups": {"Toys": "Play"},
+                "move_members": {"Toys": ["Gizmo"]},
+            },
+            "'Toys' is being renamed",
+            id="old-name",
+        ),
+        pytest.param(
+            {"remove_groups": ["Toys"], "move_members": {"Toys": ["Gizmo"]}},
+            "Can't move into 'Toys': it is also removed",
+            id="removed-target",
+        ),
+        pytest.param(
+            {"move_members": {" ": ["Gizmo"]}}, "can't be blank", id="blank-target"
+        ),
+        pytest.param(
+            {"move_members": {"Toys": []}, "remove_members": []},
+            "Give rename_groups, remove_groups, move_members or remove_members",
+            id="empty",
+        ),
+        pytest.param(
+            {"move_members": {"Gadgets": ["Kite"]}},
+            "The filter of sheet 'Sheet 1' shows only 'Toys'",
+            id="emptied-label-in-use",
+        ),
+    ],
+)
+def test_member_refusals_leave_the_workbook_unchanged(
+    run_tool: Run, write_twb: Write, args: dict[str, Any], message: str
+) -> None:
+    path = write_twb(grouped(sheet_filters=categorical(member("Toys"))))
+    with pytest.raises(ToolFailure, match="not found"):
+        _change(run_tool, path, field_name="unknown", remove_groups=["x"])
+    before = etree.tostring(cached(path))
+
+    with pytest.raises(ToolFailure) as error:
+        _change(run_tool, path, **args)
+
+    assert message in str(error.value)
+    assert etree.tostring(cached(path)) == before

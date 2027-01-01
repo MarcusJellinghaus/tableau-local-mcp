@@ -1,11 +1,24 @@
 """A workbook that names the labels of a group in every place a value can stand.
 
 ``Devices`` groups Product into ``Devices`` and ``Toys`` with Tableau's ``Other``.
-``Sector`` groups ``Devices``, and ``Size`` groups ``Sector``.
+``Sector`` groups ``Devices``, and ``Size`` groups ``Sector``. With it, the helpers
+that change such a group and read the result.
 """
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from lxml import etree
 from schema_cases.schema_case import BASE_TWB
-from set_samples import set_group, union_filter, with_sales
+from set_samples import cached, set_group, union_filter, with_sales
+
+from tableau_local_mcp.checks.run import check_root
+from tableau_local_mcp.tools import groups_bins
+
+Run = Callable[..., str]
+Write = Callable[[str], Path]
+Errors = Callable[[Path], list[str]]
 
 _COLUMN = "role='dimension' type='nominal'"
 
@@ -128,3 +141,75 @@ def grouped(
     if colours:
         twb = twb.replace("<style />", f"<style>{colours}</style>", 1)
     return twb
+
+
+def used_group(**parts: Any) -> str:
+    """The group used on Sheet 1 as filter, sort and colour, with copies."""
+    defaults: dict[str, Any] = {
+        "sheet_filters": categorical(union("Gadgets", "Toys")),
+        "sort": SORT,
+        "colours": COLOURS,
+        "copies": (DEVICES, SECTOR, SIZE),
+    }
+    return grouped(**{**defaults, **parts})
+
+
+def change_group(run_tool: Run, path: Path, **args: Any) -> str:
+    """Call ``modify_group``, on ``Devices`` unless ``field_name`` is given."""
+    return run_tool(
+        groups_bins.modify_group,
+        groups_bins.ModifyGroupInput,
+        file_path=str(path),
+        **{"field_name": "Devices", **args},
+    )
+
+
+def assert_valid(path: Path, schema_errors: Errors) -> None:
+    """Assert that the schema and the checker accept the cached workbook."""
+    assert schema_errors(path) == []
+    assert [f.text for f in check_root(cached(path).getroot())] == []
+
+
+def xml_text(elem: etree._Element) -> str:
+    """Return the XML of an element without any whitespace."""
+    return "".join(etree.tostring(elem, encoding="unicode").split())
+
+
+def columns_of(path: Path, name: str) -> list[etree._Element]:
+    """The datasource column of a group, then its copies."""
+    found = cached(path).getroot().xpath(f"//column[@name='[{name}]'][calculation]")
+    assert isinstance(found, list)
+    return [c for c in found if isinstance(c, etree._Element)]
+
+
+def assert_copies_equal(path: Path, name: str) -> None:
+    """Assert that every copy of a group has its calculation and aliases."""
+    first, *copies = columns_of(path, name)
+    assert copies
+    for copy in copies:
+        for tag in ("calculation", "aliases"):
+            mine, theirs = first.find(tag), copy.find(tag)
+            assert (mine is None) == (theirs is None)
+            if mine is not None and theirs is not None:
+                assert xml_text(mine) == xml_text(theirs)
+
+
+def bins_of(path: Path, name: str) -> dict[str, list[str]]:
+    """Return {label: members} of a group."""
+    return {
+        b.get("value", "").strip('"'): [(v.text or "").strip('"') for v in b]
+        for b in columns_of(path, name)[0].iterfind("calculation/bin")
+    }
+
+
+def members_of(path: Path, xpath: str) -> list[str]:
+    """Return the members of the groupfilters under ``xpath``."""
+    return [
+        gf.get("member", "").strip('"')
+        for gf in cached(path).getroot().iterfind(f"{xpath}//groupfilter[@member]")
+    ]
+
+
+def buckets_of(path: Path, xpath: str) -> list[str]:
+    """Return the values of the buckets at ``xpath``."""
+    return [(b.text or "").strip('"') for b in cached(path).getroot().iterfind(xpath)]

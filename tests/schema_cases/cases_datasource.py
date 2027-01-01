@@ -413,6 +413,32 @@ CASES = [
         ),
     ),
     Case(
+        "modify_group-move_and_remove",
+        groups_bins.modify_group,
+        groups_bins.ModifyGroupInput,
+        {
+            "field_name": "G",
+            "move_members": {"Up": ["East"]},
+            "remove_members": ["South"],
+        },
+        xpath=(
+            "//column[@caption='G']/calculation[count(bin/value)=2]"
+            "/bin[@value='\"Up\"'][@default-name='false']"
+            "/value[.='\"East\"']"
+        ),
+        setup=(
+            (
+                groups_bins.add_group,
+                groups_bins.AddGroupInput,
+                {
+                    "group_name": "G",
+                    "field_name": "Region",
+                    "groups": {"North": ["East", "South", "West"]},
+                },
+            ),
+        ),
+    ),
+    Case(
         "add_bin-amount",
         groups_bins.add_bin,
         groups_bins.AddBinInput,

@@ -410,6 +410,10 @@ def _make_writable(folder: Path) -> str:
 
 
 _REGIONS = bar_sheet("Regions", 1)
+# Products that are no Devices show as "Other"
+_GROUP_WITH_OTHER = PRODUCT_GROUP.replace(
+    "new-bin=", "default='&quot;Other&quot;' new-bin="
+)
 _threshold = _with(THRESHOLD, _fields(_BIG_ORDER))
 _regions = _with(*_REGIONS)
 _regions_by_product = _with(*bar_sheet("Regions", 1, coloured=True))
@@ -458,6 +462,7 @@ BEFORE: dict[str, Callable[[Path], None]] = {
     ),
     "SET-07": _set_on_sheet,
     "SET-08": _set_on_sheet,
+    "SET-12": _with_fields(_GROUP_WITH_OTHER),
     "WS-10": _with_fields(_NET),
     "WS-13": _with_fields(_NET),
     "WS-14": _with_fields(_NET),

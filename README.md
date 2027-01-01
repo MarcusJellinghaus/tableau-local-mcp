@@ -67,7 +67,7 @@ This MCP Server provides an extensive set of 68 tools, plus `query_extract` with
 - `remove_set`: Remove a set from a datasource.
 - `add_group`: Add a custom group to a datasource (combines dimension values into named groups).
 - `add_bin`: Add a bin field to a datasource (groups numeric values into ranges).
-- `modify_group`: Rename or remove the group labels of a group; filters, colours, sorts and sets follow.
+- `modify_group`: Rename or remove the labels of a group, and move or remove its members; filters, colours, sorts and sets follow the labels.
 
 ### Organization & Formatting
 - `modify_field_format`: Set the number or date format on a field in a datasource.
