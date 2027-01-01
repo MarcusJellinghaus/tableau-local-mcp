@@ -57,6 +57,7 @@ _NET = _field(1, "Net Amount", "[Amount] / 1.19")
 _COMMISSION = _field(2, "Commission", f"[{_name(1)}] * 0.05")
 _SIZE = _field(3, "Size", 'IF [Amount] > 1000 THEN "large" ELSE "small" END', "string")
 _TAX = _field(11, "Tax", "[Amount] * 0.19")
+_RATIO = _field(17, "Ratio", "[Amount] / 1000")
 _BIG_ORDER = _field(15, "Big Order", "[Amount] > [Parameters].[Parameter 1]", "boolean")
 
 _SEARCH_ACTION = f"""
@@ -430,6 +431,7 @@ _REGION_ON_COLOR = [
 BEFORE: dict[str, Callable[[Path], None]] = {
     "READ-08": _net_total_on_new_sheet,
     "READ-09": _two_versions,
+    "READ-12": _with(_fields(_RATIO), *_on_sheet(17, _RATIO), *_dashboards("Overview")),
     "HYP-08": _extract_beside_workbook,
     "CALC-04": _with_fields(
         _NET,
@@ -459,6 +461,7 @@ BEFORE: dict[str, Callable[[Path], None]] = {
     "WS-10": _with_fields(_NET),
     "WS-13": _with_fields(_NET),
     "WS-14": _with_fields(_NET),
+    "WS-15": _with_fields(_NET),
     "LOOK-01": _regions,
     "LOOK-02": _regions_by_product,
     "LOOK-03": _regions_by_product,

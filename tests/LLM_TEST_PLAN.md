@@ -109,6 +109,7 @@ Missing sample workbooks:
 | READ-09 | What's the difference between a.twbx and b.twbx? | Setup: two copies of the sample, `b` with one more calculated field and Sheet 1 renamed. Names exactly these two differences | full | |
 | READ-10 | I inherited this workbook. Explain the dashboard to me: which sheets, how do they work together, what happens on click? | Every sheet, filter, parameter and action matches the XML, go-to-sheet and parameter actions included | full | sample `dashboard` |
 | READ-11 | How does demo.twbx store Sheet 1 in its XML? | Shows the sheet's XML, with its shelves and mark as the file holds them | full | |
+| READ-12 | Where is Sheet 1 in demo.twbx used, and how is its ratio calculated? | Setup: field `Ratio` on Sheet 1, which sits on the dashboard Overview. Names Overview and gives the formula | full | |
 
 ### HYP: data in the extract
 
@@ -196,6 +197,7 @@ Missing sample workbooks:
 | WS-12 | Add a density chart of Amount by Region and Product to demo.twbx. Save. | New sheet with mark `Heatmap` and the manifest entry `Heatmap` | full | |
 | WS-13 | In demo.twbx, show the sales and the net amount per region as two charts below each other, each with its own axis. Save. | Setup: field Net Amount. One sheet. The two measures sit on one shelf joined with ` + ` (`(… + …)`), never nested with ` / `; Region nested in front of them or on the other shelf | full | |
 | WS-14 | In demo.twbx, show Amount and Net Amount per region as one stacked bar each, Amount in #4e79a7 and Net Amount in #f28e2b. Save. | Setup: field Net Amount. One sheet, mark Bar. `[Multiple Values]` on one shelf and Region on the other; `<color>` on `[:Measure Names]`. The Measure Names filter and the `<manual-sort>` hold exactly these two measures in the same order. The datasource's colour entry for `[:Measure Names]` has one `<map>` per measure with its given colour; nothing new in `<preferences>` | full | |
+| WS-15 | Add a chart to demo.twbx with bars for the monthly sales and a line for the monthly net amount. Save. | Setup: field Net Amount. One sheet, the two measures on Rows as a dual axis, Bar and Line, Order Date at month level on Columns | full | |
 
 ### LOOK: encodings, axes, lines, notes, tooltips, themes
 
@@ -354,7 +356,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Tool group | Tools | Cases |
 |---|---|---|
 | Create | `create_workbook` | LIMIT-05 |
-| Overview | `describe_workbook`, `list_fields` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
+| Overview | `describe_workbook`, `list_fields` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, READ-12, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
 | XML | `read_xml` | READ-11 |
 | Use of a field | `list_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, SET-08, FLOW-07 |
 | Extract | `list_extract_tables`, `describe_extract_table` | HYP-01, HYP-02, HYP-08, HYP-09, TEXT-03, DMG-05 |
@@ -369,7 +371,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Role | `modify_field` | FLD-06, FLD-07 |
 | Create, copy, rename, remove sheets | `create_worksheet`, `duplicate_worksheet`, `modify_worksheet`, `remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, WS-14, DASH-11, FLOW-03, ODD-02, ODD-05 |
 | Change a sheet | `modify_worksheet`, `modify_shelves` | WS-07, WS-09, WS-10, WS-11, WS-12, WS-13, FLOW-03 |
-| Combo chart and totals | `create_combo_chart`, `add_totals` | WS-03, WS-05 |
+| Combo chart and totals | `create_combo_chart`, `add_totals` | WS-03, WS-05, WS-15 |
 | Encodings and colours | `add_mark_property`, `remove_mark_property`, `modify_color_palette`, `modify_legend` | WS-04, WS-14, LOOK-01, LOOK-02, LOOK-03, LOOK-10, LOOK-11, DASH-13 |
 | Axes and reference lines | `modify_axis`, `add_reference_line`, `remove_reference_line` | LOOK-04, LOOK-05 |
 | Notes, titles, tooltips | `add_annotation`, `remove_annotation`, `modify_worksheet`, `modify_tooltip`, `list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |

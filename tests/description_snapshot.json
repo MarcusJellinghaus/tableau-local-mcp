@@ -221,7 +221,7 @@
       "description": "Create a new dual-axis combo chart worksheet.\n\nBoth measures go on the rows shelf, folded into a dual axis (synchronized when\nsynchronize_axes is set); each measure gets its own pane with its mark type and\noptional #RRGGBB colour. The dimensions go on the columns shelf.",
       "parameters": {
         "CreateComboChartInput.data_source_name": "Datasource name (auto-selected if only one)",
-        "CreateComboChartInput.dimensions": "List of dimension fields for the columns shelf (e.g., ['Order Date'])",
+        "CreateComboChartInput.dimensions": "Dimension fields for the columns shelf. Months: ['mn:Order Date:ok'] (all years together), ['tmn:Order Date:qk'] (timeline)",
         "CreateComboChartInput.file_path": "Workbook path, relative to the project folder",
         "CreateComboChartInput.measure_1": "First measure field (e.g., 'Sales')",
         "CreateComboChartInput.measure_1_color": "#RRGGBB colour for first measure",
@@ -270,7 +270,7 @@
         "CreateWorksheetInput.label": "Field name for the Label/Text mark property",
         "CreateWorksheetInput.mark_type": "Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
         "CreateWorksheetInput.measure_values": "Measures, in order. Bar, Line or Area: one chart colored by Measure Names, first measure on top of a stacked bar; rows/columns take no other measure. Else a text table.",
-        "CreateWorksheetInput.rows": "Fields for the Rows shelf: display names ('Sales', 'Category') or qualified refs ('[sum:Sales:qk]'). Neighbouring continuous fields get one axis each (A + B), others nest: ['Region', 'Category'] is Region / Category.",
+        "CreateWorksheetInput.rows": "Fields for the Rows shelf: display names ('Sales', 'Category') or qualified refs ('[sum:Sales:qk]'). Neighbouring continuous fields get one axis each (A + B), others nest: ['Region', 'Category'] is Region / Category. Months, also for color, size, label and detail: 'mn:Order Date:ok' (all years together), 'tmn:Order Date:qk' (timeline).",
         "CreateWorksheetInput.size": "Field for Size; on a Pie a measure is the angle",
         "CreateWorksheetInput.title": "Worksheet title text",
         "CreateWorksheetInput.worksheet_name": "Name for the new worksheet"
@@ -289,7 +289,7 @@
       }
     },
     "describe_workbook": {
-      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout sheet_name: the Tableau release, each datasource with its connections and\nextract, the files in a .twbx, one line per dashboard or story (title, size, sheets,\nfilter cards, actions), one line per worksheet (fields, mark, mark properties,\nfilters; hidden, and its datasource when there are several), and the number of\nfields, calculated fields and parameters. With sheet_name: a worksheet's details,\nfields in short form (``sum:Amount:qk``) that other tools take, manual sort\norders, reference line ids and labels, axis titles and fixed ranges, legends,\ncompute using, shared filters; a dashboard's items as ``id kind name x,y w\u00d7h``\n(the ids work in modify_dashboard_item and remove_dashboard_item) and its actions.\nA worksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
+      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout sheet_name: the Tableau release, each datasource with its connections and\nextract, the files in a .twbx, one line per dashboard or story (title, size, sheets,\nfilter cards, actions), one line per worksheet (fields, mark, mark properties,\nfilters; hidden, and its datasource when there are several), and the number of\nfields, calculated fields and parameters. With sheet_name: a worksheet's details,\nfields in short form (``sum:Amount:qk``) that other tools take, manual sort\norders, reference line ids and labels, axis titles and fixed ranges, legends,\ncompute using, shared filters, the fit of its own tab, the dashboards and stories\nthat show it, its calculated fields; a dashboard's items as ``id kind name x,y w\u00d7h``\n(the ids work in modify_dashboard_item and remove_dashboard_item), each sheet's\nfit there, and its actions. A worksheet and a dashboard of one name are both\nshown. Secrets of connections are never shown.",
       "parameters": {
         "DescribeWorkbookInput.file_path": "Workbook path, relative to the project folder",
         "DescribeWorkbookInput.sheet_name": "A worksheet, dashboard or story to show in detail. If omitted, an overview."
@@ -544,7 +544,7 @@
         "ModifyShelvesInput.data_source_name": "Datasource of the fields given without one (auto if only one)",
         "ModifyShelvesInput.file_path": "Workbook path, relative to the project folder",
         "ModifyShelvesInput.measure_values": "Measures of a Measure Names table or chart, in order (replaces the list)",
-        "ModifyShelvesInput.rows": "Fields that replace the Rows shelf, in order ([] clears it). Neighbouring continuous fields get one axis each (+), others nest (/)",
+        "ModifyShelvesInput.rows": "Fields that replace the Rows shelf, in order ([] clears it). Neighbouring continuous fields get one axis each (+), others nest (/). Months: 'mn:Order Date:ok' (all years together), 'tmn:Order Date:qk' (timeline)",
         "ModifyShelvesInput.swap": "Swap the Rows and Columns shelves",
         "ModifyShelvesInput.worksheet_name": "Name of the worksheet"
       }

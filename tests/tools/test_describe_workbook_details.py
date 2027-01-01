@@ -171,8 +171,8 @@ def test_details_of_the_prepared_dashboard(
         "Overview 1000×800, items id kind name x,y w×h (100000 = full width/height):",
         "1 vert 0,10000 100000×90000",
         "  2 horz 0,10000 100000×83750 even",
-        "    3 worksheet Regions 0,10000 50000×83750",
-        "    4 worksheet Products 50000,10000 50000×83750",
+        "    3 worksheet Regions 0,10000 50000×83750 fit-height",
+        "    4 worksheet Products 50000,10000 50000×83750 fit-height",
         '  5 text "Preliminary numbers" 0,93750 100000×6250',
         '6 title "Sales 2025" 0,0 100000×10000',
         "7 filter Region of Regions 80000,10000 20000×20000",
@@ -201,6 +201,7 @@ def test_a_sheet_and_a_dashboard_of_one_name_are_both_shown(
         "Sheet 2 (datasource Orders)",
         "columns: none:Region:nk",
         "marks: automatic",
+        "dashboards: none",
     ], reply
     assert zones.splitlines()[:2] == [
         "Sheet 2 1200×900, items id kind name x,y w×h (100000 = full width/height):",
@@ -233,8 +234,8 @@ def test_shared_filters_name_the_other_sheets(
     first = _lines(run_tool, path, "Sheet 1")
     second = _lines(run_tool, path, "Sheet 2")
 
-    assert first[-1] == "shared filters: Category with Sheet 2", first
-    assert second[-1] == "shared filters: Category with Sheet 1", second
+    assert "shared filters: Category with Sheet 2" in first, first
+    assert "shared filters: Category with Sheet 1" in second, second
 
 
 def test_unknown_name_fails_and_names_the_sheets(

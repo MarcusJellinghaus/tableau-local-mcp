@@ -183,8 +183,9 @@ def test_replaced_color_takes_the_old_legend_and_shows_no_new_one(
     assert _legends(path) == []
     assert _cards(path) == []
     assert reply == (
-        "Replaced color sum:Amount:qk on 'Sheet 1'. "
-        "Also removed: legend from dashboard 'Dash'."
+        "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
+        "Also removed: legend from dashboard 'Dash'. "
+        "The color legend is hidden; modify_legend shows it."
     )
     assert schema_errors(path) == []
 
@@ -199,22 +200,117 @@ def test_replaced_color_takes_the_sheets_legend_card(
     reply = _encode(run_tool, path, "color", "Amount")
 
     assert _cards(path) == []
-    assert reply == "Replaced color sum:Amount:qk on 'Sheet 1'."
+    assert reply == (
+        "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
+        "The color legend is hidden; modify_legend shows it."
+    )
     assert schema_errors(path) == []
 
 
-def test_the_same_field_again_keeps_the_legend(
+def test_the_same_field_again_changes_nothing_and_keeps_the_legend(
     write_twb: WriteTwb, run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
     _place(run_tool, path)
     _show_card(run_tool, path)
+    before = etree.tostring(_root(path))
 
     reply = _encode(run_tool, path, "color", "Region")
 
+    assert reply == "No change: 'Region' is already on the color shelf of 'Sheet 1'."
+    assert etree.tostring(_root(path)) == before
     assert _legends(path) == [("Sheet 1", _REGION)]
     assert _cards(path) == [_REGION]
-    assert reply == "Replaced color none:Region:nk on 'Sheet 1'."
+
+
+@pytest.mark.parametrize(
+    ("encoding", "first", "second", "replaced"),
+    [
+        ("color", "Region", "Amount", "none:Region:nk with sum:Amount:qk"),
+        ("size", "Amount", "Profit Ratio", "sum:Amount:qk with usr:Calculation_1:qk"),
+        ("shape", "Region", "Order Date", "none:Region:nk with none:Order Date:ok"),
+        ("label", "Region", "Amount", "none:Region:nk with sum:Amount:qk"),
+        ("angle", "Amount", "Profit Ratio", "sum:Amount:qk with usr:Calculation_1:qk"),
+    ],
+)
+def test_a_replaced_field_is_named_with_the_new_one(
+    write_twb: WriteTwb,
+    run_tool: RunTool,
+    encoding: str,
+    first: str,
+    second: str,
+    replaced: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+    _encode(run_tool, path, encoding, first, sheet="Sheet 2")
+
+    reply = _encode(run_tool, path, encoding, second, sheet="Sheet 2")
+
+    note = f" {_hidden(encoding)}" if encoding in ("color", "size", "shape") else ""
+    assert reply == f"Replaced {encoding} {replaced} on 'Sheet 2'.{note}"
+
+
+def _labels_shown(path: Path) -> list[str | None]:
+    """Return the attr of every format in Sheet 2's pane mark style rules."""
+    sheet = _root(path).find("./worksheets/worksheet[@name='Sheet 2']")
+    assert sheet is not None
+    return [
+        f.get("attr")
+        for f in sheet.iterfind(".//pane/style/style-rule[@element='mark']/format")
+    ]
+
+
+def test_the_same_label_again_turns_mark_labels_on(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _encode(run_tool, path, "label", "Region", sheet="Sheet 2")
+    for style in _root(path).findall(".//pane/style"):
+        parent = style.getparent()
+        assert parent is not None
+        parent.remove(style)
+    assert _labels_shown(path) == []
+
+    reply = _encode(run_tool, path, "label", "Region", sheet="Sheet 2")
+
+    assert reply == "Turned on mark labels for label none:Region:nk on 'Sheet 2'."
+    assert _labels_shown(path) == ["mark-labels-show"]
+
+
+def test_the_same_field_again_completes_missing_field_definitions(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _encode(run_tool, path, "color", "Region", sheet="Sheet 2")
+    for deps in _root(path).findall(
+        "./worksheets/worksheet[@name='Sheet 2']//datasource-dependencies"
+    ):
+        parent = deps.getparent()
+        assert parent is not None
+        parent.remove(deps)
+
+    reply = _encode(run_tool, path, "color", "Region", sheet="Sheet 2")
+
+    assert reply == (
+        "Updated the field definitions for color none:Region:nk on 'Sheet 2'. "
+        f"{_hidden('color')}"
+    )
+
+
+def test_the_same_label_again_keeps_the_order_of_the_formats(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _encode(run_tool, path, "label", "Region", sheet="Sheet 2")
+    rule = _root(path).find(".//pane/style/style-rule[@element='mark']")
+    assert rule is not None
+    etree.SubElement(rule, "format", attr="mark-labels-cull", value="true")
+    before = etree.tostring(_root(path))
+
+    reply = _encode(run_tool, path, "label", "Region", sheet="Sheet 2")
+
+    assert reply == "No change: 'Region' is already on the label shelf of 'Sheet 2'."
+    assert etree.tostring(_root(path)) == before
 
 
 def test_a_second_pane_with_the_old_field_keeps_the_legend(
@@ -230,7 +326,10 @@ def test_a_second_pane_with_the_old_field_keeps_the_legend(
     reply = _encode(run_tool, path, "color", "Amount")
 
     assert _legends(path) == [("Sheet 1", _REGION)]
-    assert reply == "Replaced color sum:Amount:qk on 'Sheet 1'."
+    assert reply == (
+        "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
+        f"{_hidden('color')}"
+    )
 
 
 def test_a_second_pane_with_the_old_field_in_the_old_form_keeps_the_legend(
@@ -247,7 +346,10 @@ def test_a_second_pane_with_the_old_field_in_the_old_form_keeps_the_legend(
     reply = _encode(run_tool, path, "color", "Amount")
 
     assert _legends(path) == [("Sheet 1", _REGION)]
-    assert reply == "Replaced color sum:Amount:qk on 'Sheet 1'."
+    assert reply == (
+        "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
+        f"{_hidden('color')}"
+    )
 
 
 def test_the_old_encoding_form_takes_its_legend(
@@ -371,3 +473,59 @@ def test_a_legend_that_filled_its_row_leaves_a_repair_note(
         "Fit on dashboard 'Dash': 'Sheet 1' Fit Width."
     )
     assert schema_errors(path) == []
+
+
+def _hidden(legend_type: str) -> str:
+    return f"The {legend_type} legend is hidden; modify_legend shows it."
+
+
+@pytest.mark.parametrize(
+    ("encoding", "field", "short"),
+    [
+        ("color", "Region", "none:Region:nk"),
+        ("size", "Amount", "sum:Amount:qk"),
+        ("shape", "Region", "none:Region:nk"),
+    ],
+)
+def test_the_first_field_of_a_legend_shelf_says_the_legend_is_hidden(
+    write_twb: WriteTwb, run_tool: RunTool, encoding: str, field: str, short: str
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    reply = _encode(run_tool, path, encoding, field, sheet="Sheet 2")
+
+    assert reply == f"Added {encoding} {short} on 'Sheet 2'. {_hidden(encoding)}"
+
+
+def test_the_same_field_again_says_that_the_legend_is_hidden(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    reply = _encode(run_tool, path, "color", "Region")
+
+    assert reply == (
+        "No change: 'Region' is already on the color shelf of 'Sheet 1'. "
+        f"{_hidden('color')}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("encoding", "field"),
+    [
+        ("label", "Region"),
+        ("detail", "Region"),
+        ("tooltip", "Region"),
+        ("angle", "Amount"),
+    ],
+)
+def test_a_shelf_without_a_legend_gets_no_legend_note(
+    write_twb: WriteTwb, run_tool: RunTool, encoding: str, field: str
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    replies = [
+        _encode(run_tool, path, encoding, field, sheet="Sheet 2") for _ in range(2)
+    ]
+
+    assert not [reply for reply in replies if "legend" in reply], replies

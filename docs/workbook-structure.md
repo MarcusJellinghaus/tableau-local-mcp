@@ -240,6 +240,8 @@ How to read these tables:
 | Action | `list_actions()` | the list already shows everything |
 | Stored data | `list_extract_tables()` | `describe_extract_table(table_name?, field_name?)` |
 
+A worksheet's details name its calculated fields; their formulas come from `list_fields(field_name?)`.
+
 The XML itself, secrets hidden: `read_xml(search?, worksheet_name?, dashboard_name?, data_source_name?, part?, first_line?)`, with exactly one of the four part inputs, or `search` with at most one of them.
 
 Upwards: `list_field_dependencies(field_name)` lists every place that uses a field, parameter or set.
@@ -301,7 +303,6 @@ All of these need `dashboard_name`.
 
 ### What has no tool yet
 
-- **Reading:** a worksheet's details do not name the dashboards that show it, and do not include the formulas of its calculated fields.
 - **Data source:** adding or removing one in an existing workbook.
 - **Filter:** one filter shared by several worksheets.
 - **Dashboard:** changing the click link of an image, or the background colour of worksheets, containers, filter cards and legends.

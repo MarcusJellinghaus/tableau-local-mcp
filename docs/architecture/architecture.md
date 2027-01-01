@@ -172,17 +172,17 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
-  tools that allow every datasource), `_resolve_sheet_field` (only the sheet's own datasource;
-  another one, Parameters included, raises `X belongs to 'Plan', not 'Sales'.`; its
-  `extra_prefixes` allow more prefixes, such as `attr` on Tooltip),
-  `_check_prefix` (a prefix without a known derivation raises) and `_field_matcher` (the test
-  whether a stored filter or sort reference names the input, for the removal tools and the
-  dashboard filter: built once, so an unknown datasource raises before anything is removed; a
-  named datasource must be the stored one, `_stored_parts` gives a reference without one, such
-  as a datasource filter's `[Amount]`, to the sheet's datasource; a plain name is looked up in
-  the stored reference's datasource and matches any derivation, `prefix:name:suffix` only that
-  form and, without a datasource, only in the sheet's datasource), and `_shelf_ref` (a shelf
-  entry of `modify_shelves`, in any datasource, table-calc prefixes allowed)
+  tools that allow every datasource), `_month_hint` (month spellings for a not-found `MONTH(…)`
+  of a date), `_resolve_sheet_field` (only the sheet's own datasource; another one, Parameters
+  included, raises `X belongs to 'Plan', not 'Sales'.`; its `extra_prefixes` allow more
+  prefixes, such as `attr` on Tooltip), `_check_prefix` (a prefix without a known derivation
+  raises) and `_field_matcher` (the test whether a stored filter or sort reference names the
+  input, for the removal tools and the dashboard filter: built once, so an unknown datasource
+  raises before any removal; a named datasource must be the stored one, `_stored_parts` gives a
+  reference without one, such as a datasource filter's `[Amount]`, to the sheet's datasource; a
+  plain name matches any derivation in the stored reference's datasource, `prefix:name:suffix`
+  only that form and, without a datasource, only in the sheet's datasource), and `_shelf_ref`
+  (a shelf entry of `modify_shelves`, in any datasource, table-calc prefixes allowed)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `field_columns.py`: `_editable_column`, the column the three field property tools
   (`modify_field`, alias, default format) write on; for a field stored only in
@@ -234,7 +234,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_child_boxes`) and moving a zone with its descendants (`_move_zone`)
 - `dashboard_fits.py`: the fits of sheets on a dashboard: a sheet's viewpoint on a dashboard
   (`_add_viewpoint`), its `<zoom>` (`_write_zoom`, also used for worksheet windows) and the
-  fits a layout needs, merged with the sheet's own (`_apply_fits`)
+  fits a layout needs, merged with the sheet's own (`_apply_fits`); reading them (`_fit_word`)
 - `dashboard_build.py`: the layout-tree builder: a nested tree of containers, worksheets,
   filters, legends (a `legend` node with its `mark_property`, zone from
   `legend_xml._legend_attrs`), texts, titles, parameter controls and blanks as a dashboard's zones

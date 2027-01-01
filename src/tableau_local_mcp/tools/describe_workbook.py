@@ -10,6 +10,7 @@ from pydantic import ConfigDict, Field
 from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import _dashboard_sheets, _workbook_actions
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.dashboard_fits import _dashboard_fits, _fit_word
 from tableau_local_mcp.dashboard_layout_xml import (
     _format_zone_block,
     _read_dashboard,
@@ -26,12 +27,19 @@ from tableau_local_mcp.describe.datasources import (
     _read_head,
 )
 from tableau_local_mcp.describe.sheets import _sheet_settings
-from tableau_local_mcp.field_reading import _instance_columns
-from tableau_local_mcp.field_uses import _sheet_datasource
+from tableau_local_mcp.field_reading import (
+    _chains,
+    _field_names,
+    _instance_columns,
+    _resolve_chain,
+)
+from tableau_local_mcp.field_uses import _measure_values, _sheet_datasource
 from tableau_local_mcp.filter_groups import _shared_sheets, _view_filters
+from tableau_local_mcp.formula_fields import _is_calculated_field
+from tableau_local_mcp.formula_text import _unbracket
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count
-from tableau_local_mcp.reply_stop import _fit, _fits, _quoted, _stop_line
+from tableau_local_mcp.reply_stop import _fit, _fits, _quoted, _stop_line, _wrap
 from tableau_local_mcp.state import context
 from tableau_local_mcp.workbook_io import (
     _UNREADABLE,
@@ -42,10 +50,11 @@ from tableau_local_mcp.workbook_io import (
 from tableau_local_mcp.worksheet_view import (
     _analyze_worksheet,
     _detail_block,
+    _encodings,
     _overview_line,
     _short_ref,
 )
-from tableau_local_mcp.worksheet_xml import _is_hidden
+from tableau_local_mcp.worksheet_xml import _find_worksheet_window, _is_hidden
 from tableau_local_mcp.xml_helpers import _ds_label, _field_caption
 from tableau_local_mcp.xml_order import _zone_kind
 
@@ -213,13 +222,25 @@ def _board_actions(
     return [_action_phrase(d) for d in descs if own & set(d["sources"])]
 
 
+def _shown_sheets(root: etree._Element, db: etree._Element) -> list[str]:
+    """List the sheets a dashboard or story shows.
+
+    A story shows what its story points capture, a sheet or a dashboard; their
+    copies of sheets have zones of their own, which are not the story's.
+
+    Returns:
+        The names in board order, without duplicates.
+    """
+    if db.get("type") != "storyboard":
+        return _dashboard_sheets(root, db)
+    captured = (p.get("captured-sheet") for p in db.iter("story-point"))
+    return list(dict.fromkeys(name for name in captured if name))
+
+
 def _dashboard_line(
     root: etree._Element, db: etree._Element, descs: list[dict[str, Any]]
 ) -> str:
     """Write one dashboard or story as its overview line.
-
-    A story names the sheets its story points show; its story points hold copies
-    of sheets with zones of their own, which are not the story's.
 
     Returns:
         ``Dashboard <name> "<title>", <size>: <sheets>; filter <fields>; <actions>``;
@@ -231,16 +252,7 @@ def _dashboard_line(
     head = f"{kind} {layout.name}" + (f' "{title}"' if title else "")
     head += f", {layout.size}"
     parts: list[str] = []
-    if layout.is_story:
-        sheets = [
-            name
-            for point in db.iter("story-point")
-            if (name := point.get("captured-sheet"))
-        ]
-        sheets = list(dict.fromkeys(sheets))
-    else:
-        sheets = _dashboard_sheets(root, db)
-    if sheets:
+    if sheets := _shown_sheets(root, db):
         parts.append(_listed(sheets))
     zones = None if layout.is_story else db.find("zones")
     filters = list(
@@ -408,6 +420,75 @@ def _settings_lines(
     return [f"{label}: {value}" for label, value in _sheet_settings(root, ws, short)]
 
 
+def _board_lines(root: etree._Element, name: str) -> list[str]:
+    """Name the dashboards and stories that show a worksheet.
+
+    Returns:
+        The ``dashboards`` lines, ``dashboards: none`` without one, then the
+        ``stories`` lines when a story point shows the sheet itself.
+    """
+    dashboards: list[str] = []
+    stories: list[str] = []
+    for db in root.findall("./dashboards/dashboard"):
+        if name in _shown_sheets(root, db):
+            boards = stories if db.get("type") == "storyboard" else dashboards
+            boards.append(db.get("name", ""))
+    lines = _wrap("dashboards", dashboards) if dashboards else ["dashboards: none"]
+    return lines + (_wrap("stories", stories) if stories else [])
+
+
+def _calculated_lines(
+    root: etree._Element,
+    ws: etree._Element,
+    info: dict[str, Any],
+    instances: dict[tuple[str, str], tuple[str, str]],
+) -> list[str]:
+    """Name the calculated fields placed on a worksheet.
+
+    Only placed fields count: shelves, mark properties, filters, sorts and Measure
+    Values. ``datasource-dependencies`` is not read, as it keeps replaced fields.
+
+    Returns:
+        The ``calculated fields`` lines, each label ``Caption (InternalName)``, the
+        last one ending in how to read a formula; [] without a calculated field.
+    """
+    shelf_sorts = ws.findall("./table/view/shelf-sorts/shelf-sort-v2")
+    texts = [
+        *(info.get(key, "") for key in ("rows_shelf", "cols_shelf", "pages_shelf")),
+        *(chain for _, chains in _encodings(info) for chain in chains),
+        *(filt["column"] for filt in info.get("filters", [])),
+        *(sort[key] for sort in info.get("sorts", []) for key in ("column", "using")),
+        *(
+            sort.get(key, "")
+            for sort in shelf_sorts
+            for key in ("measure-to-sort-by", "dimension-to-sort")
+        ),
+    ]
+    tops = {ds.get("name", ""): ds for ds in root.findall("./datasources/datasource")}
+    own = _sheet_datasource(root, ws)
+    chains = [(c, own) for text in texts for c in _chains(text, formula=False)]
+    chains += [(inst, tops.get(ds)) for ds, inst in _measure_values(root, ws)]
+    names = _field_names(root)
+    labels: dict[tuple[str, str], str] = {}
+    for chain, ds in chains:
+        found = _resolve_chain(root, chain, ds, names, instances)
+        if found is None or found[0] == _PARAMETERS or found[2] == "set":
+            continue
+        top = tops[found[0]]
+        for column in top.findall("column"):
+            if column.get("name") == found[1] and _is_calculated_field(top, column):
+                name = _unbracket(found[1])
+                caption = column.get("caption", "")
+                labels[found[0], found[1]] = (
+                    f"{caption} ({name})" if caption and caption != name else name
+                )
+    if not labels:
+        return []
+    lines = _wrap("calculated fields", list(labels.values()))
+    lines[-1] += "; formula: list_fields with field_name"
+    return lines
+
+
 def _details(
     root: etree._Element,
     worksheets: list[etree._Element],
@@ -426,10 +507,16 @@ def _details(
         lines += _settings_lines(root, ws, info)
         if shared := _shared_line(root, ws):
             lines.append(shared)
+        window = _find_worksheet_window(root, ws.get("name", ""))
+        if window is not None and (fit := _fit_word(window.find("viewpoint"))):
+            lines.append(f"fit in its own tab: {fit}")
+        lines += _board_lines(root, ws.get("name", ""))
+        lines += _calculated_lines(root, ws, info, instances)
         blocks.append("\n".join(lines))
     descs = [_describe_action(root, a) for a in _workbook_actions(root)]
     for db in dashboards:
-        block = _format_zone_block(_read_dashboard(root, db))
+        fits = _dashboard_fits(root, db.get("name", ""))
+        block = _format_zone_block(_read_dashboard(root, db), fits)
         phrases = _board_actions(root, db, descs)
         if phrases:
             block += "\nactions:\n" + "\n".join(f"  {p}" for p in phrases)
@@ -463,10 +550,11 @@ async def describe_workbook(params: DescribeWorkbookInput) -> str:
     fields, calculated fields and parameters. With sheet_name: a worksheet's details,
     fields in short form (``sum:Amount:qk``) that other tools take, manual sort
     orders, reference line ids and labels, axis titles and fixed ranges, legends,
-    compute using, shared filters; a dashboard's items as ``id kind name x,y w×h``
-    (the ids work in modify_dashboard_item and remove_dashboard_item) and its actions.
-    A worksheet and a dashboard of one name are both shown. Secrets of connections
-    are never shown.
+    compute using, shared filters, the fit of its own tab, the dashboards and stories
+    that show it, its calculated fields; a dashboard's items as ``id kind name x,y w×h``
+    (the ids work in modify_dashboard_item and remove_dashboard_item), each sheet's
+    fit there, and its actions. A worksheet and a dashboard of one name are both
+    shown. Secrets of connections are never shown.
 
     Returns:
         The overview lines, or the details of the named sheets.
