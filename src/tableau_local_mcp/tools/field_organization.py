@@ -21,7 +21,7 @@ from tableau_local_mcp.hierarchy_xml import (
     _set_hierarchy_fields,
 )
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _reply
 from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
@@ -84,6 +84,7 @@ async def add_alias(params: AddAliasInput) -> str:
     if target_col is None:
         raise ToolFailure(
             f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+            f" {_FIELD_NAMES_HINT}"
         )
 
     if not params.aliases:
@@ -220,7 +221,8 @@ async def modify_folder(params: OrganizeFoldersInput) -> str:
     missing = [f for f, c in zip(params.field_names, cols, strict=True) if c is None]
     if missing:
         raise ToolFailure(
-            f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}"
+            f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}."
+            f" {_FIELD_NAMES_HINT}"
         )
     for field, col in zip(params.field_names, cols, strict=True):
         if col is not None:
@@ -321,7 +323,9 @@ def _hierarchy_field(
         raise ToolFailure(
             f"'{name}' is a parameter; a hierarchy holds only dimensions."
         )
-    raise ToolFailure(f"Field '{name}' not found in datasource '{ds_caption}'.")
+    raise ToolFailure(
+        f"Field '{name}' not found in datasource '{ds_caption}'. {_FIELD_NAMES_HINT}"
+    )
 
 
 def _move_into_hierarchy(

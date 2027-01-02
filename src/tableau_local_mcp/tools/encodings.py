@@ -11,7 +11,8 @@ from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.legend_xml import _LEGEND_TYPES, _legend_column, _legend_type
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _also, _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _also, _reply
+from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.tooltip_refs import (
     _none_refs,
     _on_other_shelf,
@@ -29,7 +30,6 @@ from tableau_local_mcp.worksheet_xml import (
     _add_right_card,
     _datasource_note,
     _find_cards,
-    _find_worksheet,
     _find_worksheet_window,
     _first_pane,
     _remove_cards,
@@ -208,7 +208,8 @@ async def add_mark_property(params: AddEncodingInput) -> str:
 
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    ws = _find_worksheet(root, params.worksheet_name)
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     table = ws.find("table")
     view = table.find("view") if table is not None else None
@@ -225,15 +226,7 @@ async def add_mark_property(params: AddEncodingInput) -> str:
         extra_prefixes=("attr",) if tag == "tooltip" else (),
     )
     if info is None:
-        avail = [
-            col.get("caption", "") or col.get("name", "").strip("[]")
-            for col in ds.findall("column")
-            if col.get("role")
-        ]
-        raise ToolFailure(
-            f"Field '{params.field_name}' not found.\n"
-            f"Available: {', '.join(avail[:20])}"
-        )
+        raise ToolFailure(f"Field '{params.field_name}' not found. {_FIELD_NAMES_HINT}")
     if agg is not None and info["column_elem"].get("role") == "measure":
         info = _field_info(info["column_elem"], ds_name, (_AGG_PREFIX[agg],), "qk")
     tip_notes: list[str] = []
@@ -368,7 +361,8 @@ async def remove_mark_property(params: RemoveEncodingInput) -> str:
 
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    ws = _find_worksheet(root, params.worksheet_name)
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     removed = False
     old_refs: list[str] = []
@@ -391,7 +385,8 @@ async def remove_mark_property(params: RemoveEncodingInput) -> str:
     if not removed:
         raise ToolFailure(
             f"No field on mark property '{params.mark_property}' of worksheet "
-            f"'{params.worksheet_name}'."
+            f"'{params.worksheet_name}'. "
+            "describe_workbook with sheet_name shows the mark properties."
         )
 
     labels, repairs = _drop_legends(root, ws, tag, old_refs)
@@ -424,7 +419,7 @@ async def modify_legend(params: SetLegendInput) -> str:
     """Show or hide the legend card of a mark property in the worksheet's window.
 
     An unknown legend type or worksheet, or a sheet without a field there, fails
-    with the ``ToolFailure`` of ``_legend_type``, ``_find_worksheet`` or
+    with the ``ToolFailure`` of ``_legend_type``, ``_worksheet_named`` or
     ``_legend_column``; the message says why.
 
     Returns:
@@ -435,7 +430,8 @@ async def modify_legend(params: SetLegendInput) -> str:
 
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    ws = _find_worksheet(root, params.worksheet_name)
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     column = _legend_column(ws, legend_type)
 

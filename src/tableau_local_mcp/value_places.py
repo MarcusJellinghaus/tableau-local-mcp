@@ -184,6 +184,21 @@ def _value_places(
     return places
 
 
+def _next_step(place: _Place) -> str:
+    """Name the tool that changes what holds the value.
+
+    Returns:
+        A sentence with a leading space for a set or a filter, else "".
+    """
+    if place.owner.startswith("set "):
+        return " Use modify_set."
+    if place.owner.startswith("sheet ") or place.owner == "shared filter":
+        return " Use add_worksheet_filter or remove_worksheet_filter."
+    if place.owner.startswith("data source "):
+        return " Use add_data_source_filter or remove_data_source_filter."
+    return ""
+
+
 def _empty_text(place: _Place, label: str) -> str:
     """Return the error text for a set or filter that would have no value left.
 
@@ -195,7 +210,7 @@ def _empty_text(place: _Place, label: str) -> str:
         text = f"{owner} would be empty without '{label}'"
     else:
         text = f"The filter of {place.owner} shows only '{label}'"
-    return f"{text}; change or remove it first."
+    return f"{text}; change or remove it first.{_next_step(place)}"
 
 
 def _all_but_nothing(except_filter: etree._Element) -> None:
@@ -351,7 +366,7 @@ def _follow_labels(
         if place.attr in ("from", "to"):
             raise ToolFailure(
                 f"A range in {place.owner} ends at '{label}'; "
-                "change or remove it first."
+                f"change or remove it first.{_next_step(place)}"
             )
         if place.kind == "nested group":
             nested = next(place.elem.iterancestors("column"))

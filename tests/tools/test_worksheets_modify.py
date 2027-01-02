@@ -76,7 +76,10 @@ def test_two_fields_on_one_shelf_are_nested(workbook: Path) -> None:
 def test_unknown_field_is_an_error_and_changes_nothing(
     workbook: Path, shelves: dict[str, list[str]]
 ) -> None:
-    with pytest.raises(ToolFailure, match="^Field 'X' not found in datasource.$"):
+    with pytest.raises(
+        ToolFailure,
+        match=r"^Field 'X' not found in datasource\. list_fields shows the names\.$",
+    ):
         _reorder(workbook, **shelves)
     assert _shelf_text(workbook, "rows") == AMOUNT
     assert _shelf_text(workbook, "cols") == REGION
@@ -96,15 +99,19 @@ def test_qualified_ref_of_existing_field_is_kept(workbook: Path) -> None:
 @pytest.mark.parametrize(
     ("field", "message"),
     [
-        ("[Nope]", "Field '[Nope]' not found in datasource."),
+        (
+            "[Nope]",
+            "Field '[Nope]' not found in datasource. list_fields shows the names.",
+        ),
         (
             "[federated.sales].[none:Nope:nk]",
-            "Field '[federated.sales].[none:Nope:nk]' not found in datasource.",
+            "Field '[federated.sales].[none:Nope:nk]' not found in datasource."
+            " list_fields shows the names.",
         ),
         (
             "[federated.other].[none:Region:nk]",
             "Unknown datasource [federated.other] in "
-            "[federated.other].[none:Region:nk].",
+            "[federated.other].[none:Region:nk]. describe_workbook shows the names.",
         ),
     ],
 )
@@ -147,7 +154,10 @@ def test_modify_without_changes_is_an_error(workbook: Path) -> None:
 def test_add_rows_unknown_field_is_an_error_and_changes_nothing(
     workbook: Path,
 ) -> None:
-    with pytest.raises(ToolFailure, match="^Field 'X' not found in datasource.$"):
+    with pytest.raises(
+        ToolFailure,
+        match=r"^Field 'X' not found in datasource\. list_fields shows the names\.$",
+    ):
         _reorder(workbook, columns=[], add_rows=["X"])
     assert _shelf_text(workbook, "rows") == AMOUNT
     assert _shelf_text(workbook, "cols") == REGION

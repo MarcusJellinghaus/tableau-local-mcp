@@ -12,7 +12,7 @@ from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.formula_fields import _check_new_field_name
 from tableau_local_mcp.formula_text import _escape_name
 from tableau_local_mcp.models_common import DatasourceInput, ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _reply
 from tableau_local_mcp.reply_stop import _fit, _matches, _wrap
 from tableau_local_mcp.set_xml import (
     _change_members,
@@ -137,6 +137,7 @@ async def add_set(params: AddSetInput) -> str:
     if field_col is None:
         raise ToolFailure(
             f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+            f" {_FIELD_NAMES_HINT}"
         )
     level = field_col.get("name", "")
 
@@ -146,6 +147,7 @@ async def add_set(params: AddSetInput) -> str:
         if by_col is None:
             raise ToolFailure(
                 f"Field '{params.top_by_field}' not found in datasource '{ds_caption}'."
+                f" {_FIELD_NAMES_HINT}"
             )
 
     group_elem = _insert_in_ds_order(ds, "group")
@@ -290,6 +292,16 @@ def _set_details(s: SetInfo) -> str:
     return "\n".join(lines)
 
 
+def _set_captions(ds: etree._Element) -> str:
+    """List the datasource's sets for a "set not found" error.
+
+    Returns:
+        The captions of the sets, or ``"none"``.
+    """
+    captions = [s.get("caption") or s.get("name", "").strip("[]") for s in _sets(ds)]
+    return _names(captions) or "none"
+
+
 class RemoveSetInput(ToolInput):
     """Input for removing a set from a datasource."""
 
@@ -329,7 +341,8 @@ async def remove_set(params: RemoveSetInput) -> str:
     group = _find_set(ds, params.set_name)
     if group is None:
         raise ToolFailure(
-            f"Set '{params.set_name}' not found in datasource '{ds_caption}'."
+            f"Set '{params.set_name}' not found in datasource '{ds_caption}'. "
+            f"Sets: {_set_captions(ds)}"
         )
     caption = group.get("caption") or group.get("name", "").strip("[]")
     note = _remove_unused(tree.getroot(), ds, group)
@@ -434,6 +447,7 @@ def _change_top_n(
         if col is None:
             raise ToolFailure(
                 f"Field '{params.top_by_field}' not found in datasource '{ds_caption}'."
+                f" {_FIELD_NAMES_HINT}"
             )
         changes.append((order, "expression", _ranking_expression(col), "ranked by"))
 
@@ -481,10 +495,9 @@ async def modify_set(params: ModifySetInput) -> str:
     ds, ds_caption = _find_datasource(tree, params.data_source_name)
     group = _find_set(ds, params.set_name)
     if group is None:
-        sets = [s.get("caption") or s.get("name", "").strip("[]") for s in _sets(ds)]
         raise ToolFailure(
             f"Set '{params.set_name}' not found in '{ds_caption}'. "
-            f"Sets: {_names(sets) or 'none'}"
+            f"Sets: {_set_captions(ds)}"
         )
     set_name = group.get("caption") or group.get("name", "").strip("[]")
 

@@ -269,7 +269,9 @@ def test_unknown_field_names_similar_fields(
     path = write_twb(_book())
 
     with pytest.raises(
-        ToolFailure, match=r"^Unknown field 'Regoin'\. Similar fields: Region\.$"
+        ToolFailure,
+        match=r"^Unknown field 'Regoin'\. Similar fields: Region\. "
+        r"list_fields, list_parameters and list_sets show the names\.$",
     ):
         _run(run_tool, path, "Regoin")
 

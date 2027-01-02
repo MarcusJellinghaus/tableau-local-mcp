@@ -7,6 +7,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.action_xml import _side_datasource
 from tableau_local_mcp.field_refs import _resolve_sheet_field
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT
 
 # Date part derivations a highlight can name; Tableau writes them as MONTH(Order Date)
 _DATE_PARTS = ("Year", "Quarter", "Month", "Week", "Day")
@@ -49,11 +50,13 @@ def _mapping_pairs(
         if source is None:
             raise ToolFailure(
                 f"Field '{source_field}' not found in datasource '{src_name}'."
+                f" {_FIELD_NAMES_HINT}"
             )
         target = _resolve_sheet_field(root, target_field, tgt_ds, ds_param=False)
         if target is None:
             raise ToolFailure(
                 f"Field '{target_field}' not found in datasource '{tgt_name}'."
+                f" {_FIELD_NAMES_HINT}"
             )
         for info in (source, target):
             if info["column_elem"].tag == "group":
@@ -102,7 +105,10 @@ def _highlight_captions(
     for field in fields:
         info = _resolve_sheet_field(root, field, ds, ds_param=False)
         if info is None:
-            raise ToolFailure(f"Field '{field}' not found in datasource '{ds_name}'.")
+            raise ToolFailure(
+                f"Field '{field}' not found in datasource '{ds_name}'."
+                f" {_FIELD_NAMES_HINT}"
+            )
         col = info["column_elem"]
         label = col.get("caption") or info["internal_name"]
         if col.tag == "group":
@@ -115,7 +121,8 @@ def _highlight_captions(
         if "," in label:
             raise ToolFailure(
                 f"'{label}' has a comma in its caption, so a highlight cannot name it."
-                " Rename the field."
+                " Leave it out of highlight_fields, or omit highlight_fields for all"
+                " shared fields; rename it only if the user asks."
             )
         caption = label
         if col.get("datatype") in ("date", "datetime"):

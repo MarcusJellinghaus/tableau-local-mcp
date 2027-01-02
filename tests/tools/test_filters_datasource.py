@@ -266,7 +266,9 @@ def test_remove_without_matching_filter_is_an_error(
 ) -> None:
     path = write_twb(_FILTERED_TWB)
 
-    with pytest.raises(ToolFailure, match=r"^No matching datasource filters found\.$"):
+    with pytest.raises(
+        ToolFailure, match=r"^No matching datasource filters found\. list_filters"
+    ):
         run_tool(
             fd.remove_data_source_filter,
             fd.RemoveDatasourceFilterInput,

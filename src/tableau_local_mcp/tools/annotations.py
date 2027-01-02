@@ -19,7 +19,8 @@ from tableau_local_mcp.models_common import (
     WorkbookPath,
     _removal_target,
 )
-from tableau_local_mcp.replies import _count, _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _count, _reply
+from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER
 from tableau_local_mcp.xml_helpers import (
@@ -112,13 +113,8 @@ async def add_reference_line(params: AddReferenceLineInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     _check_formula(params.formula)
     if params.formula not in _FORMULAS:
@@ -147,7 +143,7 @@ async def add_reference_line(params: AddReferenceLineInput) -> str:
     ds, _ = _find_ws_datasource(root, ws, params.data_source_name)
     info = _resolve_sheet_field(root, params.axis_field, ds, ds_param=True)
     if info is None:
-        raise ToolFailure(f"Field '{params.axis_field}' not found.")
+        raise ToolFailure(f"Field '{params.axis_field}' not found. {_FIELD_NAMES_HINT}")
     set_elem = info["column_elem"]
     if set_elem.tag == "group":
         label = set_elem.get("caption") or info["internal_name"]
@@ -257,25 +253,24 @@ async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     lines = ws.findall(".//reference-line")
     existing = [i for line in lines if (i := line.get("id"))]
     if without_id := len(lines) - len(existing):
         existing.append(f"{without_id} without an id (only removed with remove_all)")
+    nothing = (
+        "No reference lines found to remove. "
+        "describe_workbook with sheet_name shows the reference lines and their ids."
+    )
     target = _removal_target(
         params.reference_line_id,
         params.remove_all,
         existing,
         f"reference lines on '{params.worksheet_name}'",
         "reference_line_id",
-        nothing="No reference lines found to remove.",
+        nothing=nothing,
     )
 
     removed_ids: set[str] = set()
@@ -291,7 +286,7 @@ async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
             removed += 1
 
     if removed == 0:
-        raise ToolFailure("No reference lines found to remove.")
+        raise ToolFailure(nothing)
 
     # Line formats sit in <table><style>, or in <worksheet><style> from older versions.
     for fmt in ws.findall(".//style-rule[@element='refline']/format"):
@@ -369,13 +364,8 @@ async def add_annotation(params: AddAnnotationInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     table = ws.find(".//table")
     if table is None:
@@ -439,25 +429,26 @@ async def remove_annotation(params: RemoveAnnotationInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     texts = {
         anno: "".join(r.text or "" for r in anno.findall(".//run"))
         for anno in ws.findall(".//annotations/annotation")
     }
+    quoted = [f"'{text}'" for text in texts.values()]
+    # No tool lists annotations, so the refusal does.
+    nothing = (
+        "No matching annotations found. "
+        f"Annotations on '{params.worksheet_name}': {', '.join(quoted) or 'none'}."
+    )
     target = _removal_target(
         params.text,
         params.remove_all,
-        [f"'{text}'" for text in texts.values()],
+        quoted,
         f"annotations on '{params.worksheet_name}'",
         "text",
-        nothing="No matching annotations found.",
+        nothing=nothing,
     )
 
     removed = 0
@@ -472,7 +463,7 @@ async def remove_annotation(params: RemoveAnnotationInput) -> str:
             parent.remove(annotations)
 
     if removed == 0:
-        raise ToolFailure("No matching annotations found.")
+        raise ToolFailure(nothing)
 
     _store_workbook(params.file_path, tree)
     return _reply(
@@ -526,13 +517,8 @@ async def add_totals(params: AddTotalsInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     table = ws.find("table")
     if table is None:

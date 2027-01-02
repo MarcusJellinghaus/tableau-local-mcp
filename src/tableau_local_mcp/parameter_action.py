@@ -11,6 +11,7 @@ from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.field_refs import _resolve_sheet_field, _stored_parts
 from tableau_local_mcp.field_uses import _attr_chains, _measure_values
 from tableau_local_mcp.formula_text import _escape_name
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT
 from tableau_local_mcp.xml_helpers import _parameter_column
 
 # Aggregation word as the tools take it -> the action's agg-type
@@ -112,7 +113,7 @@ def _common_ref(
         raise ToolFailure(
             f"Field '{field_name}' is not on Rows, Columns or the marks card of:"
             f" {', '.join(missing)}. The action takes its value from every source"
-            " sheet."
+            " sheet. Add it with modify_shelves or add_mark_property."
         )
     first, *others = per_sheet.values()
     common = [name for name in first if all(name in refs for refs in others)]
@@ -153,7 +154,10 @@ def _parameter_source(
     ds, ds_name = _side_datasource(root, sources)
     info = _resolve_sheet_field(root, field_name, ds, ds_param=False)
     if info is None:
-        raise ToolFailure(f"Field '{field_name}' not found in datasource '{ds_name}'.")
+        raise ToolFailure(
+            f"Field '{field_name}' not found in datasource '{ds_name}'."
+            f" {_FIELD_NAMES_HINT}"
+        )
     column = info["column_elem"]
     label = column.get("caption") or info["internal_name"]
     if column.tag == "group":

@@ -68,7 +68,7 @@ def _table_calc(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str,
         ),
         pytest.param(
             _alias(field_name="Nope", aliases={"a": "b"}),
-            "^Field 'Nope' not found in datasource 'Sales'.$",
+            "^Field 'Nope' not found in datasource 'Sales'. list_fields shows the names.$",
             id="alias-unknown-field",
         ),
         pytest.param(
@@ -78,12 +78,14 @@ def _table_calc(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str,
         ),
         pytest.param(
             _folder(folder_name="Money", field_names=["Amount", "Nope", "Gone"]),
-            "^Field\\(s\\) not found in datasource 'Sales': Nope, Gone$",
+            "^Field\\(s\\) not found in datasource 'Sales': Nope, Gone\\. "
+            "list_fields shows the names\\.$",
             id="folder-unknown-field",
         ),
         pytest.param(
             _table_calc(compute_using=["Region", "Nope"]),
-            "^Field\\(s\\) not found in datasource 'Sales': Nope$",
+            "^Field\\(s\\) not found in datasource 'Sales': Nope\\. "
+            "list_fields shows the names\\.$",
             id="table-calc-unknown-compute-using",
         ),
         pytest.param(

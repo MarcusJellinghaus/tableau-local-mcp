@@ -218,6 +218,7 @@ def _resolve_sheets(
         if found not in dashboard_sheets:
             raise ToolFailure(
                 f"{role} worksheet '{found}' is not on dashboard '{dashboard}'."
+                " Add it with add_dashboard_item."
             )
         actual.append(found)
     return list(dict.fromkeys(actual))
@@ -326,7 +327,10 @@ async def add_action(params: AddActionInput) -> str:
         a.get("caption", "").lower() == params.action_name.lower()
         for a in _workbook_actions(root)
     ):
-        raise ToolFailure(f"An action named '{params.action_name}' already exists.")
+        raise ToolFailure(
+            f"An action named '{params.action_name}' already exists. "
+            "Choose another name."
+        )
 
     pairs: list[tuple[str, str]] = []
     captions: list[str] = []

@@ -22,7 +22,7 @@ from tableau_local_mcp.filter_xml import (
     _shown_measures,
 )
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _reply
 from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
@@ -86,7 +86,9 @@ def _measure_infos(
     for field in fields:
         info = _resolve_sheet_field(root, field, ds, ds_param=False)
         if info is None:
-            raise ToolFailure(f"Field '{field}' not found in datasource.")
+            raise ToolFailure(
+                f"Field '{field}' not found in datasource. {_FIELD_NAMES_HINT}"
+            )
         if info["ci_type"] != "quantitative":
             raise ToolFailure(
                 f"'{field}' is a dimension; measure_values takes measures."
@@ -286,7 +288,9 @@ def _shelf_refs(
         resolved = _shelf_ref(root, field, ds)
         if resolved is None:
             hint = _month_hint(root, field, ds)
-            raise ToolFailure(f"Field '{field}' not found in datasource.{hint}")
+            raise ToolFailure(
+                f"Field '{field}' not found in datasource. {_FIELD_NAMES_HINT}{hint}"
+            )
         refs.append(resolved)
     return refs
 

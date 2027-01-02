@@ -125,7 +125,8 @@ def test_reorder_keeps_parameter_ref(tmp_path: Path) -> None:
     [
         (
             "[nope].[Amount]",
-            r"^Unknown datasource \[nope\] in \[nope\]\.\[Amount\]\.$",
+            r"^Unknown datasource \[nope\] in \[nope\]\.\[Amount\]\. "
+            r"describe_workbook shows the names\.$",
         ),
         ("foo:Amount:qk", r"^Field 'foo:Amount:qk' has the unknown prefix 'foo'\."),
         (
@@ -192,7 +193,8 @@ def test_modify_axis_plain_name_on_own_sheet(tmp_path: Path) -> None:
     [
         (
             "[nope].[sum:Amount:qk]",
-            r"^Unknown datasource \[nope\] in \[nope\]\.\[sum:Amount:qk\]\.$",
+            r"^Unknown datasource \[nope\] in \[nope\]\.\[sum:Amount:qk\]\. "
+            r"describe_workbook shows the names\.$",
         ),
         (
             "[Parameters].[Parameter 1]",

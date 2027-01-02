@@ -195,7 +195,10 @@ def test_an_id_that_is_no_item_of_the_board_is_refused(
     etree.SubElement(zones, "zone", {"id": "99", "x": "0", "y": "0"})
     before = etree.tostring(_root(path))
 
-    message = f"Item '{item_id}' not found on dashboard 'Dash'."
+    message = (
+        f"Item '{item_id}' not found on dashboard 'Dash'."
+        " describe_workbook with sheet_name shows the items and their ids."
+    )
     with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
         _remove(run_tool, path, item_id)
 

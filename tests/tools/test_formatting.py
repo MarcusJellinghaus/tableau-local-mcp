@@ -165,7 +165,7 @@ def _remove_table(path: Path) -> None:
             (["Amount"], ["Region"]),
             None,
             {"worksheet_name": "Nope"},
-            r"^Worksheet 'Nope' not found\.$",
+            r"^Worksheet 'Nope' not found\. Available: Sheet 1$",
             id="unknown-worksheet",
         ),
     ],
@@ -266,7 +266,7 @@ def _set_format(path: Path, **kwargs: Any) -> str:
         pytest.param(
             None,
             {"worksheet_name": "Nope"},
-            r"^Worksheet 'Nope' not found\.$",
+            r"^Worksheet 'Nope' not found\. Available: Sheet 1$",
             id="unknown-worksheet",
         ),
     ],
@@ -414,7 +414,9 @@ def test_unknown_field_is_an_error_and_adds_no_column(
 ) -> None:
     path = write_twb(_TWB)
     with pytest.raises(
-        ToolFailure, match=r"^Field 'Missing' not found in datasource 'Sales'\.$"
+        ToolFailure,
+        match=r"^Field 'Missing' not found in datasource 'Sales'\. "
+        r"list_fields shows the names\.$",
     ):
         run_tool(
             modify_field_format,

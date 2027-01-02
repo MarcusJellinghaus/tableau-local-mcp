@@ -505,7 +505,9 @@ def test_remove_does_not_touch_similar_names(
             f"          <sort class='natural' column='[{_DS}].[sum:Sales Target:qk]' direction='ASC' />"
         )
     )
-    with pytest.raises(ToolFailure, match=r"^No matching sorts found\.$"):
+    with pytest.raises(
+        ToolFailure, match=r"^No matching sorts found\. describe_workbook"
+    ):
         _remove(run_tool, path, "Sales")
 
     assert len(_sort_elems(path)) == 2
@@ -516,7 +518,9 @@ def test_remove_from_worksheet_without_view_is_an_error(
 ) -> None:
     path = write_twb(_twb("").replace("<view>", "<!--").replace("</view>", "-->"))
 
-    with pytest.raises(ToolFailure, match=r"^No matching sorts found\.$"):
+    with pytest.raises(
+        ToolFailure, match=r"^No matching sorts found\. describe_workbook"
+    ):
         _remove(run_tool, path, None)
 
 
@@ -526,7 +530,9 @@ def test_unknown_worksheet_is_an_error(
 ) -> None:
     path = write_twb(_twb(""))
 
-    with pytest.raises(ToolFailure, match=r"^Worksheet 'Nope' not found\.$"):
+    with pytest.raises(
+        ToolFailure, match=r"^Worksheet 'Nope' not found\. Available: Sheet 1$"
+    ):
         if remove:
             run_tool(
                 sorts.remove_sort,

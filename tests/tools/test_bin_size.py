@@ -245,7 +245,12 @@ def test_unchanged_size_names_no_places(run_tool: Run, write_twb: Write) -> None
 @pytest.mark.parametrize(
     ("field", "size", "error"),
     [
-        pytest.param("Amount", 10, "^'Amount' is not a bin.$", id="no-calculation"),
+        pytest.param(
+            "Amount",
+            10,
+            "^'Amount' is not a bin. list_fields shows the bins.$",
+            id="no-calculation",
+        ),
         pytest.param(_NAME, float("inf"), "finite number", id="infinite"),
         pytest.param(
             "Param bin",

@@ -150,11 +150,13 @@ def test_tooltip_long_form_by_caption_writes_the_short_forms_reference(
     [
         (
             "<[nope].[sum:Amount:qk]>",
-            "Unknown datasource [nope] in [nope].[sum:Amount:qk].",
+            "Unknown datasource [nope] in [nope].[sum:Amount:qk]."
+            " describe_workbook shows the names.",
         ),
         (
             "<[federated.a].[sum:Nope:qk]>",
-            "Unknown field [sum:Nope:qk] in datasource 'Sales'.",
+            "Unknown field [sum:Nope:qk] in datasource 'Sales'."
+            " list_fields shows the names.",
         ),
     ],
     ids=["unknown_datasource", "unknown_field"],

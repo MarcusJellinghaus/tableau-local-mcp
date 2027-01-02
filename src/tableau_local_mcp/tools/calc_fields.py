@@ -26,7 +26,7 @@ from tableau_local_mcp.formula_text import (
     _is_name_chain,
 )
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _reply
 from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
@@ -58,7 +58,7 @@ class AddCalculatedFieldInput(ToolInput):
     )
     formula: str = Field(
         ...,
-        description="Tableau calculation formula (e.g., '[Profit] / [Sales]')",
+        description="Tableau calculation formula (e.g., 'SUM([Profit]) / SUM([Sales])')",
         min_length=1,
     )
     data_type: Literal["string", "integer", "real", "boolean", "date", "datetime"] = (
@@ -88,7 +88,8 @@ def _compute_using_refs(
     missing = [f or "''" for f, c in zip(fields, cols, strict=True) if c is None]
     if missing:
         raise ToolFailure(
-            f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}"
+            f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}."
+            f" {_FIELD_NAMES_HINT}"
         )
     # The stored name is written unchanged: it may hold an escaped ] or two parts
     ds_name = ds.get("name", "")
@@ -212,6 +213,12 @@ class ModifyCalculatedFieldInput(ToolInput):
     )
 
 
+_CHANGE_OTHERS = (
+    "Change a set with modify_set, a group with modify_group, "
+    "a parameter with modify_parameter, a bin with modify_field."
+)
+
+
 def _find_calculated_field(
     ds: etree._Element, field_name: str, ds_caption: str
 ) -> _Field:
@@ -246,9 +253,12 @@ def _find_calculated_field(
     if any(_match(known, ref) for ref in refs):
         raise ToolFailure(
             f"'{field_name}' in datasource '{ds_caption}' isn't a calculated field; "
-            "only a calculated field's formula can be changed."
+            f"only a calculated field's formula can be changed. {_CHANGE_OTHERS}"
         )
-    raise ToolFailure(f"Unknown field '{field_name}' in datasource '{ds_caption}'.")
+    raise ToolFailure(
+        f"Unknown field '{field_name}' in datasource '{ds_caption}'."
+        f" {_FIELD_NAMES_HINT} {_CHANGE_OTHERS}"
+    )
 
 
 @mcp.tool(
@@ -410,6 +420,7 @@ async def remove_calculated_field(params: RemoveCalculatedFieldInput) -> str:
         ):
             raise ToolFailure(
                 f"'{params.field_name}' is not a calculated field and cannot be removed."
+                " To hide it, use modify_field."
             )
         note = _remove_unused(tree.getroot(), ds, col)
         _store_workbook(params.file_path, tree)
@@ -417,4 +428,6 @@ async def remove_calculated_field(params: RemoveCalculatedFieldInput) -> str:
 
     raise ToolFailure(
         f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+        f" {_FIELD_NAMES_HINT}"
+        " Remove a set with remove_set, a parameter with remove_parameter."
     )

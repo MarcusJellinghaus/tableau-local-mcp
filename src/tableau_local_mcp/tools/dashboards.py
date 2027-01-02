@@ -539,29 +539,18 @@ class RemoveDashboardInput(ToolInput):
 async def remove_dashboard(params: RemoveDashboardInput) -> str:
     """Remove a dashboard with its window, preview image and actions.
 
+    An unknown dashboard fails with the ``ToolFailure`` of ``_dashboard_named``.
+
     Returns:
         One line naming what was removed besides the dashboard.
-
-    Raises:
-        ToolFailure: If the dashboard is not found; the message says why.
     """
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    # Remove dashboard element
-    dashboards = root.find("dashboards")
-    if dashboards is None:
-        raise ToolFailure("No dashboards section in workbook.")
-
-    removed = False
-    for db in dashboards.findall("dashboard"):
-        if db.get("name") == params.dashboard_name:
-            dashboards.remove(db)
-            removed = True
-            break
-
-    if not removed:
-        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
+    db = _dashboard_named(root, params.dashboard_name)
+    params.dashboard_name = db.get("name", "")
+    dashboards = root.findall("dashboards")[0]
+    dashboards.remove(db)
     # The schema requires at least one dashboard in <dashboards>
     if len(dashboards) == 0:
         root.remove(dashboards)

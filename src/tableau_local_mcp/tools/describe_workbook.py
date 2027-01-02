@@ -541,13 +541,17 @@ class DescribeWorkbookInput(ToolInput):
     annotations=tool_labels(read_only=True, destructive=False, idempotent=True),
 )
 async def describe_workbook(params: DescribeWorkbookInput) -> str:
-    """Describe a .twb or .twbx workbook: an overview, or the details of one sheet.
+    """Start here.
 
-    Without sheet_name: the Tableau release, each datasource with its connections and
-    extract, the files in a .twbx, one line per dashboard or story (title, size, sheets,
-    filter cards, actions), one line per worksheet (fields, mark, mark properties,
-    filters; hidden, and its datasource when there are several), and the number of
-    fields, calculated fields and parameters. With sheet_name: a worksheet's details,
+    Shows what is in a workbook: the names of all data sources, worksheets, dashboards
+    and stories. Other tools need these names. With `sheet_name`: one sheet in detail. For
+    fields, parameters and sets, use `list_fields`, `list_parameters` and `list_sets`.
+
+    Reads a .twb or .twbx. Without sheet_name also: the Tableau release, each data
+    source's connections and extract, the files in a .twbx, each dashboard's or story's
+    title, size, sheets, filter cards and actions, each worksheet's fields, mark, mark
+    properties and filters (hidden, and its data source when there are several), and the
+    number of fields, calculated fields and parameters. A worksheet's details are: its
     fields in short form (``sum:Amount:qk``) that other tools take, manual sort
     orders, reference line ids and labels, axis titles and fixed ranges, legends,
     compute using, shared filters, the fit of its own tab, the dashboards and stories

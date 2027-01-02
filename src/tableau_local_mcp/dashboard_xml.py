@@ -1,4 +1,4 @@
-"""Dashboard lookups and the zone, size, title, colour/font and filter helpers."""
+"""Dashboard zone, size, title, colour/font and filter helpers."""
 
 import re
 from collections.abc import Iterable
@@ -22,18 +22,6 @@ from tableau_local_mcp.dashboard_sizing import (
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.xml_helpers import _find_ws_datasource
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order, _zone_kind
-
-
-def _find_dashboard(root: etree._Element, name: str) -> etree._Element | None:
-    """Find a dashboard of the workbook by name.
-
-    Returns:
-        The ``<dashboard>`` element, or None when no dashboard has that name.
-    """
-    for db in root.findall("./dashboards/dashboard"):
-        if db.get("name") == name:
-            return db
-    return None
 
 
 def _dashboard_zones(db: etree._Element) -> etree._Element:
@@ -65,7 +53,7 @@ def _refuse_off_board(db: etree._Element, sheet: str) -> None:
     if zones is None or sheet not in _sheets_in(zones):
         raise ToolFailure(
             f"Worksheet '{sheet}' isn't on '{db.get('name', '')}';"
-            " place it on the dashboard first."
+            " place it on the dashboard first with add_dashboard_item."
         )
 
 
@@ -237,6 +225,7 @@ def _flow_parent(db: etree._Element, parent_zone_id: str) -> etree._Element:
             )
         raise ToolFailure(
             f"Item '{parent_zone_id}' not found on '{db.get('name', '')}'."
+            " describe_workbook with sheet_name shows the items and their ids."
         )
     kind = _zone_kind(parent)
     if kind not in _DIMENSION:

@@ -210,7 +210,7 @@ def test_sheet_without_that_encoding_is_refused(
     before = _cached(path)
 
     with pytest.raises(
-        ToolFailure, match=r"^Worksheet 'Sheet 1' has no field on size\.$"
+        ToolFailure, match=r"^Worksheet 'Sheet 1' has no field on size\. Add one"
     ):
         _add(run_tool, path, worksheet_name="Sheet 1", mark_property="size")
     assert _cached(path) == before
@@ -337,7 +337,8 @@ def test_sheet_not_on_the_dashboard_is_refused(
 
     with pytest.raises(
         ToolFailure,
-        match=r"^Worksheet 'Sheet 2' isn't on 'Dash'; place it on the dashboard first\.$",
+        match=r"^Worksheet 'Sheet 2' isn't on 'Dash'; "
+        r"place it on the dashboard first with add_dashboard_item\.$",
     ):
         _add(run_tool, path, worksheet_name="Sheet 2", mark_property="color")
     assert _legends(path) == []
@@ -456,7 +457,7 @@ def test_legend_node_of_a_sheet_without_the_encoding_is_refused(
     path = write_twb(BASE_TWB)
 
     with pytest.raises(
-        ToolFailure, match=r"^Worksheet 'Sheet 1' has no field on size\.$"
+        ToolFailure, match=r"^Worksheet 'Sheet 1' has no field on size\. Add one"
     ):
         _build(
             run_tool,
@@ -472,7 +473,7 @@ def test_legend_node_of_a_sheet_without_the_encoding_is_refused(
     ("legend_type", "message"),
     [
         ("colour", r"^Invalid legend type 'colour'\. Use: color, size, shape$"),
-        ("size", r"^Worksheet 'Sheet 1' has no field on size\.$"),
+        ("size", r"^Worksheet 'Sheet 1' has no field on size\. Add one"),
     ],
 )
 def test_modify_legend_keeps_its_refusals(

@@ -130,7 +130,9 @@ def _targets(
         )
         if similar:
             message += f" Similar fields: {', '.join(similar)}."
-        raise ToolFailure(message)
+        raise ToolFailure(
+            f"{message} list_fields, list_parameters and list_sets show the names."
+        )
     return targets
 
 

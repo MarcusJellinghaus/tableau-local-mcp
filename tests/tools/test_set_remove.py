@@ -121,7 +121,9 @@ def test_group_that_is_no_set_is_not_found_and_stays(
 
     text = _refusal(run_tool, path, "Action (Region)")
 
-    assert text == "Set 'Action (Region)' not found in datasource 'Sales'."
+    assert text.startswith(
+        "Set 'Action (Region)' not found in datasource 'Sales'. Sets: "
+    )
     assert _root(path).find(f"{_SALES_DS}/group[@name='[Action (Region)]']") is not None
 
 

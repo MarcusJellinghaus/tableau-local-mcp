@@ -376,12 +376,12 @@ def test_header_font_alone_is_a_setting(workbook: Path) -> None:
     [
         pytest.param(
             {"dashboard_name": "Nope"},
-            r"^Dashboard 'Nope' not found\.$",
+            r"^Dashboard 'Nope' not found\. Available: Dash$",
             id="unknown-dashboard",
         ),
         pytest.param(
             {"dashboard_name": "Nope", "dashboard_background_color": "#222222"},
-            r"^Dashboard 'Nope' not found\.$",
+            r"^Dashboard 'Nope' not found\. Available: Dash$",
             id="unknown-dashboard-with-colour",
         ),
         pytest.param(
@@ -391,7 +391,7 @@ def test_header_font_alone_is_a_setting(workbook: Path) -> None:
         ),
         pytest.param(
             {"worksheet_names": ["Sheet 1", "Nope"]},
-            "^Worksheet\\(s\\) not found: Nope$",
+            "^Worksheet\\(s\\) not found: Nope\\. Available: Sheet 1$",
             id="one-unknown-worksheet",
         ),
     ],
@@ -546,7 +546,7 @@ def test_mark_palette_alone_without_color_encoding_is_an_error(
     before = _dump(path)
     with pytest.raises(
         ToolFailure,
-        match=r"^No targeted worksheet has a field on Color for mark_palette\.$",
+        match=r"^No targeted worksheet has a field on Color for mark_palette; add one",
     ):
         _apply(path, mark_palette="tableau10_0", worksheet_names=["Sheet 2"])
     assert _dump(path) == before

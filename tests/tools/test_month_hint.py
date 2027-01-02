@@ -24,6 +24,7 @@ from tableau_local_mcp.tools.worksheets_create import (
 )
 from tableau_local_mcp.workbook_io import _check_path, _tree_hash
 
+_NAMES = "list_fields shows the names."
 _HINT = (
     " For all years added together (January to December) use 'mn:Order Date:ok';"
     " for a timeline, one point per month and year, 'tmn:Order Date:qk'."
@@ -64,7 +65,9 @@ def test_modify_shelves_hint(
         worksheet_name="Sheet 1",
         columns=["MONTH(Order Date)"],
     )
-    assert message == "Field 'MONTH(Order Date)' not found in datasource." + _HINT
+    assert message == (
+        f"Field 'MONTH(Order Date)' not found in datasource. {_NAMES}{_HINT}"
+    )
 
 
 def test_create_worksheet_lists_all_unresolved_fields(
@@ -79,7 +82,9 @@ def test_create_worksheet_lists_all_unresolved_fields(
         worksheet_name="Months",
         columns=["MONTH(Order Date)", "Nope"],
     )
-    assert message == "Could not resolve fields: MONTH(Order Date), Nope." + _HINT
+    assert message == (
+        f"Could not resolve fields: MONTH(Order Date), Nope. {_NAMES}{_HINT}"
+    )
 
 
 @pytest.mark.parametrize("color", ["MONTH(Order Date)", "month([Order Date])"])
@@ -96,7 +101,7 @@ def test_create_worksheet_gives_the_hint_once_per_field(
         columns=["MONTH(Order Date)"],
         color=color,
     )
-    assert message.endswith(f"{color}.{_HINT}")
+    assert message.endswith(f"{color}. {_NAMES}{_HINT}")
     assert message.count(_HINT) == 1
 
 
@@ -112,7 +117,7 @@ def test_create_worksheet_without_hint(
         worksheet_name="Months",
         columns=["Nope"],
     )
-    assert message == "Could not resolve fields: Nope"
+    assert message == f"Could not resolve fields: Nope. {_NAMES}"
 
 
 @pytest.mark.parametrize(
@@ -149,7 +154,7 @@ def test_create_combo_chart_hint(
     message = _refused(
         run_tool, path, create_combo_chart, CreateComboChartInput, **inputs
     )
-    assert message == start + _HINT
+    assert message == f"{start} {_NAMES}{_HINT}"
 
 
 @pytest.mark.parametrize("field", ["mn:Order Date:ok", "tmn:Order Date:qk"])

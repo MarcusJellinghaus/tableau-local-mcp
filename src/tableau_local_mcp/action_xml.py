@@ -363,7 +363,7 @@ def _join_exclude(names: list[str]) -> str:
         if "," in name:
             raise ToolFailure(
                 f"Worksheet '{name}' has a comma in its name, so the action cannot"
-                " leave it out. Rename the worksheet or make it a target."
+                " leave it out. Make it a target; rename it only if the user asks."
             )
     return ",".join(names)
 

@@ -39,7 +39,8 @@ def _legend_column(ws: etree._Element, legend_type: str) -> str:
         if column:
             return column
     raise ToolFailure(
-        f"Worksheet '{ws.get('name', '')}' has no field on {legend_type}."
+        f"Worksheet '{ws.get('name', '')}' has no field on {legend_type}. "
+        "Add one with add_mark_property."
     )
 
 

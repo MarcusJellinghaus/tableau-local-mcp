@@ -134,7 +134,7 @@ def test_remove_does_not_match_the_datasource_name(
 ) -> None:
     path = write_twb(_twb(_filter("sum:Sales:qk")))
 
-    with pytest.raises(ToolFailure, match=r"^No matching filters found\.$"):
+    with pytest.raises(ToolFailure, match=r"^No matching filters found\. list_filters"):
         _remove(run_tool, path, "Region")
 
     assert (

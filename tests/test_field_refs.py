@@ -63,7 +63,10 @@ def test_split_unknown_datasource() -> None:
     root = _root()
     with pytest.raises(ToolFailure) as caught:
         _split_field_input(root, "[nope].[sum:Amount:qk]", _ds(root, "federated.a"))
-    assert str(caught.value) == "Unknown datasource [nope] in [nope].[sum:Amount:qk]."
+    assert str(caught.value) == (
+        "Unknown datasource [nope] in [nope].[sum:Amount:qk]."
+        " describe_workbook shows the names."
+    )
 
 
 @pytest.mark.parametrize(
@@ -317,7 +320,10 @@ def test_matcher_unknown_datasource_raises_once() -> None:
     root = _root()
     with pytest.raises(ToolFailure) as caught:
         _field_matcher(root, _ds(root, "federated.a"), "[nope].[Amount]")
-    assert str(caught.value) == "Unknown datasource [nope] in [nope].[Amount]."
+    assert str(caught.value) == (
+        "Unknown datasource [nope] in [nope].[Amount]."
+        " describe_workbook shows the names."
+    )
 
 
 def test_matcher_own_only_refuses_other_datasource() -> None:

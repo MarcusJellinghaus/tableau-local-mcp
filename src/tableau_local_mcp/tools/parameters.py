@@ -286,7 +286,10 @@ async def add_parameter(params: AddParameterInput) -> str:
     for col in params_ds.findall("column"):
         existing = col.get("caption", col.get("name", ""))
         if existing.lower() == params.parameter_name.lower():
-            raise ToolFailure(f"Parameter '{params.parameter_name}' already exists.")
+            raise ToolFailure(
+                f"Parameter '{params.parameter_name}' already exists. "
+                "To change it, use modify_parameter."
+            )
 
     internal_name = _next_parameter_name(root)
     value = _format_param_value(params.current_value, params.data_type)

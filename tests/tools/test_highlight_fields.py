@@ -169,7 +169,11 @@ def _add_top_set(path: Path) -> None:
         ("tmn:Order Date:ok", r"give a date part such as mn:Order Date:ok\.$"),
         ("Order Date", r"give a date part such as mn:Order Date:ok\.$"),
         ("North, South", "^'North, South' has a comma"),
-        ("Nope", "^Field 'Nope' not found in datasource 'federated.sales'.$"),
+        (
+            "Nope",
+            "^Field 'Nope' not found in datasource 'federated.sales'. "
+            "list_fields shows the names.$",
+        ),
     ],
 )
 def test_wrong_field_is_refused(

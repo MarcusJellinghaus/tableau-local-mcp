@@ -20,7 +20,8 @@ from tableau_local_mcp.models_common import (
     WorkbookPath,
     _removal_target,
 )
-from tableau_local_mcp.replies import _count, _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _count, _reply
+from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
@@ -39,21 +40,6 @@ from tableau_local_mcp.xml_order import (
 
 # Aggregation of a sort-by field → derivation prefix of its column reference
 _AGG_PREFIX = {"sum": "sum", "avg": "avg", "min": "min", "max": "max", "count": "cnt"}
-
-
-def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
-    """Find a worksheet by its exact name.
-
-    Returns:
-        The ``<worksheet>`` element.
-
-    Raises:
-        ToolFailure: If no worksheet has that name; the message says why.
-    """
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == name:
-            return w
-    raise ToolFailure(f"Worksheet '{name}' not found.")
 
 
 class AddSortInput(ToolInput):
@@ -112,7 +98,8 @@ async def add_sort(params: AddSortInput) -> str:
     """
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    ws = _find_worksheet(root, params.worksheet_name)
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     # Find datasource
     ds, ds_name = _find_ws_datasource(root, ws, params.data_source_name)
@@ -123,14 +110,9 @@ async def add_sort(params: AddSortInput) -> str:
     # name may equal this caption.
     info = _resolve_field_full(params.field_name, ds, ds_name)
     if info is None:
-        avail = [
-            col.get("caption", "") or col.get("name", "").strip("[]")
-            for col in ds.findall("column")
-            if col.get("role")
-        ]
         raise ToolFailure(
             f"Field '{params.field_name}' not found in datasource "
-            f"'{ds.get('caption', ds_name)}'.\nAvailable: {', '.join(avail[:20])}"
+            f"'{ds.get('caption', ds_name)}'. {_FIELD_NAMES_HINT}"
         )
     qualified = str(info["qualified_ref"])
     infos = [info]
@@ -169,6 +151,7 @@ async def add_sort(params: AddSortInput) -> str:
         if sort_info is None:
             raise ToolFailure(
                 f"Sort-by field '{params.sort_by_field}' not found in datasource."
+                f" {_FIELD_NAMES_HINT}"
             )
         sort_col = sort_info["column_elem"]
         if sort_col.tag == "group":
@@ -262,11 +245,15 @@ async def remove_sort(params: RemoveSortInput) -> str:
     """
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    ws = _find_worksheet(root, params.worksheet_name)
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
+    nothing = (
+        "No matching sorts found. describe_workbook with sheet_name shows the sorts."
+    )
     view = ws.find("table/view")
     if view is None:
-        raise ToolFailure("No matching sorts found.")
+        raise ToolFailure(nothing)
 
     ds, _ = _find_ws_datasource(root, ws)
 
@@ -281,7 +268,7 @@ async def remove_sort(params: RemoveSortInput) -> str:
         list(dict.fromkeys(names)),
         f"sorts on '{params.worksheet_name}'",
         "field_name",
-        nothing="No matching sorts found.",
+        nothing=nothing,
     )
     if target:
         matches = _field_matcher(root, ds, target)
@@ -289,7 +276,7 @@ async def remove_sort(params: RemoveSortInput) -> str:
             (elem, attr) for elem, attr in candidates if matches(elem.get(attr, ""))
         ]
     if not candidates:
-        raise ToolFailure("No matching sorts found.")
+        raise ToolFailure(nothing)
 
     for elem, _attr in candidates:
         parent = elem.getparent()

@@ -131,7 +131,9 @@ def test_formula_using_a_new_field_gets_its_internal_name(
 def test_unknown_field_is_refused(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     message = _refused(run_tool, path, "Double", "[Revenue] * 2")
-    assert message == "Unknown field [Revenue] in datasource 'demo'."
+    assert message == (
+        "Unknown field [Revenue] in datasource 'demo'. list_fields shows the names."
+    )
 
 
 def test_unclosed_bracket_is_refused(

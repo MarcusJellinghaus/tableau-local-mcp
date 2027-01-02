@@ -24,7 +24,7 @@ from tableau_local_mcp.formula_text import (
     _qualifier_readings,
 )
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups
 from tableau_local_mcp.tooltip_refs import _tooltip_placeholder
 from tableau_local_mcp.workbook_io import (
@@ -155,8 +155,11 @@ def _resolve_field_ref(
         ]
         fields = _known_fields(named)
         if not any(_match(fields, c) for c in candidates):
+            hint = (
+                "list_parameters shows the names." if is_params else _FIELD_NAMES_HINT
+            )
             raise ToolFailure(
-                f"Unknown field {part} in datasource '{_ds_label(named)}'."
+                f"Unknown field {part} in datasource '{_ds_label(named)}'. {hint}"
             )
     return f"<{_escape_name(ds_name)}.{part}>"
 
