@@ -400,6 +400,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   order, for `modify_shelves`; `_sheet_measures` does both for a sheet's table,
   for `modify_color_palette` in `tools/color_palette.py`); imports nothing from
   the package
+- `bin_values.py`: the values of a worksheet filter on a bin: `_bin_filter_values` turns start
+  values into the stored bin numbers (`start = peg + number × size`, exact fractions) or
+  refuses them. The one place with that formula; imports `xml_helpers` (`_field_caption`)
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
   <param>`; the first entry is always whole), `_fit_groups` (the same for grouped name lists,
@@ -430,6 +433,7 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `_ref_datasource`, `_field_caption`, `_ds_label`, `_is_continuous`, `_ref_parts`),
 `formula_text` (`_unbracket`) and `filter_xml` (`_sheet_measures`),
 `annotation_xml` → `xml_helpers` (`_AGGREGATIONS`, `_find_column_in_ds`),
+`bin_values` → `xml_helpers`,
 `formula_text` (`_is_name_chain`, `_split_chain`, `_unbracket`) and `value_keys`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml`, `palette_xml` and
 `field_columns` → `xml_order` (`palette_xml`: `_insert_in_order`, `_insert_in_ds_order`),

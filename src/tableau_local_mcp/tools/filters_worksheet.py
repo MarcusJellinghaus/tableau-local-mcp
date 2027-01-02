@@ -7,6 +7,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.bin_values import _bin_filter_values
 from tableau_local_mcp.dashboard_xml import _board_zones_note, _remove_filter_zones
 from tableau_local_mcp.field_lookup import _field_info, _is_aggregated, _legacy_ref
 from tableau_local_mcp.field_refs import (
@@ -120,7 +121,8 @@ class AddWorksheetFilterInput(ToolInput):
         default=None,
         description=(
             "Values to include/exclude for categorical filters "
-            "(e.g., ['East', 'West']; for a set: 'In' or 'Out'). "
+            "(e.g., ['East', 'West']; for a set: 'In' or 'Out'; "
+            "for a bin: its start values, e.g. '500'). "
             "Shared: omit to join."
         ),
     )
@@ -338,6 +340,9 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     ds_name = ds_elem.get("name", "")
     if params.apply_to.lower() == "rows":
         info = _row_info(info, ds_name, params.field_name)
+    values = _bin_filter_values(
+        root, ds_elem, str(info["qualified_name"]), filter_type, params.values
+    )
 
     # Build the filter detached; it goes into the view once all checks passed.
     source = group = ""
@@ -347,7 +352,7 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         group = filt.get("filter-group", "")
     elif filter_type == "categorical":
         filt = _categorical_filter(
-            params.values,
+            values,
             mode,
             str(info["qualified_ref"]),
             str(info["qualified_name"]),
