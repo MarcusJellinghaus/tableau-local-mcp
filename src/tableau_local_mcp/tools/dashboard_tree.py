@@ -12,11 +12,11 @@ from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_das
 from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _edge_notes,
-    _find_dashboard,
     _has_title_zone,
 )
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.sheet_lookup import _dashboard_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
 
@@ -88,16 +88,15 @@ async def modify_dashboard_layout(params: ModifyDashboardLayoutInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    dash = _find_dashboard(root, params.dashboard_name)
-    if dash is None:
-        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
+    dash = _dashboard_named(root, params.dashboard_name)
+    params.dashboard_name = dash.get("name", "")
 
     had_title = _has_title_zone(dash)
     old_zones = dash.find("zones")
     if old_zones is not None:
         dash.remove(old_zones)
     zones = _dashboard_zones(dash)
-    name = dash.get("name", params.dashboard_name)
+    name = params.dashboard_name
     built = _build_layout(root, dash, params.layout, zones)
     if all(z.get("type-v2") == "layout-flow" for z in zones.iter("zone")):
         raise ToolFailure(

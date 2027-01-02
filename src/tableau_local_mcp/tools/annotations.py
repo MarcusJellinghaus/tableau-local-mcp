@@ -20,6 +20,7 @@ from tableau_local_mcp.models_common import (
     _removal_target,
 )
 from tableau_local_mcp.replies import _count, _reply
+from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER
 from tableau_local_mcp.xml_helpers import (
@@ -112,13 +113,8 @@ async def add_reference_line(params: AddReferenceLineInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     _check_formula(params.formula)
     if params.formula not in _FORMULAS:
@@ -257,13 +253,8 @@ async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     lines = ws.findall(".//reference-line")
     existing = [i for line in lines if (i := line.get("id"))]
@@ -369,13 +360,8 @@ async def add_annotation(params: AddAnnotationInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     table = ws.find(".//table")
     if table is None:
@@ -439,13 +425,8 @@ async def remove_annotation(params: RemoveAnnotationInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     texts = {
         anno: "".join(r.text or "" for r in anno.findall(".//run"))
@@ -526,13 +507,8 @@ async def add_totals(params: AddTotalsInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     table = ws.find("table")
     if table is None:

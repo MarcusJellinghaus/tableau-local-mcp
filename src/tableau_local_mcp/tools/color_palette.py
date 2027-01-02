@@ -19,8 +19,8 @@ from tableau_local_mcp.palette_xml import (
     _workbook_palette,
 )
 from tableau_local_mcp.replies import _also, _reply
+from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import _find_worksheet
 from tableau_local_mcp.xml_helpers import _is_continuous, _ref_parts, _table_style_rule
 
 
@@ -105,7 +105,8 @@ async def modify_color_palette(params: SetColorPaletteInput) -> str:
 
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    ws = _find_worksheet(root, params.worksheet_name)
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     table = ws.find("table")
     if table is None:

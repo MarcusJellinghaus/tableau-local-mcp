@@ -526,7 +526,9 @@ def test_unknown_worksheet_is_an_error(
 ) -> None:
     path = write_twb(_twb(""))
 
-    with pytest.raises(ToolFailure, match=r"^Worksheet 'Nope' not found\.$"):
+    with pytest.raises(
+        ToolFailure, match=r"^Worksheet 'Nope' not found\. Available: Sheet 1$"
+    ):
         if remove:
             run_tool(
                 sorts.remove_sort,

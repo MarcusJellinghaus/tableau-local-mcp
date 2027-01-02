@@ -11,6 +11,7 @@ from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.field_refs import _check_prefix, _resolve_any_field
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _GRID_DIRECTIONS,
@@ -89,22 +90,20 @@ async def modify_field_format(params: FormatFieldInput) -> str:
 def _find_worksheet(
     root: etree._Element, name: str, table_path: str
 ) -> tuple[etree._Element, etree._Element]:
-    """Find a worksheet by its exact name, and its ``<table>`` at ``table_path``.
+    """Find a worksheet as ``_worksheet_named`` does, and its ``<table>``.
 
     Returns:
-        The ``<worksheet>`` element and its ``<table>``.
+        The ``<worksheet>`` element and its ``<table>`` at ``table_path``.
 
     Raises:
         ToolFailure: If no worksheet has that name or it has no table; the message
             says why.
     """
-    for ws in root.findall(".//worksheet"):
-        if ws.get("name") == name:
-            table = ws.find(table_path)
-            if table is None:
-                raise ToolFailure(f"Worksheet '{name}' has no table.")
-            return ws, table
-    raise ToolFailure(f"Worksheet '{name}' not found.")
+    ws = _worksheet_named(root, name)
+    table = ws.find(table_path)
+    if table is None:
+        raise ToolFailure(f"Worksheet '{ws.get('name')}' has no table.")
+    return ws, table
 
 
 class SetAxisInput(ToolInput):
@@ -305,6 +304,7 @@ async def modify_axis(params: SetAxisInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws, table = _find_worksheet(root, params.worksheet_name, ".//table")
+    params.worksheet_name = ws.get("name", "")
 
     if has_range and not params.field_name:
         raise ToolFailure("fixed_range_min / fixed_range_max require field_name.")
@@ -550,7 +550,8 @@ async def modify_worksheet_format(params: SetWorksheetFormatInput) -> str:
         raise ToolFailure("No format changes specified.")
 
     tree = _parse_workbook_for_edit(params.file_path)
-    _, table = _find_worksheet(tree.getroot(), params.worksheet_name, "table")
+    ws, table = _find_worksheet(tree.getroot(), params.worksheet_name, "table")
+    params.worksheet_name = ws.get("name", "")
 
     if params.background_color:
         _drop_worksheet_background(table)

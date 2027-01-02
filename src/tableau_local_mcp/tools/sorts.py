@@ -21,6 +21,7 @@ from tableau_local_mcp.models_common import (
     _removal_target,
 )
 from tableau_local_mcp.replies import _count, _reply
+from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
@@ -39,21 +40,6 @@ from tableau_local_mcp.xml_order import (
 
 # Aggregation of a sort-by field → derivation prefix of its column reference
 _AGG_PREFIX = {"sum": "sum", "avg": "avg", "min": "min", "max": "max", "count": "cnt"}
-
-
-def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
-    """Find a worksheet by its exact name.
-
-    Returns:
-        The ``<worksheet>`` element.
-
-    Raises:
-        ToolFailure: If no worksheet has that name; the message says why.
-    """
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == name:
-            return w
-    raise ToolFailure(f"Worksheet '{name}' not found.")
 
 
 class AddSortInput(ToolInput):
@@ -112,7 +98,8 @@ async def add_sort(params: AddSortInput) -> str:
     """
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    ws = _find_worksheet(root, params.worksheet_name)
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     # Find datasource
     ds, ds_name = _find_ws_datasource(root, ws, params.data_source_name)
@@ -262,7 +249,8 @@ async def remove_sort(params: RemoveSortInput) -> str:
     """
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    ws = _find_worksheet(root, params.worksheet_name)
+    ws = _worksheet_named(root, params.worksheet_name)
+    params.worksheet_name = ws.get("name", "")
 
     view = ws.find("table/view")
     if view is None:

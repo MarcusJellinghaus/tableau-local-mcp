@@ -13,6 +13,7 @@ from tableau_local_mcp.palette_xml import (
     _sheets_coloured_by,
 )
 from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.sheet_lookup import _dashboard_named, _named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _is_continuous
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
@@ -191,22 +192,23 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
             "style all."
         )
     if params.worksheet_names:
-        known = {ws.get("name") for ws in all_ws}
-        unknown = [n for n in params.worksheet_names if n not in known]
+        own = root.findall("./worksheets/worksheet")
+        found = {n: _named(own, n) for n in params.worksheet_names}
+        unknown = [n for n, ws in found.items() if ws is None]
         if unknown:
-            raise ToolFailure(f"Worksheet(s) not found: {', '.join(unknown)}")
-        target_ws = [ws for ws in all_ws if ws.get("name") in params.worksheet_names]
+            available = ", ".join(w.get("name", "?") for w in own) or "(none)"
+            raise ToolFailure(
+                f"Worksheet(s) not found: {', '.join(unknown)}. Available: {available}"
+            )
+        # Each once: two spellings may name the same sheet
+        target_ws = list(dict.fromkeys(ws for ws in found.values() if ws is not None))
     else:
         target_ws = all_ws
 
     dash: etree._Element | None = None
     if params.dashboard_name:
-        for d in root.findall(".//dashboard"):
-            if d.get("name") == params.dashboard_name:
-                dash = d
-                break
-        if dash is None:
-            raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
+        dash = _dashboard_named(root, params.dashboard_name)
+        params.dashboard_name = dash.get("name", "")
     if params.dashboard_background_color and dash is None:
         raise ToolFailure("dashboard_background_color needs dashboard_name.")
 

@@ -165,7 +165,7 @@ def _remove_table(path: Path) -> None:
             (["Amount"], ["Region"]),
             None,
             {"worksheet_name": "Nope"},
-            r"^Worksheet 'Nope' not found\.$",
+            r"^Worksheet 'Nope' not found\. Available: Sheet 1$",
             id="unknown-worksheet",
         ),
     ],
@@ -266,7 +266,7 @@ def _set_format(path: Path, **kwargs: Any) -> str:
         pytest.param(
             None,
             {"worksheet_name": "Nope"},
-            r"^Worksheet 'Nope' not found\.$",
+            r"^Worksheet 'Nope' not found\. Available: Sheet 1$",
             id="unknown-worksheet",
         ),
     ],

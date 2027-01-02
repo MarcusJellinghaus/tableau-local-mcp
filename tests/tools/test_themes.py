@@ -376,12 +376,12 @@ def test_header_font_alone_is_a_setting(workbook: Path) -> None:
     [
         pytest.param(
             {"dashboard_name": "Nope"},
-            r"^Dashboard 'Nope' not found\.$",
+            r"^Dashboard 'Nope' not found\. Available: Dash$",
             id="unknown-dashboard",
         ),
         pytest.param(
             {"dashboard_name": "Nope", "dashboard_background_color": "#222222"},
-            r"^Dashboard 'Nope' not found\.$",
+            r"^Dashboard 'Nope' not found\. Available: Dash$",
             id="unknown-dashboard-with-colour",
         ),
         pytest.param(
@@ -391,7 +391,7 @@ def test_header_font_alone_is_a_setting(workbook: Path) -> None:
         ),
         pytest.param(
             {"worksheet_names": ["Sheet 1", "Nope"]},
-            "^Worksheet\\(s\\) not found: Nope$",
+            "^Worksheet\\(s\\) not found: Nope\\. Available: Sheet 1$",
             id="one-unknown-worksheet",
         ),
     ],

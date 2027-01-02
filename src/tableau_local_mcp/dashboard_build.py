@@ -40,6 +40,7 @@ from tableau_local_mcp.dashboard_xml import (
     _refuse_off_board,
 )
 from tableau_local_mcp.legend_xml import _legend_attrs, _legend_type
+from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.xml_helpers import _parameter_column
 from tableau_local_mcp.xml_order import _zone_kind
 
@@ -96,19 +97,21 @@ class _Context:
 
 
 def _tree_worksheet(root: etree._Element, name: Any) -> etree._Element:
-    """Find the worksheet a layout node names.
+    """Find the worksheet a layout node names, as ``_worksheet_named`` does.
 
     Returns:
         The ``<worksheet>`` element.
 
     Raises:
-        ToolFailure: If name is not a non-empty string or no worksheet has that name.
+        ToolFailure: If name is not a non-empty string or no worksheet has that
+            name; the message lists the worksheets.
     """
-    if isinstance(name, str) and name:
-        for ws in root.findall("./worksheets/worksheet"):
-            if ws.get("name") == name:
-                return ws
-    raise ToolFailure(f"Worksheet '{name}' not found.")
+    # A missing, empty or non-text name is never looked up
+    if not isinstance(name, str) or not name:
+        sheets = root.findall("./worksheets/worksheet")
+        available = ", ".join(w.get("name", "?") for w in sheets) or "(none)"
+        raise ToolFailure(f"Worksheet '{name}' not found. Available: {available}")
+    return _worksheet_named(root, name)
 
 
 def _zone_value(node: dict[str, Any], key: str, path: str) -> int:

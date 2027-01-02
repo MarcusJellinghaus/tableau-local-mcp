@@ -246,7 +246,10 @@ def test_field_already_on_a_repeatable_shelf_is_a_normal_reply(
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        ({"worksheet_name": "Nope"}, r"^Worksheet 'Nope' not found\.$"),
+        (
+            {"worksheet_name": "Nope"},
+            r"^Worksheet 'Nope' not found\. Available: Sheet 1, Sheet 2$",
+        ),
         ({"mark_property": "glow"}, "^Invalid mark_property 'glow'"),
         ({"field_name": "Nope"}, "^Field 'Nope' not found.\nAvailable: "),
     ],
@@ -353,7 +356,10 @@ def test_remove_mark_property_from_unknown_worksheet_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    with pytest.raises(ToolFailure, match=r"^Worksheet 'Nope' not found\.$"):
+    with pytest.raises(
+        ToolFailure,
+        match=r"^Worksheet 'Nope' not found\. Available: Sheet 1, Sheet 2$",
+    ):
         run_tool(
             remove_mark_property,
             RemoveEncodingInput,
