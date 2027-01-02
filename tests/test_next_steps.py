@@ -25,7 +25,11 @@ from tableau_local_mcp.tools.annotations import (
 )
 from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
+    ModifyCalculatedFieldInput,
+    RemoveCalculatedFieldInput,
     add_calculated_field,
+    modify_calculated_field,
+    remove_calculated_field,
 )
 from tableau_local_mcp.tools.color_palette import (
     SetColorPaletteInput,
@@ -461,3 +465,102 @@ def test_remove_set_lists_the_sets(write_twb: WriteTwb, run_tool: RunTool) -> No
 
     with _refused("Set 'Nope' not found in datasource 'Sales'. Sets: East, West"):
         run_tool(remove_set, RemoveSetInput, file_path=str(path), set_name="Nope")
+
+
+_REMOVE_OTHERS = "Remove a set with remove_set, a parameter with remove_parameter."
+_CHANGE_OTHERS = (
+    "Change a set with modify_set, a group with modify_group, "
+    "a parameter with modify_parameter, a bin with modify_field."
+)
+_OTHER_FIELDS = (
+    "<column caption='Amount (bin)' datatype='integer' name='[Amount (bin)]' "
+    "role='dimension' type='ordinal'>"
+    "<calculation class='bin' decimals='0' formula='[Amount]' peg='0' size='5' />"
+    "</column>"
+    "<column caption='Region Group' datatype='string' name='[Region (group)]' "
+    "role='dimension' type='nominal'>"
+    "<calculation class='categorical-bin' column='[Region]' new-bin='true' />"
+    "</column>"
+    "<group caption='Core' name='[Core]' name-style='unqualified'>"
+    "<groupfilter function='member' level='[Region]' member='&quot;West&quot;' />"
+    "</group>"
+)
+
+
+@pytest.mark.parametrize(
+    ("field_name", "message"),
+    [
+        pytest.param(
+            name,
+            f"Field '{name}' not found in datasource 'Sales'. "
+            f"{_FIELDS_HINT} {_REMOVE_OTHERS}",
+            id=kind,
+        )
+        for kind, name in (("set", "Core"), ("parameter", "Limit"))
+    ]
+    + [
+        pytest.param(
+            "Region",
+            "'Region' is not a calculated field and cannot be removed. "
+            "To hide it, use modify_field.",
+            id="database-field",
+        )
+    ],
+)
+def test_remove_calculated_field_on_something_else(
+    write_twb: WriteTwb, run_tool: RunTool, field_name: str, message: str
+) -> None:
+    path = _workbook_with_parameter(write_twb, run_tool)
+    run_tool(
+        add_set,
+        AddSetInput,
+        file_path=str(path),
+        set_name="Core",
+        field_name="Region",
+        members=["West"],
+    )
+
+    with _refused(message):
+        run_tool(
+            remove_calculated_field,
+            RemoveCalculatedFieldInput,
+            file_path=str(path),
+            field_name=field_name,
+        )
+
+
+def _not_calculated(name: str) -> str:
+    return (
+        f"'{name}' in datasource 'Sales' isn't a calculated field; only a "
+        "calculated field's formula can be changed."
+    )
+
+
+def _unknown(name: str) -> str:
+    return f"Unknown field '{name}' in datasource 'Sales'. {_FIELDS_HINT}"
+
+
+@pytest.mark.parametrize(
+    ("field_name", "message"),
+    [
+        pytest.param("Core", _not_calculated("Core"), id="set"),
+        pytest.param("Region Group", _not_calculated("Region Group"), id="group"),
+        pytest.param("Limit", _unknown("Limit"), id="parameter"),
+        pytest.param("Amount (bin)", _not_calculated("Amount (bin)"), id="bin"),
+    ],
+)
+def test_modify_calculated_field_on_something_else(
+    write_twb: WriteTwb, run_tool: RunTool, field_name: str, message: str
+) -> None:
+    path = write_twb(
+        PLAIN_TWB.replace("</datasource>", f"{_OTHER_FIELDS}</datasource>", 1)
+    )
+
+    with _refused(f"{message} {_CHANGE_OTHERS}"):
+        run_tool(
+            modify_calculated_field,
+            ModifyCalculatedFieldInput,
+            file_path=str(path),
+            field_name=field_name,
+            formula="1",
+        )

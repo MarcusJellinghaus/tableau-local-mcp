@@ -21,6 +21,10 @@ from tableau_local_mcp.workbook_io import _parse_workbook
 DS = "federated.07fu49913oy1311csguh715cu05l"
 _NET = "[Calculation_0000000000000000001]"
 _HINT = "A ] inside a name is written ]], e.g. [Size [cm]]]."
+_OTHERS = (
+    "Change a set with modify_set, a group with modify_group, "
+    "a parameter with modify_parameter, a bin with modify_field."
+)
 _SET = (
     "<group caption='{caption}' name='[Core markets]' name-style='unqualified' "
     "user:ui-builder='filter-group'>"
@@ -301,7 +305,8 @@ def test_unknown_field_is_refused(sample: Callable[..., Path], run_tool: Run) ->
     path = sample()
     message = _refused(run_tool, path, "Revenue", "1")
     assert message == (
-        "Unknown field 'Revenue' in datasource 'demo'. list_fields shows the names."
+        "Unknown field 'Revenue' in datasource 'demo'. list_fields shows the names. "
+        f"{_OTHERS}"
     )
 
 
@@ -315,7 +320,7 @@ def test_field_that_isnt_a_calculated_field_is_refused(
     message = _refused(run_tool, path, field_name, "1")
     assert message == (
         f"'{field_name}' in datasource 'demo' isn't a calculated field; only a "
-        "calculated field's formula can be changed."
+        f"calculated field's formula can be changed. {_OTHERS}"
     )
 
 

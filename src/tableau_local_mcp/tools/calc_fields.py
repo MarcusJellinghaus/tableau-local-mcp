@@ -213,6 +213,12 @@ class ModifyCalculatedFieldInput(ToolInput):
     )
 
 
+_CHANGE_OTHERS = (
+    "Change a set with modify_set, a group with modify_group, "
+    "a parameter with modify_parameter, a bin with modify_field."
+)
+
+
 def _find_calculated_field(
     ds: etree._Element, field_name: str, ds_caption: str
 ) -> _Field:
@@ -247,11 +253,11 @@ def _find_calculated_field(
     if any(_match(known, ref) for ref in refs):
         raise ToolFailure(
             f"'{field_name}' in datasource '{ds_caption}' isn't a calculated field; "
-            "only a calculated field's formula can be changed."
+            f"only a calculated field's formula can be changed. {_CHANGE_OTHERS}"
         )
     raise ToolFailure(
         f"Unknown field '{field_name}' in datasource '{ds_caption}'."
-        f" {_FIELD_NAMES_HINT}"
+        f" {_FIELD_NAMES_HINT} {_CHANGE_OTHERS}"
     )
 
 
@@ -414,6 +420,7 @@ async def remove_calculated_field(params: RemoveCalculatedFieldInput) -> str:
         ):
             raise ToolFailure(
                 f"'{params.field_name}' is not a calculated field and cannot be removed."
+                " To hide it, use modify_field."
             )
         note = _remove_unused(tree.getroot(), ds, col)
         _store_workbook(params.file_path, tree)
@@ -422,4 +429,5 @@ async def remove_calculated_field(params: RemoveCalculatedFieldInput) -> str:
     raise ToolFailure(
         f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
         f" {_FIELD_NAMES_HINT}"
+        " Remove a set with remove_set, a parameter with remove_parameter."
     )

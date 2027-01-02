@@ -170,7 +170,8 @@ def test_remove_connection_only_column_is_not_a_calculated_field(
 
     with pytest.raises(
         ToolFailure,
-        match="^'Segment' is not a calculated field and cannot be removed.$",
+        match="^'Segment' is not a calculated field and cannot be removed. "
+        "To hide it, use modify_field.$",
     ):
         _remove(run_tool, path, "Segment")
 
@@ -182,6 +183,7 @@ def test_remove_column_without_caption_is_not_a_calculated_field(
 
     with pytest.raises(
         ToolFailure,
-        match="^'Quantity' is not a calculated field and cannot be removed.$",
+        match="^'Quantity' is not a calculated field and cannot be removed. "
+        "To hide it, use modify_field.$",
     ):
         _remove(run_tool, path, "Quantity")
