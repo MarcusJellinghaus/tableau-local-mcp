@@ -225,8 +225,17 @@ def _resolve_ref(root: etree._Element, ds: etree._Element, ref: str) -> str | No
     hits = _match(_known_fields(ds), ref)
     names = _chain_names(ref)
     if not hits and len(names) > 1:
-        target = _ref_datasource(root, names[0], ref)
         lookup = ".".join(names[1:])
+        # A workbook without parameters has no Parameters datasource to search
+        if _unbracket(names[0]) == _PARAMETERS and not any(
+            _PARAMETERS in (d.get("name"), d.get("caption"))
+            for d in root.findall("./datasources/datasource")
+        ):
+            raise ToolFailure(
+                f"Unknown field {lookup} in datasource '{_PARAMETERS}'."
+                " list_parameters shows the names."
+            )
+        target = _ref_datasource(root, names[0], ref)
         if target is not ds:
             prefix = _escape_name(target.get("name", "")) + "."
         hits = _match(_known_fields(target), lookup)

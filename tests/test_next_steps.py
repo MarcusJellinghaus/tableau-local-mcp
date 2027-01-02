@@ -384,8 +384,15 @@ def test_field_of_parameter_action_not_found(
         )
 
 
-def test_unknown_parameter_in_formula(write_twb: WriteTwb, run_tool: RunTool) -> None:
-    path = _workbook_with_parameter(write_twb, run_tool)
+@pytest.mark.parametrize("has_parameters", [True, False])
+def test_unknown_parameter_in_formula(
+    write_twb: WriteTwb, run_tool: RunTool, has_parameters: bool
+) -> None:
+    path = (
+        _workbook_with_parameter(write_twb, run_tool)
+        if has_parameters
+        else write_twb(PLAIN_TWB)
+    )
 
     with _refused(
         "Unknown field [Zzz] in datasource 'Parameters'. "

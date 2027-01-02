@@ -204,6 +204,14 @@ _RANGE = (
 _USE_SHEET_FILTER = " Use add_worksheet_filter or remove_worksheet_filter."
 
 
+def shared_view(groupfilter: str) -> str:
+    """Return a filter on the group that several sheets share."""
+    return (
+        "<shared-views><shared-view name='federated.sales'>"
+        f"{categorical(groupfilter)}</shared-view></shared-views>"
+    )
+
+
 @pytest.mark.parametrize(
     ("twb", "message"),
     [
@@ -224,6 +232,28 @@ _USE_SHEET_FILTER = " Use add_worksheet_filter or remove_worksheet_filter."
             "A range in sheet 'Sheet 1' ends at 'Gadgets';"
             f" change or remove it first.{_USE_SHEET_FILTER}",
             id="worksheet-range",
+        ),
+        pytest.param(
+            grouped(sets=(), shared=shared_view(member("Gadgets"))),
+            "The filter of shared filter shows only 'Gadgets';"
+            f" change or remove it first.{_USE_SHEET_FILTER}",
+            id="shared-filter",
+        ),
+        pytest.param(
+            grouped(sets=(), shared=shared_view(_RANGE)),
+            "A range in shared filter ends at 'Gadgets';"
+            f" change or remove it first.{_USE_SHEET_FILTER}",
+            id="shared-range",
+        ),
+        pytest.param(
+            grouped(
+                sets=(),
+                datasource_filter=categorical(member("Gadgets"), column="[Devices]"),
+            ),
+            "The filter of data source 'Sales' shows only 'Gadgets';"
+            " change or remove it first."
+            " Use add_data_source_filter or remove_data_source_filter.",
+            id="datasource-filter",
         ),
     ],
 )
