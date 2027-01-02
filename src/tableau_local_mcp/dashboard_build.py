@@ -307,10 +307,10 @@ def _build_leaf(
     if kind == "title":
         return _add_zone(parent, zones, *box, {"type-v2": "title"})
     if kind == "parameter":
-        param_name = node.get("parameter_name")
-        if not isinstance(param_name, str) or not param_name:
+        parameter_name = node.get("parameter_name")
+        if not isinstance(parameter_name, str) or not parameter_name:
             raise ToolFailure("A parameter node needs 'parameter_name'.")
-        _, col = _parameter_column(root, param_name)
+        _, col = _parameter_column(root, parameter_name)
         return _add_zone(
             parent,
             zones,

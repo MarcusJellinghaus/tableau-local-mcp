@@ -316,9 +316,9 @@ def _hierarchy_field(
         return col.get("name", "")
     if _find_set(ds, name) is not None:
         raise ToolFailure(f"'{name}' is a set; a hierarchy holds only dimensions.")
-    params = _parameters_ds(root)
-    if params is not None and (
-        _find_column_in_ds(params, name, ignore_case=True) is not None
+    parameters = _parameters_ds(root)
+    if parameters is not None and (
+        _find_column_in_ds(parameters, name, ignore_case=True) is not None
     ):
         raise ToolFailure(
             f"'{name}' is a parameter; a hierarchy holds only dimensions."

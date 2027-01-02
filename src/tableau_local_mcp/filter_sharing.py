@@ -240,7 +240,7 @@ def _template_info(
         ToolFailure: If the column is not the form the field has today.
     """
     column = template.get("column", "")
-    info = _resolve_sheet_field(root, column, ds, ds_param=True)
+    info = _resolve_sheet_field(root, column, ds, data_source_parameter=True)
     if info is None or info["qualified_ref"] != column:
         raise ToolFailure(
             f"The filter on '{ws.get('name', '')}' uses an old form of the field"

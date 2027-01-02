@@ -65,14 +65,14 @@ async def list_parameters(params: ListParametersInput) -> str:
         str: One line per parameter, or the details of the matching parameters.
     """
     tree = _parse_workbook(params.file_path)
-    params_ds = tree.getroot().find(".//datasource[@name='Parameters']")
-    if params_ds is None:
+    parameters_ds = tree.getroot().find(".//datasource[@name='Parameters']")
+    if parameters_ds is None:
         return _NO_PARAMETERS
-    cols = params_ds.findall("column")
+    cols = parameters_ds.findall("column")
     if not cols:
         return "Parameters datasource exists but contains no parameters."
 
-    infos = _read_parameters(params_ds)
+    infos = _read_parameters(parameters_ds)
     if params.parameter_name:
         needle = params.parameter_name
         hits = [
@@ -94,55 +94,55 @@ async def list_parameters(params: ListParametersInput) -> str:
     )
 
 
-def _range_text(param: ParameterInfo) -> str:
+def _range_text(parameter: ParameterInfo) -> str:
     """Write the parameter's range bounds.
 
     Returns:
         ``range <min> to <max>``, or "" when the parameter has no bounds.
     """
-    if not (param.range_min or param.range_max):
+    if not (parameter.range_min or parameter.range_max):
         return ""
-    return f"range {param.range_min} to {param.range_max}"
+    return f"range {parameter.range_min} to {parameter.range_max}"
 
 
-def _parameter_line(param: ParameterInfo) -> str:
+def _parameter_line(parameter: ParameterInfo) -> str:
     """Write the parameter's caption, type, value and domain in one line.
 
     Returns:
         ``<caption>: <type>, <value>`` followed by ``range <min> to <max> step <step>``
         or ``list of N values`` when the parameter has one.
     """
-    parts = [param.datatype]
-    if param.value is not None:
-        parts.append(param.value)
-    bounds = _range_text(param)
+    parts = [parameter.datatype]
+    if parameter.value is not None:
+        parts.append(parameter.value)
+    bounds = _range_text(parameter)
     if bounds:
-        parts.append(f"{bounds} step {param.step}" if param.step else bounds)
-    values = param.values
+        parts.append(f"{bounds} step {parameter.step}" if parameter.step else bounds)
+    values = parameter.values
     if values:
         parts.append(f"list of {len(values)} value{'' if len(values) == 1 else 's'}")
-    return f"{param.caption}: {', '.join(parts)}"
+    return f"{parameter.caption}: {', '.join(parts)}"
 
 
-def _parameter_details(param: ParameterInfo) -> str:
+def _parameter_details(parameter: ParameterInfo) -> str:
     """Write the parameter's internal name, type, value, domain and every list value.
 
     Returns:
         The lines of the parameter, joined by newlines.
     """
-    parts = [f"internal {param.internal}", param.datatype]
-    if param.value is not None:
-        parts.append(f"current {param.value}")
-    if param.domain:
-        parts.append(f"domain {param.domain}")
-    bounds = _range_text(param)
+    parts = [f"internal {parameter.internal}", parameter.datatype]
+    if parameter.value is not None:
+        parts.append(f"current {parameter.value}")
+    if parameter.domain:
+        parts.append(f"domain {parameter.domain}")
+    bounds = _range_text(parameter)
     if bounds:
         parts.append(bounds)
-    if param.step:
-        parts.append(f"step {param.step}")
-    lines = [f"{param.caption}: {', '.join(parts)}"]
-    if param.values:
-        lines += _wrap("values", param.values)
+    if parameter.step:
+        parts.append(f"step {parameter.step}")
+    lines = [f"{parameter.caption}: {', '.join(parts)}"]
+    if parameter.values:
+        lines += _wrap("values", parameter.values)
     return "\n".join(lines)
 
 
@@ -164,7 +164,7 @@ def _next_parameter_name(root: etree._Element) -> str:
     return f"[Parameter {n}]"
 
 
-def _format_param_value(value: str, datatype: str) -> str:
+def _format_parameter_value(value: str, datatype: str) -> str:
     """Format a parameter value for Tableau XML (strings get quotes).
 
     Returns:
@@ -273,17 +273,17 @@ async def add_parameter(params: AddParameterInput) -> str:
     root = tree.getroot()
 
     # Find or create the Parameters datasource
-    params_ds = root.find(".//datasource[@name='Parameters']")
-    if params_ds is None:
+    parameters_ds = root.find(".//datasource[@name='Parameters']")
+    if parameters_ds is None:
         datasources = root.find("datasources")
         if datasources is None:
             datasources = etree.SubElement(root, "datasources")
-        params_ds = etree.SubElement(datasources, "datasource")
-        params_ds.set("name", "Parameters")
-        params_ds.set("hasconnection", "false")
-        params_ds.set("inline", "true")
+        parameters_ds = etree.SubElement(datasources, "datasource")
+        parameters_ds.set("name", "Parameters")
+        parameters_ds.set("hasconnection", "false")
+        parameters_ds.set("inline", "true")
 
-    for col in params_ds.findall("column"):
+    for col in parameters_ds.findall("column"):
         existing = col.get("caption", col.get("name", ""))
         if existing.lower() == params.parameter_name.lower():
             raise ToolFailure(
@@ -292,9 +292,9 @@ async def add_parameter(params: AddParameterInput) -> str:
             )
 
     internal_name = _next_parameter_name(root)
-    value = _format_param_value(params.current_value, params.data_type)
+    value = _format_parameter_value(params.current_value, params.data_type)
 
-    col_elem = _insert_in_ds_order(params_ds, "column")
+    col_elem = _insert_in_ds_order(parameters_ds, "column")
     col_elem.set("caption", params.parameter_name)
     col_elem.set("datatype", params.data_type)
     col_elem.set("name", internal_name)
@@ -325,7 +325,7 @@ async def add_parameter(params: AddParameterInput) -> str:
         members_elem = etree.SubElement(col_elem, "members")
         for val in params.values:
             member = etree.SubElement(members_elem, "member")
-            member.set("value", _format_param_value(val, params.data_type))
+            member.set("value", _format_parameter_value(val, params.data_type))
 
     _store_workbook(params.file_path, tree)
     return _reply(f"Added parameter '{params.parameter_name}' ({internal_name}).")
@@ -364,13 +364,13 @@ async def remove_parameter(params: RemoveParameterInput) -> str:
     """
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    params_ds, col = _parameter_column(root, params.parameter_name)
+    parameters_ds, col = _parameter_column(root, params.parameter_name)
     caption = col.get("caption", col.get("name", ""))
     column = f"[Parameters].{col.get('name', '')}"
     # The controls go first, so the check below neither sees nor names them; a
     # refusal throws the whole working copy away, the controls included.
     labels, repairs = _remove_board_zones(root, "parameter", column)
-    note = _remove_unused(root, params_ds, col)
+    note = _remove_unused(root, parameters_ds, col)
     _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed parameter '{caption}'.",
@@ -412,7 +412,7 @@ class ModifyParameterInput(ToolInput):
     )
 
 
-def _update_copies(root: etree._Element, param_col: etree._Element) -> None:
+def _update_copies(root: etree._Element, parameter_col: etree._Element) -> None:
     """Write the parameter's value, formula, domain type and range or list into its copies.
 
     A copy gets a setting only if it already holds it: ``value`` if it has a value,
@@ -420,12 +420,12 @@ def _update_copies(root: etree._Element, param_col: etree._Element) -> None:
     <range> or <members>. Its old <range> or <members> is replaced by a deep copy of the
     parameter's, as the last child; everything else in the copy stays.
     """
-    calc = param_col.find("calculation")
-    own = param_col.findall("range") + param_col.findall("members")
-    domain = param_col.get("param-domain-type")
-    for col in _dependency_copies(root, "Parameters", param_col.get("name", "")):
+    calc = parameter_col.find("calculation")
+    own = parameter_col.findall("range") + parameter_col.findall("members")
+    domain = parameter_col.get("param-domain-type")
+    for col in _dependency_copies(root, "Parameters", parameter_col.get("name", "")):
         if col.get("value") is not None:
-            col.set("value", param_col.get("value", ""))
+            col.set("value", parameter_col.get("value", ""))
         col_calc = col.find("calculation")
         if col_calc is not None and calc is not None:
             col_calc.set("formula", calc.get("formula", ""))
@@ -484,7 +484,7 @@ async def modify_parameter(params: ModifyParameterInput) -> str:
     datatype = target_col.get("datatype", "string")
 
     if params.current_value is not None:
-        formatted = _format_param_value(params.current_value, datatype)
+        formatted = _format_parameter_value(params.current_value, datatype)
         target_col.set("value", formatted)
         calc = target_col.find("calculation")
         if calc is not None:
@@ -514,7 +514,7 @@ async def modify_parameter(params: ModifyParameterInput) -> str:
         members_elem = etree.SubElement(target_col, "members")
         for val in params.values:
             member = etree.SubElement(members_elem, "member")
-            member.set("value", _format_param_value(val, datatype))
+            member.set("value", _format_parameter_value(val, datatype))
 
     _update_copies(root, target_col)
     _store_workbook(params.file_path, tree)

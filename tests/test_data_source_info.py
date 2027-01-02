@@ -5,7 +5,7 @@ from lxml import etree
 
 from tableau_local_mcp.data_source_info import (
     ConnectionInfo,
-    DatasourceInfo,
+    DataSourceInfo,
     _connection_label,
     _read_datasource,
     _real_connections,
@@ -210,7 +210,7 @@ def test_read_datasource() -> None:
 
     info = _read_datasource(ds)
 
-    assert info == DatasourceInfo(
+    assert info == DataSourceInfo(
         name="federated.x",
         caption="Sales",
         connections=(ConnectionInfo(cls="textscan", filename="a.csv"),),

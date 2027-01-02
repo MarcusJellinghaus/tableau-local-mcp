@@ -239,7 +239,7 @@ def _drop_old_axis_lines(table: etree._Element) -> None:
     """Remove axis line-visibility formats with no stroke-size of the same field and scope.
 
     Older versions hid grid lines with such a format, which Tableau ignores; the pair
-    a theme writes into the ``axis`` rule stays. A rule left empty goes.
+    modify_workbook_format writes into the ``axis`` rule stays. A rule left empty goes.
     """
     for rule in table.findall("style/style-rule[@element='axis']"):
         sizes = {

@@ -128,7 +128,7 @@ def test_old_prefixed_form_resolves_to_the_direct_form(path: Path) -> None:
     ds = root.find("./datasources/datasource[@name='federated.sales']")
     assert ds is not None
 
-    info = _resolve_sheet_field(root, "[none:Area:nk]", ds, ds_param=False)
+    info = _resolve_sheet_field(root, "[none:Area:nk]", ds, data_source_parameter=False)
 
     assert info is not None
     assert info["qualified_name"] == "[Area]"
@@ -144,7 +144,7 @@ def test_plain_group_name_has_no_typed_form(path: Path) -> None:
     ds = root.find("./datasources/datasource[@name='federated.sales']")
     assert ds is not None
 
-    info = _resolve_sheet_field(root, "Area", ds, ds_param=False)
+    info = _resolve_sheet_field(root, "Area", ds, data_source_parameter=False)
 
     assert info is not None
     assert info["qualified_name"] == "[Area]"

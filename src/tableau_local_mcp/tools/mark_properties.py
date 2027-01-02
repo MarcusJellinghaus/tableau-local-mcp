@@ -1,4 +1,4 @@
-"""MCP tools that add and remove worksheet encodings and show or hide their legends."""
+"""MCP tools that add and remove mark properties and show or hide their legends."""
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -142,7 +142,7 @@ def _hidden_legend_note(
 
 
 class AddMarkPropertyInput(ToolInput):
-    """Input for placing a field on an encoding shelf of a worksheet."""
+    """Input for placing a field on a mark property of a worksheet."""
 
     file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
@@ -193,8 +193,8 @@ async def add_mark_property(params: AddMarkPropertyInput) -> str:
             part, a set, a group or a measure without aggregation on Tooltip, where
             Tableau draws no chart; the message says why.
     """
-    enc_type = params.mark_property.lower()
-    tag = _ENCODING_TAGS.get(enc_type)
+    mark_property = params.mark_property.lower()
+    tag = _ENCODING_TAGS.get(mark_property)
     if tag is None:
         raise ToolFailure(
             f"Invalid mark_property '{params.mark_property}'. "
@@ -222,7 +222,7 @@ async def add_mark_property(params: AddMarkPropertyInput) -> str:
         root,
         params.field_name,
         ds,
-        ds_param=True,
+        data_source_parameter=True,
         extra_prefixes=("attr",) if tag == "tooltip" else (),
     )
     if info is None:
@@ -267,7 +267,7 @@ async def add_mark_property(params: AddMarkPropertyInput) -> str:
         ]
         olds = list(dict.fromkeys([str(e.get("column")) for e in removed] + swapped))
     unchanged = (
-        f"No change: '{params.field_name}' is already on the {enc_type} "
+        f"No change: '{params.field_name}' is already on the {mark_property} "
         f"shelf of '{params.worksheet_name}'."
     )
     same = encodings.findall(tag)
@@ -307,13 +307,13 @@ async def add_mark_property(params: AddMarkPropertyInput) -> str:
     short = _short_ref(ref)
     if olds:
         replaced = ", ".join(map(_short_ref, olds))
-        change = f"Replaced {enc_type} {replaced} with {short}"
+        change = f"Replaced {mark_property} {replaced} with {short}"
     elif not present:
-        change = f"Added {enc_type} {short}"
+        change = f"Added {mark_property} {short}"
     elif turns_labels_on:
-        change = f"Turned on mark labels for {enc_type} {short}"
+        change = f"Turned on mark labels for {mark_property} {short}"
     else:
-        change = f"Updated the field definitions for {enc_type} {short}"
+        change = f"Updated the field definitions for {mark_property} {short}"
     return _reply(
         f"{change} on '{params.worksheet_name}'.",
         *notes,
@@ -326,7 +326,7 @@ async def add_mark_property(params: AddMarkPropertyInput) -> str:
 
 
 class RemoveMarkPropertyInput(ToolInput):
-    """Input for clearing an encoding shelf of a worksheet."""
+    """Input for clearing a mark property of a worksheet."""
 
     file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
@@ -351,8 +351,8 @@ async def remove_mark_property(params: RemoveMarkPropertyInput) -> str:
         ToolFailure: If the mark property or worksheet is not valid, or the shelf
             is empty; the message says why.
     """
-    enc_type = params.mark_property.lower()
-    tag = _ENCODING_TAGS.get(enc_type)
+    mark_property = params.mark_property.lower()
+    tag = _ENCODING_TAGS.get(mark_property)
     if tag is None:
         raise ToolFailure(
             f"Invalid mark_property '{params.mark_property}'. "
@@ -392,7 +392,7 @@ async def remove_mark_property(params: RemoveMarkPropertyInput) -> str:
     labels, repairs = _drop_legends(root, ws, tag, old_refs)
     _store_workbook(params.file_path, tree)
     return _reply(
-        f"Removed {enc_type} from '{params.worksheet_name}'.",
+        f"Removed {mark_property} from '{params.worksheet_name}'.",
         _also("removed", [_board_zones_note(labels, "legend")]),
         *repairs,
     )
@@ -426,33 +426,33 @@ async def modify_legend(params: ModifyLegendInput) -> str:
         One line naming the worksheet, or a "No change" line when the legend already is
         as asked.
     """
-    legend_type = _legend_type(params.mark_property)
+    mark_property = _legend_type(params.mark_property)
 
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _worksheet_named(root, params.worksheet_name)
     params.worksheet_name = ws.get("name", "")
 
-    column = _legend_column(ws, legend_type)
+    column = _legend_column(ws, mark_property)
 
     win = _worksheet_window(root, params.worksheet_name)
     cards = win.find("cards")
     if cards is None:
         cards = etree.Element("cards")
         win.insert(0, cards)
-    matches = _find_cards(cards, legend_type, column)
+    matches = _find_cards(cards, mark_property, column)
 
     if params.visible:
         if matches:
             return _reply(
-                f"No change: the {legend_type} legend on '{params.worksheet_name}' "
+                f"No change: the {mark_property} legend on '{params.worksheet_name}' "
                 "is already shown."
             )
-        _add_right_card(cards, legend_type, column, pane_spec_id="0")
+        _add_right_card(cards, mark_property, column, pane_spec_id="0")
     else:
         if not matches:
             return _reply(
-                f"No change: the {legend_type} legend on '{params.worksheet_name}' "
+                f"No change: the {mark_property} legend on '{params.worksheet_name}' "
                 "is already hidden."
             )
         _remove_cards(matches)

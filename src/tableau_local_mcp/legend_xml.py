@@ -15,15 +15,15 @@ def _legend_type(value: str) -> str:
     Raises:
         ToolFailure: If value is none of these, in any case.
     """
-    legend_type = value.lower()
-    if legend_type not in _LEGEND_TYPES:
+    mark_property = value.lower()
+    if mark_property not in _LEGEND_TYPES:
         raise ToolFailure(
             f"Invalid legend type '{value}'. Use: {', '.join(_LEGEND_TYPES)}"
         )
-    return legend_type
+    return mark_property
 
 
-def _legend_column(ws: etree._Element, legend_type: str) -> str:
+def _legend_column(ws: etree._Element, mark_property: str) -> str:
     """Return the field the sheet's legend of that type shows.
 
     The first pane whose ``<encodings>`` has that encoding with a ``column`` counts.
@@ -34,17 +34,17 @@ def _legend_column(ws: etree._Element, legend_type: str) -> str:
     Raises:
         ToolFailure: If no pane of the sheet has that encoding.
     """
-    for enc in ws.findall(f".//pane/encodings/{legend_type}"):
+    for enc in ws.findall(f".//pane/encodings/{mark_property}"):
         column = enc.get("column")
         if column:
             return column
     raise ToolFailure(
-        f"Worksheet '{ws.get('name', '')}' has no field on {legend_type}. "
+        f"Worksheet '{ws.get('name', '')}' has no field on {mark_property}. "
         "Add one with add_mark_property."
     )
 
 
-def _legend_attrs(ws: etree._Element, legend_type: str) -> dict[str, str]:
+def _legend_attrs(ws: etree._Element, mark_property: str) -> dict[str, str]:
     """Return the attributes of a dashboard zone showing the sheet's legend.
 
     A sheet without that encoding fails with the ``ToolFailure`` of
@@ -56,7 +56,7 @@ def _legend_attrs(ws: etree._Element, legend_type: str) -> dict[str, str]:
     """
     return {
         "name": ws.get("name", ""),
-        "type-v2": legend_type,
+        "type-v2": mark_property,
         "pane-specification-id": "0",
-        "param": _legend_column(ws, legend_type),
+        "param": _legend_column(ws, mark_property),
     }

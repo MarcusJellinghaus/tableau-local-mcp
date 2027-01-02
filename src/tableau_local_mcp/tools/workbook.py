@@ -318,13 +318,13 @@ async def save_workbook(params: SaveWorkbookInput) -> str:
         workbook) and a note when the fingerprint was removed, or a "No changes" reply;
         with discard_edits, whether there were edits to discard.
     """
-    filepath = _check_path(params.file_path)
+    file_path = _check_path(params.file_path)
     if params.discard_edits:
-        if _discard_edits(filepath):
+        if _discard_edits(file_path):
             return _reply("Discarded all edits since the last save.")
         return "No unsaved edits."
     written, backup_path, removed = _save_workbook_to_disk(
-        filepath, params.create_backup, params.file_path
+        file_path, params.create_backup, params.file_path
     )
     if not written:
         return (

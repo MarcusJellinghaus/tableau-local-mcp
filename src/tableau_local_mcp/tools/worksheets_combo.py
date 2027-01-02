@@ -115,7 +115,7 @@ async def create_combo_chart(params: CreateComboChartInput) -> str:
 
     dims: list[dict[str, Any]] = []
     for dim in params.dimensions:
-        fd = _resolve_sheet_field(root, dim, ds, ds_param=True)
+        fd = _resolve_sheet_field(root, dim, ds, data_source_parameter=True)
         if not fd:
             hint = _month_hint(root, dim, ds)
             raise ToolFailure(
@@ -125,7 +125,7 @@ async def create_combo_chart(params: CreateComboChartInput) -> str:
         dims.append(fd)
 
     def measure(field: str) -> dict[str, Any]:
-        info = _resolve_sheet_field(root, field, ds, ds_param=True)
+        info = _resolve_sheet_field(root, field, ds, data_source_parameter=True)
         if not info:
             hint = _month_hint(root, field, ds)
             raise ToolFailure(

@@ -258,7 +258,7 @@ def _datasource_section(
 
 
 def _parameter_lines(
-    param: ParameterInfo, label: str, aliases: list[tuple[str, str]]
+    parameter: ParameterInfo, label: str, aliases: list[tuple[str, str]]
 ) -> list[str]:
     """Write one parameter: type, value, range or list, and the list values in file order.
 
@@ -266,18 +266,18 @@ def _parameter_lines(
         The parameter's line, then one indented line per list value, then one per
         value alias, sorted by value.
     """
-    parts = [param.datatype]
-    if param.value is not None:
-        parts.append(f"value {param.value}")
-    if param.range_min or param.range_max:
-        parts.append(f"range {param.range_min} to {param.range_max}")
-    if param.step:
-        parts.append(f"step {param.step}")
-    if param.domain == "list" or param.values:
+    parts = [parameter.datatype]
+    if parameter.value is not None:
+        parts.append(f"value {parameter.value}")
+    if parameter.range_min or parameter.range_max:
+        parts.append(f"range {parameter.range_min} to {parameter.range_max}")
+    if parameter.step:
+        parts.append(f"step {parameter.step}")
+    if parameter.domain == "list" or parameter.values:
         parts.append("list")
     return [
         f"- {label}: {', '.join(parts)}",
-        *(f"  - {_unquoted(v)}" for v in param.values),
+        *(f"  - {_unquoted(v)}" for v in parameter.values),
         *(f"  - alias {value} → {alias}" for value, alias in aliases),
     ]
 
@@ -288,19 +288,21 @@ def _parameters_section(root: etree._Element) -> list[str]:
     Returns:
         The blank line, the heading and the parameter lines; [] without parameters.
     """
-    params: list[ParameterInfo] = []
+    parameters: list[ParameterInfo] = []
     aliases: dict[int, list[tuple[str, str]]] = {}
     for ds in root.findall("./datasources/datasource"):
         if ds.get("name") != _PARAMETERS:
             continue
         # _read_parameters reads the same columns in the same order
-        for col, param in zip(ds.findall("column"), _read_parameters(ds), strict=True):
-            params.append(param)
-            aliases[id(param)] = _parameter_aliases(col)
-    labels = _labels(params, lambda p: p.caption, lambda p: p.internal)
+        for col, parameter in zip(
+            ds.findall("column"), _read_parameters(ds), strict=True
+        ):
+            parameters.append(parameter)
+            aliases[id(parameter)] = _parameter_aliases(col)
+    labels = _labels(parameters, lambda p: p.caption, lambda p: p.internal)
     lines = [
         line
-        for p in _sorted_by_name(params, lambda p: p.caption, lambda p: p.internal)
+        for p in _sorted_by_name(parameters, lambda p: p.caption, lambda p: p.internal)
         for line in _parameter_lines(p, labels[id(p)], aliases[id(p)])
     ]
     return _section("## Parameters", lines)

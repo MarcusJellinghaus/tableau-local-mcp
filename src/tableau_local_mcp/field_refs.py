@@ -73,7 +73,7 @@ def _split_field_input(
 
 
 def _other_ds_message(
-    text: str, named: etree._Element, ds: etree._Element, ds_param: bool
+    text: str, named: etree._Element, ds: etree._Element, data_source_parameter: bool
 ) -> str:
     """Describe a field of another datasource than the one the tool works on.
 
@@ -82,10 +82,10 @@ def _other_ds_message(
 
     Returns:
         ``[Plan].[Amount] belongs to 'Plan', not 'Sales'.``, plus `` Set data_source_name.``
-        when ``ds_param`` is True.
+        when ``data_source_parameter`` is True.
     """
     message = f"{text} belongs to '{_ds_label(named)}', not '{_ds_label(ds)}'."
-    if ds_param and named.get("name") != "Parameters":
+    if data_source_parameter and named.get("name") != "Parameters":
         message += " Set data_source_name."
     return message
 
@@ -152,15 +152,15 @@ def _resolve_sheet_field(
     text: str,
     ds: etree._Element,
     *,
-    ds_param: bool,
+    data_source_parameter: bool,
     extra_prefixes: Collection[str] = (),
 ) -> dict[str, Any] | None:
     """Look up a field of ``ds``, the one datasource the tool works on.
 
-    ``ds_param`` tells whether the tool has a ``data_source_name`` parameter, which the
-    message for another datasource then suggests. ``extra_prefixes`` are accepted
-    besides the prefixes with a known derivation, such as ``attr`` on Tooltip; the
-    caller sets their derivation.
+    ``data_source_parameter`` tells whether the tool has a ``data_source_name``
+    parameter, which the message for another datasource then suggests.
+    ``extra_prefixes`` are accepted besides the prefixes with a known derivation, such
+    as ``attr`` on Tooltip; the caller sets their derivation.
 
     Returns:
         The info of ``_resolve_field_full``; None for an unknown field, so the caller
@@ -172,7 +172,7 @@ def _resolve_sheet_field(
     """
     named, part = _split_field_input(root, text, ds)
     if named is not None and named is not ds:
-        raise ToolFailure(_other_ds_message(text, named, ds, ds_param))
+        raise ToolFailure(_other_ds_message(text, named, ds, data_source_parameter))
     info = _resolve_field_full(part, ds, ds.get("name", ""))
     if info is not None:
         allowed = {*_PREFIX_TO_DERIVATION, *extra_prefixes} if extra_prefixes else None

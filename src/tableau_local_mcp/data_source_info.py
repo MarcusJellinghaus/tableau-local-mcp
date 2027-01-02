@@ -156,7 +156,7 @@ class ConnectionInfo:
 
 
 @dataclass(frozen=True)
-class DatasourceInfo:
+class DataSourceInfo:
     """What a datasource reads its data from, and how many calculated fields it holds."""
 
     name: str
@@ -175,7 +175,7 @@ def _shown_attr(conn: etree._Element, attr: str) -> str:
     return _shown_value(attr, conn.get(attr, ""))
 
 
-def _read_datasource(ds: etree._Element) -> DatasourceInfo:
+def _read_datasource(ds: etree._Element) -> DataSourceInfo:
     """Read a top-level <datasource>; connection values only as _shown_value shows them.
 
     Returns:
@@ -202,7 +202,7 @@ def _read_datasource(ds: etree._Element) -> DatasourceInfo:
         for col in ds.findall("column")
         if col.find("calculation") is not None or col.get("calculation") is not None
     )
-    return DatasourceInfo(
+    return DataSourceInfo(
         name=ds.get("name", ""),
         caption=ds.get("caption", ""),
         connections=connections,

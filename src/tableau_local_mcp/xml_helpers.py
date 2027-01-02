@@ -83,7 +83,7 @@ _NO_PARAMETERS = "No parameters found in this workbook."
 
 
 def _parameter_column(
-    root: etree._Element, param_name: str
+    root: etree._Element, parameter_name: str
 ) -> tuple[etree._Element, etree._Element]:
     """Find a parameter by caption or name, ignoring case.
 
@@ -94,22 +94,23 @@ def _parameter_column(
         ToolFailure: If the workbook has no parameters or none of that name; the
             message lists the parameters there are.
     """
-    params_ds = root.find(".//datasource[@name='Parameters']")
-    if params_ds is None:
+    parameters_ds = root.find(".//datasource[@name='Parameters']")
+    if parameters_ds is None:
         raise ToolFailure(_NO_PARAMETERS)
-    for col in params_ds.findall("column"):
-        if col.get("caption", col.get("name", "")).lower() == param_name.lower():
-            return params_ds, col
+    for col in parameters_ds.findall("column"):
+        if col.get("caption", col.get("name", "")).lower() == parameter_name.lower():
+            return parameters_ds, col
     available = [
-        col.get("caption", col.get("name", "?")) for col in params_ds.findall("column")
+        col.get("caption", col.get("name", "?"))
+        for col in parameters_ds.findall("column")
     ]
     raise ToolFailure(
-        f"Parameter '{param_name}' not found. Available: {', '.join(available)}"
+        f"Parameter '{parameter_name}' not found. Available: {', '.join(available)}"
     )
 
 
 def _pick_datasource(
-    root: etree._Element, datasource_name: str | None
+    root: etree._Element, data_source_name: str | None
 ) -> etree._Element:
     """Pick the datasource by name or caption, or the only one when no name is given.
 
@@ -129,11 +130,11 @@ def _pick_datasource(
         raise ToolFailure("No datasources found in workbook.")
     names = [f"{ds.get('caption', '')} ({ds.get('name', '')})" for ds in datasources]
 
-    if datasource_name:
+    if data_source_name:
         for ds in datasources:
             if (
-                ds.get("name") == datasource_name
-                or ds.get("caption") == datasource_name
+                ds.get("name") == data_source_name
+                or ds.get("caption") == data_source_name
             ):
                 return ds
         raise ToolFailure(f"Datasource not found. Available: {', '.join(names)}")
@@ -201,7 +202,7 @@ def _ref_datasource(root: etree._Element, part: str, ref: str) -> etree._Element
 
 
 def _find_datasource(
-    tree: etree._ElementTree, datasource_name: str | None
+    tree: etree._ElementTree, data_source_name: str | None
 ) -> tuple[etree._Element, str]:
     """Find a datasource element by name.
 
@@ -229,7 +230,7 @@ def _find_datasource(
     if not real_ds:
         raise ToolFailure("No datasources found in this workbook.")
 
-    if datasource_name is None:
+    if data_source_name is None:
         if len(real_ds) == 1:
             ds = real_ds[0]
             return ds, ds.get("caption", ds.get("name", "unknown"))
@@ -241,13 +242,13 @@ def _find_datasource(
 
     # 1. Exact match on internal name first
     for ds in real_ds:
-        if ds.get("name", "").lower() == datasource_name.lower():
+        if ds.get("name", "").lower() == data_source_name.lower():
             return ds, ds.get("caption", "") or ds.get("name", "")
 
     # 2. Match on caption
     caption_matches = []
     for ds in real_ds:
-        if ds.get("caption", "").lower() == datasource_name.lower():
+        if ds.get("caption", "").lower() == data_source_name.lower():
             caption_matches.append(ds)
 
     if len(caption_matches) == 1:
@@ -260,14 +261,14 @@ def _find_datasource(
             for ds in caption_matches
         ]
         raise ToolFailure(
-            f"Multiple datasources found with caption '{datasource_name}'. "
+            f"Multiple datasources found with caption '{data_source_name}'. "
             f"Please disambiguate by using the internal name instead. "
             f"Matches: {', '.join(names)}"
         )
 
     names = [ds.get("caption", ds.get("name", "?")) for ds in real_ds]
     raise ToolFailure(
-        f"Datasource '{datasource_name}' not found. Available: {', '.join(names)}"
+        f"Datasource '{data_source_name}' not found. Available: {', '.join(names)}"
     )
 
 
@@ -483,12 +484,12 @@ def _table_style_rule(table: etree._Element, element: str) -> etree._Element:
 
 
 def _find_ws_datasource(
-    root: etree._Element, ws: etree._Element, datasource_name: str | None = None
+    root: etree._Element, ws: etree._Element, data_source_name: str | None = None
 ) -> tuple[etree._Element, str]:
     """Find the primary datasource used by a worksheet.
 
     Strategy:
-    1. If datasource_name provided, find it directly
+    1. If data_source_name provided, find it directly
     2. Otherwise take the datasources the worksheet uses: those in its
        datasource-dependencies or named as ``[name]`` on rows/cols
     3. Of those (or of all, when none is used), the one with the most columns
@@ -498,7 +499,7 @@ def _find_ws_datasource(
         (datasource_element, ds_internal_name).
 
     Raises:
-        ToolFailure: If the workbook has no datasources, or datasource_name
+        ToolFailure: If the workbook has no datasources, or data_source_name
             matches none of them.
     """
     # All top-level datasources, in workbook order
@@ -512,13 +513,13 @@ def _find_ws_datasource(
         raise ToolFailure("No datasources found in this workbook.")
 
     # If specific datasource requested
-    if datasource_name:
+    if data_source_name:
         for ds in top:
-            if datasource_name in (ds.get("caption", ""), ds.get("name", "")):
+            if data_source_name in (ds.get("caption", ""), ds.get("name", "")):
                 return ds, ds.get("name", "")
         avail = [f"{ds.get('caption', '')} ({ds.get('name', '')})" for ds in top]
         raise ToolFailure(
-            f"Datasource '{datasource_name}' not found. Available: {', '.join(avail)}"
+            f"Datasource '{data_source_name}' not found. Available: {', '.join(avail)}"
         )
 
     # Auto-detect from datasource-dependencies and the rows/cols shelves

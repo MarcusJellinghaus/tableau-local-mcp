@@ -268,8 +268,8 @@ def _bin_size(col: etree._Element) -> str:
         return ""
     if size := calc.get("size"):
         return f"size {size}"
-    if size_param := calc.get("size-parameter"):
-        return f"size parameter {size_param}"
+    if size_parameter := calc.get("size-parameter"):
+        return f"size parameter {size_parameter}"
     return ""
 
 
@@ -370,19 +370,19 @@ class InitialSql:
     text: str
 
 
-def _read_parameters(params_ds: etree._Element) -> list[ParameterInfo]:
+def _read_parameters(parameters_ds: etree._Element) -> list[ParameterInfo]:
     """Read the parameters of the Parameters datasource.
 
     Returns:
         The parameters, in file order.
     """
-    params: list[ParameterInfo] = []
-    for col in params_ds.findall("column"):
+    parameters: list[ParameterInfo] = []
+    for col in parameters_ds.findall("column"):
         range_elem = col.find("range")
         bounds = (
             {} if range_elem is None else {k: str(v) for k, v in range_elem.items()}
         )
-        params.append(
+        parameters.append(
             ParameterInfo(
                 caption=col.get("caption") or col.get("name", "?"),
                 internal=col.get("name", "?"),
@@ -395,7 +395,7 @@ def _read_parameters(params_ds: etree._Element) -> list[ParameterInfo]:
                 values=[m.get("value", "?") for m in col.iterfind("members/member")],
             )
         )
-    return params
+    return parameters
 
 
 def _set_info(s: etree._Element) -> SetInfo:

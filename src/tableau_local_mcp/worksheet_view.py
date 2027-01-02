@@ -102,12 +102,14 @@ def _analyze_worksheet(
 
     # Rows and Columns shelves
     rows_elem = table.find("rows")
-    cols_elem = table.find("cols")
+    columns_elem = table.find("cols")
     info["rows_shelf"] = (
         rows_elem.text.strip() if rows_elem is not None and rows_elem.text else ""
     )
-    info["cols_shelf"] = (
-        cols_elem.text.strip() if cols_elem is not None and cols_elem.text else ""
+    info["columns_shelf"] = (
+        columns_elem.text.strip()
+        if columns_elem is not None and columns_elem.text
+        else ""
     )
 
     # --- Mark type and Dual Axis ---
@@ -212,7 +214,7 @@ def _analyze_worksheet(
 
     if "[:Measure Names]" in info.get(
         "rows_shelf", ""
-    ) or "[:Measure Names]" in info.get("cols_shelf", ""):
+    ) or "[:Measure Names]" in info.get("columns_shelf", ""):
         info["measure_names_on_shelf"] = True
 
     # --- Sorts ---
@@ -452,7 +454,9 @@ def _overview_line(
         return _listed(_readable_ref(root, chain, instances, measures), chain)
 
     parts: list[str] = []
-    sides = [_shelf(info.get(key, ""), label) for key in ("rows_shelf", "cols_shelf")]
+    sides = [
+        _shelf(info.get(key, ""), label) for key in ("rows_shelf", "columns_shelf")
+    ]
     shelves = " × ".join(side for side in sides if side)
     if shelves:
         parts.append(shelves)
@@ -512,7 +516,7 @@ def _detail_block(
         return "\n".join(lines)
     for label, key in (
         ("rows", "rows_shelf"),
-        ("columns", "cols_shelf"),
+        ("columns", "columns_shelf"),
         ("pages", "pages_shelf"),
     ):
         if info.get(key):

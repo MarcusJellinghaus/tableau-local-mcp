@@ -101,23 +101,28 @@ def test_split_keeps_field_whose_name_is_a_chain(text: str) -> None:
 def test_sheet_field_of_own_datasource(text: str, short: str) -> None:
     root = _root()
     ds = _ds(root, "federated.a")
-    info = _resolve_sheet_field(root, text, ds, ds_param=True)
+    info = _resolve_sheet_field(root, text, ds, data_source_parameter=True)
     assert _key(info) == _key(_resolve_field_full(short, ds, "federated.a"))
 
 
 @pytest.mark.parametrize(
-    ("ds_param", "message"),
+    ("data_source_parameter", "message"),
     [
         (True, "[Plan].[Amount] belongs to 'Plan', not 'Sales'. Set data_source_name."),
         (False, "[Plan].[Amount] belongs to 'Plan', not 'Sales'."),
     ],
 )
-def test_sheet_field_of_other_datasource(ds_param: bool, message: str) -> None:
+def test_sheet_field_of_other_datasource(
+    data_source_parameter: bool, message: str
+) -> None:
     """Sales has an ``Amount`` too, but ``[Plan].[Amount]`` names Plan's."""
     root = _root()
     with pytest.raises(ToolFailure) as caught:
         _resolve_sheet_field(
-            root, "[Plan].[Amount]", _ds(root, "federated.a"), ds_param=ds_param
+            root,
+            "[Plan].[Amount]",
+            _ds(root, "federated.a"),
+            data_source_parameter=data_source_parameter,
         )
     assert str(caught.value) == message
 
@@ -126,7 +131,10 @@ def test_sheet_field_of_parameters_gives_no_datasource_advice() -> None:
     root = _root()
     with pytest.raises(ToolFailure) as caught:
         _resolve_sheet_field(
-            root, "[Parameters].[Parameter 1]", _ds(root, "federated.a"), ds_param=True
+            root,
+            "[Parameters].[Parameter 1]",
+            _ds(root, "federated.a"),
+            data_source_parameter=True,
         )
     assert (
         str(caught.value)
@@ -138,7 +146,10 @@ def test_sheet_field_of_unknown_datasource() -> None:
     root = _root()
     with pytest.raises(ToolFailure, match=r"^Unknown datasource \[nope\] in "):
         _resolve_sheet_field(
-            root, "[nope].[Amount]", _ds(root, "federated.a"), ds_param=True
+            root,
+            "[nope].[Amount]",
+            _ds(root, "federated.a"),
+            data_source_parameter=True,
         )
 
 
@@ -153,7 +164,9 @@ def test_sheet_field_of_unknown_datasource() -> None:
 def test_sheet_field_with_unknown_prefix(text: str, prefix: str) -> None:
     root = _root()
     with pytest.raises(ToolFailure) as caught:
-        _resolve_sheet_field(root, text, _ds(root, "federated.a"), ds_param=False)
+        _resolve_sheet_field(
+            root, text, _ds(root, "federated.a"), data_source_parameter=False
+        )
     assert str(caught.value).startswith(
         f"Field '{text}' has the unknown prefix '{prefix}'. Use: none, sum,"
     )
@@ -163,7 +176,9 @@ def test_sheet_field_with_unknown_prefix(text: str, prefix: str) -> None:
 def test_sheet_field_unknown_gives_none(text: str) -> None:
     root = _root()
     assert (
-        _resolve_sheet_field(root, text, _ds(root, "federated.a"), ds_param=True)
+        _resolve_sheet_field(
+            root, text, _ds(root, "federated.a"), data_source_parameter=True
+        )
         is None
     )
 

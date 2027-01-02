@@ -59,7 +59,7 @@ _ONLY_FIELDS = "This tool changes fields, calculated fields, groups and bins"
 
 def _target_column(
     tree: etree._ElementTree,
-    datasource_name: str | None,
+    data_source_name: str | None,
     field_name: str,
 ) -> etree._Element:
     """Find a field's editable <column> in the chosen datasource.
@@ -73,7 +73,7 @@ def _target_column(
     Raises:
         ToolFailure: If the field is not found; the message says why.
     """
-    target_ds, _ = _find_datasource(tree, datasource_name)
+    target_ds, _ = _find_datasource(tree, data_source_name)
     col = _editable_column(target_ds, field_name, ignore_case=True)
     if col is not None:
         return col
@@ -81,9 +81,9 @@ def _target_column(
         raise ToolFailure(
             f"'{field_name}' is a set. {_ONLY_FIELDS}; change a set with modify_set."
         )
-    params = _parameters_ds(tree.getroot())
-    if params is not None and (
-        _find_column_in_ds(params, field_name, ignore_case=True) is not None
+    parameters = _parameters_ds(tree.getroot())
+    if parameters is not None and (
+        _find_column_in_ds(parameters, field_name, ignore_case=True) is not None
     ):
         raise ToolFailure(
             f"'{field_name}' is a parameter. {_ONLY_FIELDS}; change a parameter with"
@@ -310,8 +310,8 @@ def _parameter_caption(root: etree._Element, reference: str) -> str:
     Returns:
         The caption; the reference as stored when no parameter matches.
     """
-    params = _parameters_ds(root)
-    for column in params.findall("column") if params is not None else []:
+    parameters = _parameters_ds(root)
+    for column in parameters.findall("column") if parameters is not None else []:
         name = column.get("name", "")
         if reference == f"[Parameters].{name}":
             return column.get("caption") or _unbracket(name)

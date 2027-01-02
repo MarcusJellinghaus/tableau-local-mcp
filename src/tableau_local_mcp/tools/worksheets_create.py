@@ -94,7 +94,7 @@ class CreateWorksheetInput(ToolInput):
 _CHART_MARKS = ("Bar", "Line", "Area")
 
 
-def _values_shelf(rows: list[dict[str, Any]], cols: list[dict[str, Any]]) -> str:
+def _values_shelf(rows: list[dict[str, Any]], columns: list[dict[str, Any]]) -> str:
     """The shelf for Measure Values: 'rows' or 'cols'.
 
     Infos are those of _resolve_sheet_field; continuous = ci_type 'quantitative'.
@@ -104,13 +104,13 @@ def _values_shelf(rows: list[dict[str, Any]], cols: list[dict[str, Any]]) -> str
     Returns:
         "rows" or "cols".
     """
-    if rows and not cols:
+    if rows and not columns:
         return "cols"
     if (
         rows
-        and cols
+        and columns
         and rows[-1]["ci_type"] == "quantitative"
-        and cols[-1]["ci_type"] != "quantitative"
+        and columns[-1]["ci_type"] != "quantitative"
     ):
         return "cols"
     return "rows"
@@ -139,7 +139,7 @@ def _drop_replaced(
 
 
 def _select_datasource(
-    root: etree._Element, datasource_name: str | None
+    root: etree._Element, data_source_name: str | None
 ) -> etree._Element:
     """Pick the datasource by name or caption, or the only one when none is named.
 
@@ -158,11 +158,11 @@ def _select_datasource(
     if not datasources:
         raise ToolFailure("No datasources found in workbook.")
     names = [f"{ds.get('caption', '')} ({ds.get('name', '')})" for ds in datasources]
-    if datasource_name:
+    if data_source_name:
         for ds in datasources:
             if (
-                ds.get("name") == datasource_name
-                or ds.get("caption") == datasource_name
+                ds.get("name") == data_source_name
+                or ds.get("caption") == data_source_name
             ):
                 return ds
         raise ToolFailure(f"Datasource not found. Available: {', '.join(names)}")
@@ -227,7 +227,7 @@ async def create_worksheet(params: CreateWorksheetInput) -> str:
     for fname in all_field_names:
         if fname in resolved:
             continue
-        info = _resolve_sheet_field(root, fname, ds_elem, ds_param=True)
+        info = _resolve_sheet_field(root, fname, ds_elem, data_source_parameter=True)
         if info is None:
             errors.append(fname)
         else:
@@ -434,8 +434,8 @@ async def create_worksheet(params: CreateWorksheetInput) -> str:
         if params.rows
         else None
     )
-    cols_el = etree.SubElement(table, "cols")
-    cols_el.text = (
+    columns_el = etree.SubElement(table, "cols")
+    columns_el.text = (
         _build_shelf(
             [
                 (resolved[f]["qualified_ref"], resolved[f]["ci_type"] == "quantitative")

@@ -313,7 +313,7 @@ def _worksheet_section(
         return [*lines, "- view: none"]
     for word, key in (
         ("rows", "rows_shelf"),
-        ("columns", "cols_shelf"),
+        ("columns", "columns_shelf"),
         ("pages", "pages_shelf"),
     ):
         if info.get(key):

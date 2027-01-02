@@ -332,7 +332,9 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     sheets = None if shared is None else _shared_worksheets(root, ws, shared, ds_elem)
 
     # Resolve the field
-    info = _resolve_sheet_field(root, params.field_name, ds_elem, ds_param=True)
+    info = _resolve_sheet_field(
+        root, params.field_name, ds_elem, data_source_parameter=True
+    )
     if info is None:
         raise ToolFailure(
             f"Could not resolve field '{params.field_name}' in datasource."

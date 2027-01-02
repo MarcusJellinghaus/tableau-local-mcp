@@ -296,7 +296,7 @@ def _add_corners(
     anno: etree._Element,
     table: etree._Element,
     rows: Position | None,
-    cols: Position | None,
+    columns: Position | None,
 ) -> bool:
     """Append <top-left> and <bottom-right> to an area annotation, tied to the shelves.
 
@@ -309,7 +309,7 @@ def _add_corners(
         True when a corner names a text value (the reply then says the note shows only
         where that value is on the sheet).
     """
-    x_kind, x_ref, x_values = _corner_values(table, "cols", cols)
+    x_kind, x_ref, x_values = _corner_values(table, "cols", columns)
     y_kind, y_ref, y_values = _corner_values(table, "rows", rows)
     for side, corner in enumerate(("top-left", "bottom-right")):
         vc = etree.SubElement(

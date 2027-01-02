@@ -1,4 +1,4 @@
-"""MCP tool that applies a formatting theme to a workbook."""
+"""MCP tool that formats a whole workbook."""
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -151,7 +151,7 @@ async def modify_workbook_format(params: ModifyWorkbookFormatInput) -> str:
         too, as they share a targeted sheet's non-continuous colour field.
 
     Raises:
-        ToolFailure: If no theme property is given, a worksheet, the dashboard or a
+        ToolFailure: If no format setting is given, a worksheet, the dashboard or a
             colour is not valid, or mark_palette has no sheet to go on; the message
             says why.
     """
