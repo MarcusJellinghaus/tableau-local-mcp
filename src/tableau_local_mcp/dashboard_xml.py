@@ -225,6 +225,7 @@ def _flow_parent(db: etree._Element, parent_zone_id: str) -> etree._Element:
             )
         raise ToolFailure(
             f"Item '{parent_zone_id}' not found on '{db.get('name', '')}'."
+            " describe_workbook with sheet_name shows the items and their ids."
         )
     kind = _zone_kind(parent)
     if kind not in _DIMENSION:

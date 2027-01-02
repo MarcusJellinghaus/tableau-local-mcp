@@ -273,6 +273,7 @@ async def modify_dashboard_item(params: ModifyDashboardItemInput) -> str:
         raise ToolFailure(
             f"Item '{identifier}' not found on dashboard '{board}'."
             f"\nAvailable: {avail_str}"
+            "\ndescribe_workbook with sheet_name shows the items and their ids."
         )
 
     given = {

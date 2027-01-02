@@ -292,6 +292,16 @@ def _set_details(s: SetInfo) -> str:
     return "\n".join(lines)
 
 
+def _set_captions(ds: etree._Element) -> str:
+    """List the datasource's sets for a "set not found" error.
+
+    Returns:
+        The captions of the sets, or ``"none"``.
+    """
+    captions = [s.get("caption") or s.get("name", "").strip("[]") for s in _sets(ds)]
+    return _names(captions) or "none"
+
+
 class RemoveSetInput(ToolInput):
     """Input for removing a set from a datasource."""
 
@@ -331,7 +341,8 @@ async def remove_set(params: RemoveSetInput) -> str:
     group = _find_set(ds, params.set_name)
     if group is None:
         raise ToolFailure(
-            f"Set '{params.set_name}' not found in datasource '{ds_caption}'."
+            f"Set '{params.set_name}' not found in datasource '{ds_caption}'. "
+            f"Sets: {_set_captions(ds)}"
         )
     caption = group.get("caption") or group.get("name", "").strip("[]")
     note = _remove_unused(tree.getroot(), ds, group)
@@ -484,10 +495,9 @@ async def modify_set(params: ModifySetInput) -> str:
     ds, ds_caption = _find_datasource(tree, params.data_source_name)
     group = _find_set(ds, params.set_name)
     if group is None:
-        sets = [s.get("caption") or s.get("name", "").strip("[]") for s in _sets(ds)]
         raise ToolFailure(
             f"Set '{params.set_name}' not found in '{ds_caption}'. "
-            f"Sets: {_names(sets) or 'none'}"
+            f"Sets: {_set_captions(ds)}"
         )
     set_name = group.get("caption") or group.get("name", "").strip("[]")
 

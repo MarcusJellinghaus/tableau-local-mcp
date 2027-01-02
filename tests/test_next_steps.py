@@ -1,14 +1,12 @@
-"""Errors that would leave the LLM without a next step name one."""
+"""A "not found" error names a next step."""
 
-import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import MINIMAL_TWB
-from group_samples import change_group, grouped
-from mcp_coder_utils.tool_wrapper import ToolFailure
+from next_steps_helpers import RunTool, WriteTwb
+from next_steps_helpers import refused as _refused
 from pydantic import BaseModel
 from sheet_name_clash import PLAIN_TWB, cached_root, window_list
 
@@ -33,16 +31,22 @@ from tableau_local_mcp.tools.color_palette import (
     SetColorPaletteInput,
     modify_color_palette,
 )
+from tableau_local_mcp.tools.dashboard_item_modify import (
+    ModifyDashboardItemInput,
+    modify_dashboard_item,
+)
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    RemoveDashboardItemInput,
+    add_dashboard_item,
+    remove_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
     modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
-    CreateDashboardInput,
-    ModifyDashboardInput,
     RemoveDashboardInput,
-    create_dashboard,
-    modify_dashboard,
     remove_dashboard,
 )
 from tableau_local_mcp.tools.encodings import (
@@ -71,6 +75,12 @@ from tableau_local_mcp.tools.formatting import (
 )
 from tableau_local_mcp.tools.groups_bins import ModifyGroupInput, modify_group
 from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
+from tableau_local_mcp.tools.sets import (
+    AddSetInput,
+    RemoveSetInput,
+    add_set,
+    remove_set,
+)
 from tableau_local_mcp.tools.sorts import (
     AddSortInput,
     RemoveSortInput,
@@ -78,10 +88,6 @@ from tableau_local_mcp.tools.sorts import (
     remove_sort,
 )
 from tableau_local_mcp.tools.themes import ApplyThemeInput, modify_workbook_format
-from tableau_local_mcp.tools.workbook import (
-    SetDatasourceCaptionInput,
-    modify_data_source,
-)
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
     create_combo_chart,
@@ -90,151 +96,6 @@ from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     create_worksheet,
 )
-from tableau_local_mcp.tools.worksheets_manage import (
-    ModifyWorksheetInput,
-    modify_worksheet,
-)
-
-RunTool = Callable[..., str]
-WriteTwb = Callable[[str], Path]
-
-
-def _refused(message: str) -> pytest.RaisesExc[ToolFailure]:
-    """Expect a ToolFailure whose whole message is ``message``."""
-    return pytest.raises(ToolFailure, match=f"^{re.escape(message)}$")
-
-
-_RENAME_HINT = (
-    "Choose another name; don't rename the existing one unless the user asks."
-)
-
-
-@pytest.mark.parametrize(
-    ("tool", "model", "fields", "taken"),
-    [
-        pytest.param(
-            create_worksheet,
-            CreateWorksheetInput,
-            {"worksheet_name": "sheet 2", "rows": ["Amount"], "columns": ["Region"]},
-            "A worksheet named 'Sheet 2'",
-            id="create-worksheet",
-        ),
-        pytest.param(
-            modify_worksheet,
-            ModifyWorksheetInput,
-            {"worksheet_name": "Sheet 2", "new_name": "sheet 1"},
-            "A worksheet named 'Sheet 1'",
-            id="rename-worksheet",
-        ),
-        pytest.param(
-            create_dashboard,
-            CreateDashboardInput,
-            {"dashboard_name": "dash", "worksheets": [{"worksheet_name": "Sheet 2"}]},
-            "A dashboard named 'Dash'",
-            id="create-dashboard",
-        ),
-        pytest.param(
-            modify_dashboard,
-            ModifyDashboardInput,
-            {"dashboard_name": "Board", "new_name": "story 1"},
-            "A story named 'Story 1'",
-            id="rename-dashboard",
-        ),
-    ],
-)
-def test_taken_sheet_name(
-    write_twb: WriteTwb,
-    run_tool: RunTool,
-    tool: Callable[..., Any],
-    model: type[BaseModel],
-    fields: dict[str, Any],
-    taken: str,
-) -> None:
-    path = write_twb(PLAIN_TWB)
-
-    with _refused(f"{taken} already exists. {_RENAME_HINT}"):
-        run_tool(tool, model, file_path=str(path), **fields)
-
-
-def _second_parameter(write_twb: WriteTwb, run_tool: RunTool) -> None:
-    path = write_twb(MINIMAL_TWB)
-    for _ in range(2):
-        run_tool(
-            add_parameter,
-            AddParameterInput,
-            file_path=str(path),
-            parameter_name="Limit",
-            current_value="1",
-            allowable_values="all",
-        )
-
-
-def _second_action(write_twb: WriteTwb, run_tool: RunTool) -> None:
-    path = write_twb(PLAIN_TWB)
-    for _ in range(2):
-        run_tool(
-            add_action,
-            AddActionInput,
-            file_path=str(path),
-            dashboard_name="Dash",
-            action_name="Open",
-            action_type="url",
-            url="https://example.com",
-            source_worksheets=["Sheet 2"],
-        )
-
-
-def _taken_datasource_name(write_twb: WriteTwb, run_tool: RunTool) -> None:
-    costs = "<datasource caption='Costs' name='federated.costs' /></datasources>"
-    path = write_twb(MINIMAL_TWB.replace("</datasources>", costs))
-    run_tool(
-        modify_data_source,
-        SetDatasourceCaptionInput,
-        file_path=str(path),
-        data_source_name="Sales",
-        new_name="costs",
-    )
-
-
-def _taken_group_label(write_twb: WriteTwb, run_tool: RunTool) -> None:
-    path = write_twb(grouped())
-    change_group(run_tool, path, rename_groups={"Gadgets": "Toys"})
-
-
-@pytest.mark.parametrize(
-    ("call", "message"),
-    [
-        pytest.param(
-            _second_parameter,
-            "Parameter 'Limit' already exists. To change it, use modify_parameter.",
-            id="parameter",
-        ),
-        pytest.param(
-            _second_action,
-            "An action named 'Open' already exists. Choose another name.",
-            id="action",
-        ),
-        pytest.param(
-            _taken_datasource_name,
-            "Datasource 'Costs' already uses the name 'costs'. Choose another name.",
-            id="datasource",
-        ),
-        pytest.param(
-            _taken_group_label,
-            "A group 'Toys' already exists in 'Devices'. "
-            "To merge them, use move_members.",
-            id="group-label",
-        ),
-    ],
-)
-def test_taken_name(
-    write_twb: WriteTwb,
-    run_tool: RunTool,
-    call: Callable[[WriteTwb, RunTool], None],
-    message: str,
-) -> None:
-    with _refused(message):
-        call(write_twb, run_tool)
 
 
 def _on_sheet(tool: Callable[..., Any], model: type[BaseModel], **fields: Any) -> Any:
@@ -533,3 +394,70 @@ def test_unknown_parameter_in_formula(write_twb: WriteTwb, run_tool: RunTool) ->
             field_name="Double",
             formula="[Parameters].[Zzz] * 2",
         )
+
+
+_ITEMS_HINT = "describe_workbook with sheet_name shows the items and their ids."
+_NO_ITEM = "Item '99' not found on dashboard 'Dash'."
+
+
+@pytest.mark.parametrize(
+    ("tool", "model", "fields", "message"),
+    [
+        pytest.param(
+            remove_set,
+            RemoveSetInput,
+            {"set_name": "Nope"},
+            "Set 'Nope' not found in datasource 'Sales'. Sets: none",
+            id="remove-set",
+        ),
+        pytest.param(
+            remove_dashboard_item,
+            RemoveDashboardItemInput,
+            {"dashboard_name": "Dash", "item_id": "99"},
+            f"{_NO_ITEM} {_ITEMS_HINT}",
+            id="remove-item",
+        ),
+        pytest.param(
+            modify_dashboard_item,
+            ModifyDashboardItemInput,
+            {"dashboard_name": "Dash", "item_id": "99", "x": 0},
+            f"{_NO_ITEM}\nAvailable: id=1 name=Sheet 2\n{_ITEMS_HINT}",
+            id="modify-item",
+        ),
+        pytest.param(
+            add_dashboard_item,
+            AddDashboardItemInput,
+            {"dashboard_name": "Dash", "item_type": "blank", "container_id": "99"},
+            f"Item '99' not found on 'Dash'. {_ITEMS_HINT}",
+            id="unknown-container",
+        ),
+    ],
+)
+def test_set_or_item_not_found(
+    write_twb: WriteTwb,
+    run_tool: RunTool,
+    tool: Callable[..., Any],
+    model: type[BaseModel],
+    fields: dict[str, Any],
+    message: str,
+) -> None:
+    path = write_twb(PLAIN_TWB)
+
+    with _refused(message):
+        run_tool(tool, model, file_path=str(path), **fields)
+
+
+def test_remove_set_lists_the_sets(write_twb: WriteTwb, run_tool: RunTool) -> None:
+    path = write_twb(PLAIN_TWB)
+    for name, member in (("East", "East"), ("West", "West")):
+        run_tool(
+            add_set,
+            AddSetInput,
+            file_path=str(path),
+            set_name=name,
+            field_name="Region",
+            members=[member],
+        )
+
+    with _refused("Set 'Nope' not found in datasource 'Sales'. Sets: East, West"):
+        run_tool(remove_set, RemoveSetInput, file_path=str(path), set_name="Nope")

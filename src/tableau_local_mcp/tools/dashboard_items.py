@@ -410,7 +410,10 @@ async def remove_dashboard_item(params: RemoveDashboardItemInput) -> str:
         )
     )
     if own_zones is None or target is None:
-        raise ToolFailure(f"Item '{params.item_id}' not found on dashboard '{board}'.")
+        raise ToolFailure(
+            f"Item '{params.item_id}' not found on dashboard '{board}'."
+            " describe_workbook with sheet_name shows the items and their ids."
+        )
 
     before = set(_sheets_in(own_zones))
     inside = _count(len(list(target.iter("zone"))) - 1, "item")
