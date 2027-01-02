@@ -44,8 +44,11 @@ with other sheet names do too.
 ## ALGORITHM
 
 ```
-_tree_worksheet(root, name):   # a non-text or empty name must not match a nameless sheet
-    return _worksheet_named(root, name if isinstance(name, str) and name else repr(name))
+_tree_worksheet(root, name):   # never look up a missing, empty or non-text name
+    if not isinstance(name, str) or not name:
+        available = ", ".join(names of ./worksheets/worksheet) or "(none)"
+        raise ToolFailure(f"Worksheet '{name}' not found. Available: {available}")
+    return _worksheet_named(root, name)
 
 themes, worksheet_names:
     found = {n: _named(sheets, n) for n in params.worksheet_names}   # sheets: ./worksheets/worksheet
@@ -62,6 +65,8 @@ The lookups return the `<worksheet>` / `<dashboard>` element. Messages are those
 
 - `tests/test_next_steps.py`: group a, parametrized over the changed tools: the message lists the
   names.
+- Same file: a layout node of type `worksheet` without `worksheet_name`
+  (`modify_dashboard_layout`) fails and lists the worksheet names.
 - Same file: `remove_dashboard` and one worksheet tool (`modify_legend` or `add_sort`) called with
   the name in another letter case change the right elements and reply with the element's name.
 - Update existing tests that expect the old messages or that another letter case fails

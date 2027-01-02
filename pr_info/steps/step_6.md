@@ -22,7 +22,10 @@ No tool lists annotations, so their message lists the existing texts.
 ## HOW
 
 In each tool, put the message in a local variable and use it for the `nothing=` argument of
-`_removal_target` and for the later `raise ToolFailure`. `models_common.py` is unchanged.
+`_removal_target` and for **every** `raise ToolFailure` of that message, before or after that
+call. This applies to all five messages. In `tools/sorts.py` there are two raises besides
+`nothing=`, one of them for `view is None` before `_removal_target`, so define the variable above
+it. `models_common.py` is unchanged.
 
 ## ALGORITHM (annotations)
 
