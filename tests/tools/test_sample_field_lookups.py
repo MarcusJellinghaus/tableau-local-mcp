@@ -102,7 +102,7 @@ def test_add_data_source_filter(
         schema_errors,
         path,
         filters_datasource.add_data_source_filter,
-        filters_datasource.AddDatasourceFilterInput,
+        filters_datasource.AddDataSourceFilterInput,
         field_name="Region",
         include_values=["North"],
     )
@@ -162,7 +162,7 @@ def test_modify_folder(
         schema_errors,
         path,
         field_organization.modify_folder,
-        field_organization.OrganizeFoldersInput,
+        field_organization.ModifyFolderInput,
         folder_name="Main",
         field_names=["Amount", "Region"],
     )
@@ -287,27 +287,27 @@ def _own(path: Path, name: str) -> list[etree._Element]:
     [
         (
             field_properties.modify_field,
-            field_properties.SetFieldPropertiesInput,
+            field_properties.ModifyFieldInput,
             {"field_name": "Order Date", "hidden": True},
         ),
         (
             field_properties.modify_field,
-            field_properties.SetFieldPropertiesInput,
+            field_properties.ModifyFieldInput,
             {"field_name": "Product", "description": "x"},
         ),
         (
             field_properties.modify_field,
-            field_properties.SetFieldPropertiesInput,
+            field_properties.ModifyFieldInput,
             {"field_name": "Amount", "aggregation": "avg"},
         ),
         (
             field_properties.modify_field,
-            field_properties.SetFieldPropertiesInput,
+            field_properties.ModifyFieldInput,
             {"field_name": "Amount", "role": "dimension"},
         ),
         (
             field_properties.modify_field,
-            field_properties.SetFieldPropertiesInput,
+            field_properties.ModifyFieldInput,
             {"field_name": "Region", "geographic_role": "State"},
         ),
         (
@@ -317,7 +317,7 @@ def _own(path: Path, name: str) -> list[etree._Element]:
         ),
         (
             formatting.modify_field_format,
-            formatting.FormatFieldInput,
+            formatting.ModifyFieldFormatInput,
             {"field_name": "Amount", "format_string": "#,##0"},
         ),
     ],
@@ -350,7 +350,7 @@ def test_two_properties_give_one_column(
         schema_errors,
         path,
         field_properties.modify_field,
-        field_properties.SetFieldPropertiesInput,
+        field_properties.ModifyFieldInput,
         field_name="Order Date",
         hidden=True,
     )
@@ -359,7 +359,7 @@ def test_two_properties_give_one_column(
         schema_errors,
         path,
         field_properties.modify_field,
-        field_properties.SetFieldPropertiesInput,
+        field_properties.ModifyFieldInput,
         field_name="Order Date",
         description="When it was ordered",
     )
@@ -380,7 +380,7 @@ def test_name_with_bracket_gets_one_column(
         schema_errors,
         path,
         field_properties.modify_field,
-        field_properties.SetFieldPropertiesInput,
+        field_properties.ModifyFieldInput,
         field_name="Size [cm]",
         aggregation="avg",
     )
@@ -389,7 +389,7 @@ def test_name_with_bracket_gets_one_column(
         schema_errors,
         path,
         formatting.modify_field_format,
-        formatting.FormatFieldInput,
+        formatting.ModifyFieldFormatInput,
         field_name="Size [cm]",
         format_string="#,##0",
     )
@@ -410,7 +410,7 @@ def test_failed_call_leaves_no_column(
     with pytest.raises(ToolFailure, match="^A field named 'Product' already exists"):
         run_tool(
             field_properties.modify_field,
-            field_properties.SetFieldPropertiesInput,
+            field_properties.ModifyFieldInput,
             file_path=str(path),
             field_name="Amount",
             new_name="Product",
@@ -431,7 +431,7 @@ def test_convert_to_dimension_is_ordinal(
         schema_errors,
         path,
         field_properties.modify_field,
-        field_properties.SetFieldPropertiesInput,
+        field_properties.ModifyFieldInput,
         field_name=field,
         role="dimension",
     )

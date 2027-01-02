@@ -9,17 +9,17 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp.tools import filters_worksheet, sorts
 from tableau_local_mcp.tools.annotations import AddTotalsInput, add_totals
 from tableau_local_mcp.tools.color_palette import (
-    SetColorPaletteInput,
+    ModifyColorPaletteInput,
     modify_color_palette,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
     describe_workbook,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
+from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
 from tableau_local_mcp.tools.formatting import (
-    SetAxisInput,
-    SetWorksheetFormatInput,
+    ModifyAxisInput,
+    ModifyWorksheetFormatInput,
     modify_axis,
     modify_worksheet_format,
 )
@@ -109,7 +109,7 @@ def test_reports_palette_of_modify_color_palette(
     if sheet == "Sheet 2":
         run_tool(
             add_mark_property,
-            AddEncodingInput,
+            AddMarkPropertyInput,
             file_path=str(path),
             worksheet_name=sheet,
             mark_property="color",
@@ -117,7 +117,7 @@ def test_reports_palette_of_modify_color_palette(
         )
     run_tool(
         modify_color_palette,
-        SetColorPaletteInput,
+        ModifyColorPaletteInput,
         file_path=str(path),
         worksheet_name=sheet,
         palette_name=palette_name,
@@ -134,7 +134,7 @@ def test_reports_shared_palette_on_a_sheet_without_an_entry_of_its_own(
     path = write_twb(BASE_TWB)
     run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
         mark_property="color",
@@ -142,7 +142,7 @@ def test_reports_shared_palette_on_a_sheet_without_an_entry_of_its_own(
     )
     run_tool(
         modify_color_palette,
-        SetColorPaletteInput,
+        ModifyColorPaletteInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         palette_name="tableau10_0",
@@ -158,7 +158,7 @@ def test_reports_the_background_of_modify_worksheet_format(
     path = write_twb(BASE_TWB)
     run_tool(
         modify_worksheet_format,
-        SetWorksheetFormatInput,
+        ModifyWorksheetFormatInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         background_color="#0B0D17",
@@ -182,7 +182,7 @@ def test_reports_grid_lines_hidden_by_modify_axis(
     path = write_twb(BASE_TWB)
     run_tool(
         modify_axis,
-        SetAxisInput,
+        ModifyAxisInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field_name,
@@ -325,7 +325,7 @@ _AMOUNT_USES = [
     ),
     pytest.param(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         {
             "worksheet_name": "Sheet 1",
             "mark_property": "color",

@@ -25,8 +25,8 @@ from tableau_local_mcp.tools.dashboard_tree import (
     modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.encodings import (
-    AddEncodingInput,
-    SetLegendInput,
+    AddMarkPropertyInput,
+    ModifyLegendInput,
     add_mark_property,
     modify_legend,
 )
@@ -79,7 +79,7 @@ def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
 def _encode(run_tool: RunTool, path: Path, encoding: str, field: str) -> None:
     run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         mark_property=encoding,
@@ -327,7 +327,7 @@ def test_sheet_not_on_the_dashboard_is_refused(
     path = write_twb(BASE_TWB)
     run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
         mark_property="color",
@@ -484,7 +484,7 @@ def test_modify_legend_keeps_its_refusals(
     with pytest.raises(ToolFailure, match=message):
         run_tool(
             modify_legend,
-            SetLegendInput,
+            ModifyLegendInput,
             file_path=str(path),
             worksheet_name="Sheet 1",
             mark_property=legend_type,

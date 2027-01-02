@@ -11,7 +11,7 @@ from tableau_local_mcp.tools import field_dependencies
 def _run(run_tool: Callable[..., str], path: Path, field: str) -> str:
     return run_tool(
         field_dependencies.list_field_dependencies,
-        field_dependencies.FieldDependenciesInput,
+        field_dependencies.ListFieldDependenciesInput,
         file_path=str(path),
         field_name=field,
     )

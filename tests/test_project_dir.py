@@ -92,7 +92,7 @@ def _save(path: str) -> str:
 
 def _query(path: str) -> str:
     reply: str = asyncio.run(
-        hyper.query_extract(hyper.HyperQueryInput(file_path=path, sql="SELECT 1"))
+        hyper.query_extract(hyper.QueryExtractInput(file_path=path, sql="SELECT 1"))
     )
     return reply
 

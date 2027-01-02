@@ -16,8 +16,11 @@ from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     create_dashboard,
 )
-from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
-from tableau_local_mcp.tools.themes import ApplyThemeInput, modify_workbook_format
+from tableau_local_mcp.tools.formatting import ModifyAxisInput, modify_axis
+from tableau_local_mcp.tools.themes import (
+    ModifyWorkbookFormatInput,
+    modify_workbook_format,
+)
 from tableau_local_mcp.workbook_io import _check_path
 
 
@@ -28,7 +31,9 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 
 def _apply(path: Path, **kwargs: Any) -> str:
-    params = ApplyThemeInput.model_validate({"file_path": str(path), **kwargs})
+    params = ModifyWorkbookFormatInput.model_validate(
+        {"file_path": str(path), **kwargs}
+    )
     reply: str = asyncio.run(modify_workbook_format(params))
     return reply
 
@@ -149,7 +154,7 @@ def test_background_goes_to_table_pane_header_and_cell(workbook: Path) -> None:
 
 
 def test_hide_gridlines_keeps_a_scoped_gridline_pair(workbook: Path) -> None:
-    params = SetAxisInput.model_validate(
+    params = ModifyAxisInput.model_validate(
         {
             "file_path": str(workbook),
             "worksheet_name": "Sheet 1",

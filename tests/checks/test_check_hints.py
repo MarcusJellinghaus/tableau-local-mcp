@@ -22,17 +22,17 @@ from tableau_local_mcp.tools.dashboards import (
     modify_dashboard,
 )
 from tableau_local_mcp.tools.encodings import (
-    AddEncodingInput,
-    RemoveEncodingInput,
+    AddMarkPropertyInput,
+    RemoveMarkPropertyInput,
     add_mark_property,
     remove_mark_property,
 )
 from tableau_local_mcp.tools.field_properties import (
-    SetFieldPropertiesInput,
+    ModifyFieldInput,
     modify_field,
 )
 from tableau_local_mcp.tools.filters_datasource import (
-    RemoveDatasourceFilterInput,
+    RemoveDataSourceFilterInput,
     remove_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
@@ -142,7 +142,7 @@ def test_encoding(damage: Damage, run_tool: RunTool) -> None:
         "encoding",
         run_tool,
         remove_mark_property,
-        RemoveEncodingInput,
+        RemoveMarkPropertyInput,
         mark_property="text",
         **SHEET,
     )
@@ -265,7 +265,7 @@ def test_datasource_filter(damage: Damage, run_tool: RunTool) -> None:
         "datasource-filter",
         run_tool,
         remove_data_source_filter,
-        RemoveDatasourceFilterInput,
+        RemoveDataSourceFilterInput,
         field_name="Gone",
     )
 
@@ -282,7 +282,7 @@ def test_hidden_field(damage: Damage, run_tool: RunTool) -> None:
         "hidden-field",
         run_tool,
         modify_field,
-        SetFieldPropertiesInput,
+        ModifyFieldInput,
         field_name="Product",
         hidden=False,
     )
@@ -297,7 +297,7 @@ def test_tooltip_dimension(damage: Damage, run_tool: RunTool) -> None:
         "tooltip-dimension",
         run_tool,
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         mark_property="tooltip",
         field_name="Product",
         **SHEET,
@@ -319,7 +319,7 @@ def test_tooltip_unsupported(damage: Damage, run_tool: RunTool) -> None:
         "tooltip-unsupported",
         run_tool,
         remove_mark_property,
-        RemoveEncodingInput,
+        RemoveMarkPropertyInput,
         mark_property="tooltip",
         **SHEET,
     )

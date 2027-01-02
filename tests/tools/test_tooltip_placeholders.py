@@ -13,8 +13,8 @@ import pytest
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
+from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
+from tableau_local_mcp.tools.tooltips import ModifyTooltipInput, modify_tooltip
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -38,7 +38,7 @@ def _with_tooltips(*columns: str) -> str:
 def _add_tooltip(run_tool: RunTool, path: Path, field_name: str, sheet: str) -> None:
     run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name=sheet,
         mark_property="tooltip",
@@ -52,7 +52,7 @@ def _modify_tooltip(
     """Set a tooltip of one run; return the runs of the sheet."""
     run_tool(
         modify_tooltip,
-        SetTooltipInput,
+        ModifyTooltipInput,
         file_path=str(path),
         worksheet_name=sheet,
         tooltip_lines=[{"segments": [{"text": text}]}],

@@ -19,7 +19,7 @@ from tableau_local_mcp.xml_helpers import _is_continuous
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
 
 
-class ApplyThemeInput(ToolInput):
+class ModifyWorkbookFormatInput(ToolInput):
     """Input for modify_workbook_format."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -138,7 +138,7 @@ def _remove_format(style: etree._Element, element: str, attr: str) -> None:
         title="Apply Corporate Theme",
     ),
 )
-async def modify_workbook_format(params: ApplyThemeInput) -> str:
+async def modify_workbook_format(params: ModifyWorkbookFormatInput) -> str:
     """Apply colours and fonts to worksheets and, with dashboard_name, a dashboard.
 
     Only the settings given are replaced; all others stay. Without row_band_color,

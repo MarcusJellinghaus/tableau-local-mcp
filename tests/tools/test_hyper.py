@@ -19,9 +19,9 @@ from tableauhyperapi import Connection, TableName
 from tableau_local_mcp import hyper_engine
 from tableau_local_mcp.tools import hyper as hyper_tools
 from tableau_local_mcp.tools.hyper import (
-    HyperFileInput,
-    HyperQueryInput,
-    HyperTableInput,
+    DescribeExtractTableInput,
+    ListExtractTablesInput,
+    QueryExtractInput,
     _format_cell,
     describe_extract_table,
     list_extract_tables,
@@ -86,7 +86,7 @@ def test_refused(
     with pytest.raises(ToolFailure, match="^Query refused: ") as raised:
         run_tool(
             query_extract,
-            HyperQueryInput,
+            QueryExtractInput,
             file_path=str(tmp_path / "data.hyper"),
             sql=query,
         )
@@ -119,7 +119,7 @@ def test_accepted(
 ) -> None:
     reply = run_tool(
         query_extract,
-        HyperQueryInput,
+        QueryExtractInput,
         file_path=str(credit_limit_hyper),
         sql=sql,
     )
@@ -160,7 +160,7 @@ def test_engine_refuses_outside_files(
     with pytest.raises(ToolFailure) as raised:
         run_tool(
             query_extract,
-            HyperQueryInput,
+            QueryExtractInput,
             file_path=str(credit_limit_hyper),
             sql=query,
         )
@@ -178,7 +178,7 @@ def test_large_sort_still_works(
     """A 100,000-row sort still runs under the file-access settings."""
     reply = run_tool(
         query_extract,
-        HyperQueryInput,
+        QueryExtractInput,
         file_path=str(credit_limit_hyper),
         sql="SELECT x FROM generate_series(1, 100000) AS s(x) ORDER BY x DESC",
         limit=1,
@@ -240,7 +240,7 @@ def test_header_names_come_from_the_result(
     shutil.copyfile(SAMPLE, workbook)
     reply = run_tool(
         query_extract,
-        HyperQueryInput,
+        QueryExtractInput,
         file_path=str(workbook),
         sql=sql.format(table=TABLE),
     )
@@ -262,7 +262,7 @@ def test_failed_hyper_start_raises(
     with pytest.raises(ToolFailure) as raised:
         run_tool(
             query_extract,
-            HyperQueryInput,
+            QueryExtractInput,
             file_path=str(credit_limit_hyper),
             sql="SELECT 42 AS answer",
         )
@@ -277,7 +277,7 @@ def test_query_without_rows_is_a_normal_reply(
 ) -> None:
     reply = run_tool(
         query_extract,
-        HyperQueryInput,
+        QueryExtractInput,
         file_path=str(credit_limit_hyper),
         sql='SELECT * FROM "public"."t" WHERE "Credit Limit" > 1000',
     )
@@ -303,7 +303,7 @@ def test_query_failure_keeps_hint_and_hides_temp_copy(
     with pytest.raises(ToolFailure) as raised:
         run_tool(
             query_extract,
-            HyperQueryInput,
+            QueryExtractInput,
             file_path="credit.hyper",
             sql=sql,
         )
@@ -331,7 +331,7 @@ def test_query_copy_failure_hides_temp_folder(
     with pytest.raises(ToolFailure) as raised:
         run_tool(
             query_extract,
-            HyperQueryInput,
+            QueryExtractInput,
             file_path="credit.hyper",
             sql="SELECT 42 AS answer",
         )
@@ -346,7 +346,7 @@ def test_query_copy_failure_hides_temp_folder(
 
 def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
     return run_tool(
-        describe_extract_table, HyperTableInput, file_path=str(path), **fields
+        describe_extract_table, DescribeExtractTableInput, file_path=str(path), **fields
     )
 
 
@@ -401,12 +401,12 @@ def test_hints_name_query_tool_only_when_enabled(
         return [
             run_tool(
                 list_extract_tables,
-                HyperFileInput,
+                ListExtractTablesInput,
                 file_path=str(credit_limit_hyper),
             ),
             run_tool(
                 describe_extract_table,
-                HyperTableInput,
+                DescribeExtractTableInput,
                 file_path=str(credit_limit_hyper),
                 schema_name="public",
             ),
@@ -428,7 +428,7 @@ def test_list_tables_accepts_an_upper_case_extension(
 
     reply = asyncio.run(
         list_extract_tables(
-            HyperFileInput.model_validate({"file_path": "CREDIT.HYPER"})
+            ListExtractTablesInput.model_validate({"file_path": "CREDIT.HYPER"})
         )
     )
 

@@ -14,7 +14,7 @@ _REGION_ALIAS = (
 
 _TOOL = (
     field_properties.modify_field,
-    field_properties.SetFieldPropertiesInput,
+    field_properties.ModifyFieldInput,
 )
 
 _URL_ACTION = (

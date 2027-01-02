@@ -276,7 +276,7 @@ REPLY_CASES_FILTERS = [
     ReplyCase(
         "add_data_source_filter-all_worksheets",
         filters_datasource.add_data_source_filter,
-        filters_datasource.AddDatasourceFilterInput,
+        filters_datasource.AddDataSourceFilterInput,
         _DATASOURCE_FILTER,
         expect=(
             "Added datasource filter on 'Region'; applies to all worksheets of"
@@ -287,12 +287,12 @@ REPLY_CASES_FILTERS = [
     ReplyCase(
         "add_data_source_filter-replaced",
         filters_datasource.add_data_source_filter,
-        filters_datasource.AddDatasourceFilterInput,
+        filters_datasource.AddDataSourceFilterInput,
         {**_DATASOURCE_FILTER, "include_values": ["West"]},
         setup=(
             (
                 filters_datasource.add_data_source_filter,
-                filters_datasource.AddDatasourceFilterInput,
+                filters_datasource.AddDataSourceFilterInput,
                 _DATASOURCE_FILTER,
             ),
         ),
@@ -304,12 +304,12 @@ REPLY_CASES_FILTERS = [
     ReplyCase(
         "remove_data_source_filter-count",
         filters_datasource.remove_data_source_filter,
-        filters_datasource.RemoveDatasourceFilterInput,
+        filters_datasource.RemoveDataSourceFilterInput,
         {"remove_all": True},
         setup=(
             (
                 filters_datasource.add_data_source_filter,
-                filters_datasource.AddDatasourceFilterInput,
+                filters_datasource.AddDataSourceFilterInput,
                 _DATASOURCE_FILTER,
             ),
         ),

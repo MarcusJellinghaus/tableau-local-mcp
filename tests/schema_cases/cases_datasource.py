@@ -246,7 +246,7 @@ _FIELD_CASES = [
     Case(
         "modify_folder-new",
         field_organization.modify_folder,
-        field_organization.OrganizeFoldersInput,
+        field_organization.ModifyFolderInput,
         {"folder_name": "Main", "field_names": ["Region", "Amount"]},
         xpath=(
             f"{_SALES}/folders-common/folder[@name='Main']"
@@ -256,7 +256,7 @@ _FIELD_CASES = [
     Case(
         "modify_folder-update",
         field_organization.modify_folder,
-        field_organization.OrganizeFoldersInput,
+        field_organization.ModifyFolderInput,
         {"folder_name": "Main", "field_names": ["Order Date"]},
         xpath=(
             f"{_SALES}/folders-common/folder[@name='Main']"
@@ -265,7 +265,7 @@ _FIELD_CASES = [
         setup=(
             (
                 field_organization.modify_folder,
-                field_organization.OrganizeFoldersInput,
+                field_organization.ModifyFolderInput,
                 {"folder_name": "Main", "field_names": ["Region"]},
             ),
         ),
@@ -298,7 +298,7 @@ _FIELD_CASES = [
     Case(
         "modify_data_source-sales",
         workbook.modify_data_source,
-        workbook.SetDatasourceCaptionInput,
+        workbook.ModifyDataSourceInput,
         {"data_source_name": "Sales", "new_name": "Revenue"},
         xpath=(
             "/workbook/datasources/datasource[@name='federated.sales'][@caption='Revenue']"
@@ -309,7 +309,7 @@ _FIELD_CASES = [
 
 _REGION_FILTER = (
     filters_datasource.add_data_source_filter,
-    filters_datasource.AddDatasourceFilterInput,
+    filters_datasource.AddDataSourceFilterInput,
     {"field_name": "Region", "include_values": ["East"]},
 )
 
@@ -326,14 +326,14 @@ _DATASOURCE_FILTER_CASES = [
     Case(
         "add_data_source_filter-exclude",
         filters_datasource.add_data_source_filter,
-        filters_datasource.AddDatasourceFilterInput,
+        filters_datasource.AddDataSourceFilterInput,
         {"field_name": "Region", "exclude_values": ["East", "West"]},
         xpath=f"{_SALES}/filter[@column='[Region]']/groupfilter/groupfilter[2]",
     ),
     Case(
         "add_data_source_filter-range",
         filters_datasource.add_data_source_filter,
-        filters_datasource.AddDatasourceFilterInput,
+        filters_datasource.AddDataSourceFilterInput,
         {"field_name": "Amount", "min_value": "0", "max_value": "100"},
         xpath=(
             f"{_SALES}/filter[@class='quantitative'][@column='[Amount]']"
@@ -343,7 +343,7 @@ _DATASOURCE_FILTER_CASES = [
     Case(
         "add_data_source_filter-replace",
         filters_datasource.add_data_source_filter,
-        filters_datasource.AddDatasourceFilterInput,
+        filters_datasource.AddDataSourceFilterInput,
         {"field_name": "Region", "include_values": ["West"]},
         xpath=f"{_SALES}[count(filter)=1]/filter//groupfilter[@member='\"West\"']",
         setup=(_REGION_FILTER,),
@@ -351,14 +351,14 @@ _DATASOURCE_FILTER_CASES = [
     Case(
         "remove_data_source_filter-one_field",
         filters_datasource.remove_data_source_filter,
-        filters_datasource.RemoveDatasourceFilterInput,
+        filters_datasource.RemoveDataSourceFilterInput,
         {"field_name": "Region"},
         xpath=f"{_SALES}[not(filter[@column='[Region]'])][filter[@column='[Amount]']]",
         setup=(
             _REGION_FILTER,
             (
                 filters_datasource.add_data_source_filter,
-                filters_datasource.AddDatasourceFilterInput,
+                filters_datasource.AddDataSourceFilterInput,
                 {"field_name": "Amount", "min_value": "0"},
             ),
         ),
@@ -366,7 +366,7 @@ _DATASOURCE_FILTER_CASES = [
     Case(
         "remove_data_source_filter-all",
         filters_datasource.remove_data_source_filter,
-        filters_datasource.RemoveDatasourceFilterInput,
+        filters_datasource.RemoveDataSourceFilterInput,
         {"remove_all": True},
         xpath=f"{_SALES}[not(filter)]",
         setup=(_REGION_FILTER,),
@@ -449,7 +449,7 @@ CASES = [
     Case(
         "modify_field-bin_size",
         field_properties.modify_field,
-        field_properties.SetFieldPropertiesInput,
+        field_properties.ModifyFieldInput,
         {"field_name": "Amount (bin)", "bin_size": 250},
         xpath="//column[@caption='Amount (bin)']/calculation[@size='250']",
         setup=(
@@ -463,7 +463,7 @@ CASES = [
     Case(
         "modify_field_format-number",
         formatting.modify_field_format,
-        formatting.FormatFieldInput,
+        formatting.ModifyFieldFormatInput,
         {"field_name": "Amount", "format_string": "$#,##0"},
         xpath="//column[@name='[Amount]'][@default-format='*$#,##0']",
     ),

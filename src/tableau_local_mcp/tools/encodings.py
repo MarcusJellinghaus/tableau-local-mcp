@@ -141,7 +141,7 @@ def _hidden_legend_note(
     return f"The {tag} legend is hidden; modify_legend shows it."
 
 
-class AddEncodingInput(ToolInput):
+class AddMarkPropertyInput(ToolInput):
     """Input for placing a field on an encoding shelf of a worksheet."""
 
     file_path: WorkbookPath
@@ -171,7 +171,7 @@ class AddEncodingInput(ToolInput):
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def add_mark_property(params: AddEncodingInput) -> str:
+async def add_mark_property(params: AddMarkPropertyInput) -> str:
     """Place a field on a mark property of a worksheet.
 
     A dimension written aggregated on Tooltip replaces the field's ``none:`` there, in
@@ -325,7 +325,7 @@ async def add_mark_property(params: AddEncodingInput) -> str:
     )
 
 
-class RemoveEncodingInput(ToolInput):
+class RemoveMarkPropertyInput(ToolInput):
     """Input for clearing an encoding shelf of a worksheet."""
 
     file_path: WorkbookPath
@@ -340,7 +340,7 @@ class RemoveEncodingInput(ToolInput):
     description="Clear a marks-card shelf of a worksheet (Color, Size, Angle, Label, Detail, Tooltip, Shape).",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def remove_mark_property(params: RemoveEncodingInput) -> str:
+async def remove_mark_property(params: RemoveMarkPropertyInput) -> str:
     """Clear a mark property of a worksheet.
 
     Returns:
@@ -398,7 +398,7 @@ async def remove_mark_property(params: RemoveEncodingInput) -> str:
     )
 
 
-class SetLegendInput(ToolInput):
+class ModifyLegendInput(ToolInput):
     """Input for showing or hiding a worksheet legend."""
 
     file_path: WorkbookPath
@@ -415,7 +415,7 @@ class SetLegendInput(ToolInput):
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def modify_legend(params: SetLegendInput) -> str:
+async def modify_legend(params: ModifyLegendInput) -> str:
     """Show or hide the legend card of a mark property in the worksheet's window.
 
     An unknown legend type or worksheet, or a sheet without a field there, fails

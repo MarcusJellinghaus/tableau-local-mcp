@@ -9,7 +9,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp.tools.color_palette import (
-    SetColorPaletteInput,
+    ModifyColorPaletteInput,
     modify_color_palette,
 )
 from tableau_local_mcp.tools.worksheet_shelves import (
@@ -53,7 +53,7 @@ def _chart(
 def _colors(run_tool: RunTool, path: Path, **args: object) -> str:
     call: dict[str, object] = {"worksheet_name": "Chart", **args}
     return run_tool(
-        modify_color_palette, SetColorPaletteInput, file_path=str(path), **call
+        modify_color_palette, ModifyColorPaletteInput, file_path=str(path), **call
     )
 
 

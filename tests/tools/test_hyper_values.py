@@ -14,7 +14,10 @@ from tableauhyperapi import Connection, CreateMode, Name, TableName
 
 from tableau_local_mcp import hyper_engine
 from tableau_local_mcp.tools import calc_fields as cf
-from tableau_local_mcp.tools.hyper import HyperTableInput, describe_extract_table
+from tableau_local_mcp.tools.hyper import (
+    DescribeExtractTableInput,
+    describe_extract_table,
+)
 
 RunTool = Callable[..., str]
 REGION_REPLY = [
@@ -63,7 +66,7 @@ def _caption(name: str, caption: str) -> tuple[str, str]:
 
 def _describe(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
-        describe_extract_table, HyperTableInput, file_path=str(path), **fields
+        describe_extract_table, DescribeExtractTableInput, file_path=str(path), **fields
     )
 
 

@@ -10,7 +10,7 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.color_palette import (
-    SetColorPaletteInput,
+    ModifyColorPaletteInput,
     modify_color_palette,
 )
 from tableau_local_mcp.workbook_io import _check_path
@@ -33,7 +33,7 @@ def test_palette_without_color_encoding_is_an_error(
     with pytest.raises(ToolFailure, match="^Worksheet 'Sheet 2' has no field on Color"):
         run_tool(
             modify_color_palette,
-            SetColorPaletteInput,
+            ModifyColorPaletteInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
             palette_name="tableau10_0",
@@ -54,7 +54,7 @@ def test_no_colour_change_is_an_error(
     ):
         run_tool(
             modify_color_palette,
-            SetColorPaletteInput,
+            ModifyColorPaletteInput,
             file_path=str(path),
             worksheet_name="Sheet 1",
             reverse=True,
@@ -83,7 +83,7 @@ def test_invalid_color_input_is_an_error(
     with pytest.raises(ToolFailure, match=message):
         run_tool(
             modify_color_palette,
-            SetColorPaletteInput,
+            ModifyColorPaletteInput,
             file_path=str(path),
             **call,
         )
@@ -97,7 +97,7 @@ def test_custom_dimension_colors_twice_leave_one_palette(
     for colors in (["#FF0000", "#00FF00"], ["#0000FF", "#FFFF00", "#00FFFF"]):
         reply = run_tool(
             modify_color_palette,
-            SetColorPaletteInput,
+            ModifyColorPaletteInput,
             file_path=str(path),
             worksheet_name="Sheet 1",
             custom_colors=colors,
@@ -125,7 +125,7 @@ def test_custom_dimension_colors_go_into_the_datasource(
     path = write_twb(_SHARED_REGION_TWB)
     reply = run_tool(
         modify_color_palette,
-        SetColorPaletteInput,
+        ModifyColorPaletteInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         custom_colors=["#FF0000", "#00FF00"],
@@ -164,7 +164,7 @@ def test_custom_measure_names_colors_get_a_readable_palette_name(
     )
     reply = run_tool(
         modify_color_palette,
-        SetColorPaletteInput,
+        ModifyColorPaletteInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
         custom_colors=["#FF0000", "#00FF00"],
@@ -209,7 +209,7 @@ def test_measure_palette_stays_at_the_sheet(
     )
     reply = run_tool(
         modify_color_palette,
-        SetColorPaletteInput,
+        ModifyColorPaletteInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
         **args,
@@ -234,7 +234,7 @@ def test_palette_name_with_several_custom_colors_is_an_error(
     with pytest.raises(ToolFailure, match="^Give either palette_name or several"):
         run_tool(
             modify_color_palette,
-            SetColorPaletteInput,
+            ModifyColorPaletteInput,
             file_path=str(path),
             worksheet_name="Sheet 1",
             palette_name="tableau10_0",

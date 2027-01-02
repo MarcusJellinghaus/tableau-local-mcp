@@ -37,7 +37,7 @@ from tableau_local_mcp.xml_helpers import _ds_label, _find_ws_datasource
 from tableau_local_mcp.xml_order import _insert_in_order
 
 
-class SetTooltipInput(ToolInput):
+class ModifyTooltipInput(ToolInput):
     """Input for setting a worksheet tooltip."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -249,7 +249,7 @@ def _build_tooltip_xml(
         title="Set Worksheet Tooltip",
     ),
 )
-async def modify_tooltip(params: SetTooltipInput) -> str:
+async def modify_tooltip(params: ModifyTooltipInput) -> str:
     """Set or replace a customized tooltip on a worksheet.
 
     Tableau tooltips use <run> elements with formatting attributes (bold, fontcolor,

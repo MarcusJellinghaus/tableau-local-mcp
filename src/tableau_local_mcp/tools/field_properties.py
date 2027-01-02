@@ -164,7 +164,7 @@ _PROPERTIES = (
 )
 
 
-class SetFieldPropertiesInput(ToolInput):
+class ModifyFieldInput(ToolInput):
     """Input for changing a field's name and properties."""
 
     file_path: WorkbookPath
@@ -449,7 +449,7 @@ def _rename_notes(renamed: _Renamed) -> list[str]:
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def modify_field(params: SetFieldPropertiesInput) -> str:
+async def modify_field(params: ModifyFieldInput) -> str:
     """Change the given properties of a field, the name included.
 
     Returns:

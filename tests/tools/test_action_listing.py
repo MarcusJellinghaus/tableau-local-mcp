@@ -26,7 +26,7 @@ from tableau_local_mcp.tools.describe_workbook import (
     describe_workbook,
 )
 from tableau_local_mcp.tools.field_dependencies import (
-    FieldDependenciesInput,
+    ListFieldDependenciesInput,
     list_field_dependencies,
 )
 from tableau_local_mcp.tools.parameters import (
@@ -255,7 +255,7 @@ def test_remove_leaves_datasource_action(four_actions: Path) -> None:
 
 
 def _dependencies(path: Path, field: str) -> str:
-    params = FieldDependenciesInput.model_validate(
+    params = ListFieldDependenciesInput.model_validate(
         {"file_path": str(path), "field_name": field}
     )
     reply: str = asyncio.run(list_field_dependencies(params))

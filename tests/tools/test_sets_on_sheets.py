@@ -96,7 +96,7 @@ def test_create_worksheet_with_a_set_on_rows_and_colour(
 _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
     (
         encodings.add_mark_property,
-        encodings.AddEncodingInput,
+        encodings.AddMarkPropertyInput,
         {**_SHEET_1, "mark_property": "color", "field_name": "Big"},
     ),
     (
@@ -278,7 +278,7 @@ def test_set_in_a_tooltip(
 ) -> None:
     run_tool(
         tooltips.modify_tooltip,
-        tooltips.SetTooltipInput,
+        tooltips.ModifyTooltipInput,
         file_path=str(path),
         **_SHEET_1,
         tooltip_lines=[{"segments": [{"text": "In set: "}, {"text": "<Big>"}]}],

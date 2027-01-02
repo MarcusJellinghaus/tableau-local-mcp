@@ -71,7 +71,7 @@ def _hierarchy(
 def _folder(run_tool: Run, path: Path, name: str, fields: list[str]) -> str:
     return run_tool(
         field_organization.modify_folder,
-        field_organization.OrganizeFoldersInput,
+        field_organization.ModifyFolderInput,
         file_path=str(path),
         folder_name=name,
         field_names=fields,
@@ -81,7 +81,7 @@ def _folder(run_tool: Run, path: Path, name: str, fields: list[str]) -> str:
 def _modify_field(run_tool: Run, path: Path, field: str, **changes: Any) -> str:
     return run_tool(
         field_properties.modify_field,
-        field_properties.SetFieldPropertiesInput,
+        field_properties.ModifyFieldInput,
         file_path=str(path),
         field_name=field,
         **changes,

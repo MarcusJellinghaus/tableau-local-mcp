@@ -3,13 +3,14 @@
 from pathlib import Path
 
 from mcp_coder_utils.tool_wrapper import ToolFailure
+from pydantic import ConfigDict
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.checks.findings import Finding
 from tableau_local_mcp.checks.read import package_entries, read_package
 from tableau_local_mcp.checks.report import compare, report
 from tableau_local_mcp.checks.run import check_root
-from tableau_local_mcp.models_common import ReadWorkbookInput
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.state import context
 from tableau_local_mcp.workbook_io import (
     _check_path,
@@ -17,6 +18,14 @@ from tableau_local_mcp.workbook_io import (
     _tree_hash,
     _unreadable,
 )
+
+
+class CheckWorkbookInput(ToolInput):
+    """Input for check_workbook."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+    file_path: WorkbookPath
+
 
 NO_COMPARISON = (
     "The file changed or was removed on disk since it was read: no comparison with "
@@ -66,7 +75,7 @@ def _entries_if_readable(key: str) -> list[str] | None:
         read_only=True, destructive=False, idempotent=True, title="Check Workbook"
     ),
 )
-async def check_workbook(params: ReadWorkbookInput) -> str:
+async def check_workbook(params: CheckWorkbookInput) -> str:
     """Check the cached workbook with its unsaved edits, or else the file on disk.
 
     The cache is read directly and never changed: nothing is parsed into it, and edits
@@ -76,7 +85,7 @@ async def check_workbook(params: ReadWorkbookInput) -> str:
     A damaged zip or XML is a reported problem, not a failure.
 
     Args:
-        params (ReadWorkbookInput): Contains file_path to the .twb or .twbx file.
+        params (CheckWorkbookInput): Contains file_path to the .twb or .twbx file.
 
     Returns:
         str: The report: the counts, the problems from the unsaved edits apart from

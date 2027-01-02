@@ -45,7 +45,7 @@ from tableau_local_mcp.xml_order import (
 )
 
 
-class DashboardZoneInput(ToolInput):
+class DashboardWorksheetInput(ToolInput):
     """Placement of one worksheet on the new dashboard."""
 
     worksheet_name: str = Field(..., description="Name of existing worksheet to place")
@@ -64,7 +64,7 @@ class CreateDashboardInput(ToolInput):
     )
     width: int = Field(default=1200, description="Width in pixels, 1-2147483647")
     height: int = Field(default=900, description="Height in pixels, 1-2147483647")
-    worksheets: list[DashboardZoneInput] = Field(
+    worksheets: list[DashboardWorksheetInput] = Field(
         default=[],
         description="List of worksheets to place on dashboard with positions",
     )

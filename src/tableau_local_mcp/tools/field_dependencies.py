@@ -29,7 +29,7 @@ _PLURALS = {"story": "stories"}
 _SHELVES = ("rows", "columns", "pages")
 
 
-class FieldDependenciesInput(ToolInput):
+class ListFieldDependenciesInput(ToolInput):
     """Input for listing the uses of a field."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -242,7 +242,7 @@ def _format_block(ds: etree._Element, elem: etree._Element, uses: list[_Use]) ->
         openWorldHint=False,
     ),
 )
-async def list_field_dependencies(params: FieldDependenciesInput) -> str:
+async def list_field_dependencies(params: ListFieldDependenciesInput) -> str:
     """List every place a field, parameter or set is used in a workbook.
 
     Finds shelves, mark properties, filters, sorts, Measure Values, titles and texts,

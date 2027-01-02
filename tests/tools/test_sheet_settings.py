@@ -21,12 +21,12 @@ from tableau_local_mcp.tools.describe_workbook import (
     describe_workbook,
 )
 from tableau_local_mcp.tools.encodings import (
-    AddEncodingInput,
-    SetLegendInput,
+    AddMarkPropertyInput,
+    ModifyLegendInput,
     add_mark_property,
     modify_legend,
 )
-from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
+from tableau_local_mcp.tools.formatting import ModifyAxisInput, modify_axis
 from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
@@ -144,7 +144,7 @@ def test_long_manual_order_wraps(
 def _axis(run_tool: Callable[..., str], path: Path, **fields: object) -> None:
     reply = run_tool(
         modify_axis,
-        SetAxisInput,
+        ModifyAxisInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         **fields,
@@ -196,7 +196,7 @@ def test_axis_without_title_or_range_keeps_the_details(
 def _legend(run_tool: Callable[..., str], path: Path, visible: bool) -> None:
     reply = run_tool(
         modify_legend,
-        SetLegendInput,
+        ModifyLegendInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         mark_property="color",
@@ -211,7 +211,7 @@ def test_legend_hidden_then_shown_is_read_back(
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         mark_property="color",

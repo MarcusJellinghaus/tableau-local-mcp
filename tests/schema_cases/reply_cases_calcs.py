@@ -46,7 +46,7 @@ def _encode_named(reply: str) -> Call:
     assert match, reply
     return (
         encodings.add_mark_property,
-        encodings.AddEncodingInput,
+        encodings.AddMarkPropertyInput,
         {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": match[1]},
     )
 
@@ -177,7 +177,7 @@ REPLY_CASES_CALCS = [
     ReplyCase(
         "modify_field-bin_size_reply",
         field_properties.modify_field,
-        field_properties.SetFieldPropertiesInput,
+        field_properties.ModifyFieldInput,
         {"field_name": "Amount (bin)", "bin_size": 250},
         setup=(
             (

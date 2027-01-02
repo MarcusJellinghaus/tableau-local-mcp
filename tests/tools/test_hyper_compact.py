@@ -17,9 +17,9 @@ from tableauhyperapi import (
 
 from tableau_local_mcp import hyper_engine, state
 from tableau_local_mcp.tools.hyper import (
-    HyperFileInput,
-    HyperQueryInput,
-    HyperTableInput,
+    DescribeExtractTableInput,
+    ListExtractTablesInput,
+    QueryExtractInput,
     describe_extract_table,
     list_extract_tables,
     query_extract,
@@ -43,7 +43,7 @@ TABLE_LINE = re.compile(r'^"(?P<schema>[^"]+)"\."(?P<table>[^"]+)": ')
 
 
 def _list(run_tool: Callable[..., str], path: Path) -> str:
-    return run_tool(list_extract_tables, HyperFileInput, file_path=str(path))
+    return run_tool(list_extract_tables, ListExtractTablesInput, file_path=str(path))
 
 
 def test_list_one_line_per_table(
@@ -66,7 +66,7 @@ def test_listed_name_is_accepted_by_describe(
 
     reply = run_tool(
         describe_extract_table,
-        HyperTableInput,
+        DescribeExtractTableInput,
         file_path=str(credit_limit_hyper),
         schema_name=match["schema"],
         table_name=match["table"],
@@ -124,7 +124,7 @@ def test_list_large_row_count_has_separators(
 
 def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
     return run_tool(
-        describe_extract_table, HyperTableInput, file_path=str(path), **fields
+        describe_extract_table, DescribeExtractTableInput, file_path=str(path), **fields
     )
 
 
@@ -224,7 +224,7 @@ def test_describe_sql_hint_only_when_queries_enabled(
 
 def _query(run_tool: Callable[..., str], path: Path, sql: str, **fields: int) -> str:
     return run_tool(
-        query_extract, HyperQueryInput, file_path=str(path), sql=sql, **fields
+        query_extract, QueryExtractInput, file_path=str(path), sql=sql, **fields
     )
 
 

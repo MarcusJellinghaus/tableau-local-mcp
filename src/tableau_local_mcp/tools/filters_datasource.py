@@ -19,7 +19,7 @@ from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 
-class AddDatasourceFilterInput(ToolInput):
+class AddDataSourceFilterInput(ToolInput):
     """Input for adding a datasource-level filter."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -44,7 +44,7 @@ class AddDatasourceFilterInput(ToolInput):
     )
 
 
-def _check_unused_inputs(params: AddDatasourceFilterInput) -> None:
+def _check_unused_inputs(params: AddDataSourceFilterInput) -> None:
     """Reject criteria of more than one kind: include, exclude, or a range.
 
     An empty list or text counts as not given.
@@ -82,7 +82,7 @@ def _check_unused_inputs(params: AddDatasourceFilterInput) -> None:
         openWorldHint=False,
     ),
 )
-async def add_data_source_filter(params: AddDatasourceFilterInput) -> str:
+async def add_data_source_filter(params: AddDataSourceFilterInput) -> str:
     """Add a pre-filter at the datasource level.
 
     Datasource filters apply to ALL worksheets using this datasource. Supports
@@ -174,7 +174,7 @@ async def add_data_source_filter(params: AddDatasourceFilterInput) -> str:
     )
 
 
-class RemoveDatasourceFilterInput(ToolInput):
+class RemoveDataSourceFilterInput(ToolInput):
     """Input for removing datasource filters."""
 
     file_path: WorkbookPath
@@ -194,7 +194,7 @@ class RemoveDatasourceFilterInput(ToolInput):
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def remove_data_source_filter(params: RemoveDatasourceFilterInput) -> str:
+async def remove_data_source_filter(params: RemoveDataSourceFilterInput) -> str:
     """Remove datasource filters.
 
     Returns:

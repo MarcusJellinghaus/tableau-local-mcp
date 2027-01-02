@@ -12,7 +12,7 @@ from schema_cases.schema_case import BASE_TWB, COPIES_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.tooltips import (
     ListTooltipsInput,
-    SetTooltipInput,
+    ModifyTooltipInput,
     list_tooltips,
     modify_tooltip,
 )
@@ -24,7 +24,7 @@ RunTool = Callable[..., str]
 def _set(run_tool: RunTool, path: Path, segment: dict[str, Any]) -> str:
     return run_tool(
         modify_tooltip,
-        SetTooltipInput,
+        ModifyTooltipInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[{"segments": [segment]}],
@@ -62,7 +62,7 @@ def test_modify_tooltip_on_unknown_worksheet_lists_the_worksheets(
     with pytest.raises(ToolFailure) as caught:
         run_tool(
             modify_tooltip,
-            SetTooltipInput,
+            ModifyTooltipInput,
             file_path=str(path),
             worksheet_name="Nope",
             tooltip_lines=[{"segments": [{"text": "x"}]}],

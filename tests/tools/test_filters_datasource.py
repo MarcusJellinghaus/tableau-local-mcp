@@ -73,7 +73,7 @@ def test_add_uses_internal_name_of_captioned_field(
     path = write_twb(_TWB)
     run_tool(
         fd.add_data_source_filter,
-        fd.AddDatasourceFilterInput,
+        fd.AddDataSourceFilterInput,
         file_path=str(path),
         field_name="Amount",
         include_values=["1"],
@@ -90,7 +90,7 @@ def test_add_unknown_field_is_an_error_and_adds_no_filter(
     with pytest.raises(ToolFailure, match="^Field 'Missing' not found in datasource"):
         run_tool(
             fd.add_data_source_filter,
-            fd.AddDatasourceFilterInput,
+            fd.AddDataSourceFilterInput,
             file_path=str(path),
             field_name="Missing",
             include_values=["x"],
@@ -108,7 +108,7 @@ def test_add_twice_on_same_field_keeps_one_filter(
     for values in (["East"], ["West"]):
         run_tool(
             fd.add_data_source_filter,
-            fd.AddDatasourceFilterInput,
+            fd.AddDataSourceFilterInput,
             file_path=str(path),
             field_name="Region",
             include_values=values,
@@ -127,7 +127,7 @@ def test_add_range_writes_min_and_max_children(
     path = write_twb(_TWB)
     run_tool(
         fd.add_data_source_filter,
-        fd.AddDatasourceFilterInput,
+        fd.AddDataSourceFilterInput,
         file_path=str(path),
         field_name="Amount",
         min_value="1",
@@ -180,7 +180,7 @@ def test_add_criteria_of_different_kinds_is_an_error_and_changes_nothing(
     with pytest.raises(ToolFailure) as failure:
         run_tool(
             fd.add_data_source_filter,
-            fd.AddDatasourceFilterInput,
+            fd.AddDataSourceFilterInput,
             file_path=str(path),
             field_name="Region",
             **args,
@@ -196,7 +196,7 @@ def test_add_empty_criteria_count_as_not_given(
     path = write_twb(_TWB)
     run_tool(
         fd.add_data_source_filter,
-        fd.AddDatasourceFilterInput,
+        fd.AddDataSourceFilterInput,
         file_path=str(path),
         field_name="Region",
         include_values=["East"],
@@ -218,7 +218,7 @@ def test_remove_without_data_source_name_is_ambiguous_and_keeps_filters(
     with pytest.raises(ToolFailure) as failure:
         run_tool(
             fd.remove_data_source_filter,
-            fd.RemoveDatasourceFilterInput,
+            fd.RemoveDataSourceFilterInput,
             file_path=str(path),
         )
 
@@ -235,7 +235,7 @@ def test_remove_by_field_does_not_touch_similar_names(
     path = write_twb(_FILTERED_TWB)
     reply = run_tool(
         fd.remove_data_source_filter,
-        fd.RemoveDatasourceFilterInput,
+        fd.RemoveDataSourceFilterInput,
         file_path=str(path),
         field_name="Sales",
     )
@@ -251,7 +251,7 @@ def test_remove_by_caption_of_calculated_field(
     path = write_twb(_FILTERED_TWB)
     reply = run_tool(
         fd.remove_data_source_filter,
-        fd.RemoveDatasourceFilterInput,
+        fd.RemoveDataSourceFilterInput,
         file_path=str(path),
         field_name="Profit Ratio",
     )
@@ -271,7 +271,7 @@ def test_remove_without_matching_filter_is_an_error(
     ):
         run_tool(
             fd.remove_data_source_filter,
-            fd.RemoveDatasourceFilterInput,
+            fd.RemoveDataSourceFilterInput,
             file_path=str(path),
             field_name="Profit",
         )

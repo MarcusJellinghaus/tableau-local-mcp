@@ -176,7 +176,7 @@ _WEB_DASH = (
 def _set(run_tool: Callable[..., str], path: Path, field: str, **args: Any) -> str:
     return run_tool(
         fp.modify_field,
-        fp.SetFieldPropertiesInput,
+        fp.ModifyFieldInput,
         file_path=str(path),
         field_name=field,
         **args,
@@ -324,7 +324,7 @@ def test_modify_field_refuses_unknown_input_and_value(
     args: dict[str, Any],
 ) -> None:
     with pytest.raises(ValidationError):
-        fp.SetFieldPropertiesInput.model_validate(
+        fp.ModifyFieldInput.model_validate(
             {"file_path": "wb.twb", "field_name": "Region", **args}
         )
 

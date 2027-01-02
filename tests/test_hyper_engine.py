@@ -24,7 +24,7 @@ from tableauhyperapi import (
 from tableauhyperapi.hyperexception import ContextId
 
 from tableau_local_mcp import hyper_engine, state
-from tableau_local_mcp.tools.hyper import HyperFileInput, list_extract_tables
+from tableau_local_mcp.tools.hyper import ListExtractTablesInput, list_extract_tables
 from tableau_local_mcp.workbook_io import _check_path
 
 
@@ -82,7 +82,7 @@ def test_failed_start_does_not_blame_the_file(
     flaky.failures = hyper_engine._HYPER_START_ATTEMPTS
 
     with pytest.raises(ToolFailure) as raised:
-        asyncio.run(list_extract_tables(HyperFileInput(file_path="data.hyper")))
+        asyncio.run(list_extract_tables(ListExtractTablesInput(file_path="data.hyper")))
 
     message = str(raised.value)
     assert message.startswith("Hyper failed to start: "), message
@@ -100,7 +100,9 @@ def server_temp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _list_tables(path: Path) -> str:
-    reply: str = asyncio.run(list_extract_tables(HyperFileInput(file_path=str(path))))
+    reply: str = asyncio.run(
+        list_extract_tables(ListExtractTablesInput(file_path=str(path)))
+    )
     return reply
 
 

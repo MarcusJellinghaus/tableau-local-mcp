@@ -237,16 +237,16 @@ def test_extract_round_trip(tmp_path: Path, run_tool: Callable[..., str]) -> Non
 
     assert check_file(path) == []
     tables = run_tool(
-        hyper.list_extract_tables, hyper.HyperFileInput, file_path="data.twbx"
+        hyper.list_extract_tables, hyper.ListExtractTablesInput, file_path="data.twbx"
     )
     described = run_tool(
         hyper.describe_extract_table,
-        hyper.HyperTableInput,
+        hyper.DescribeExtractTableInput,
         file_path="data.twbx",
     )
     values = run_tool(
         hyper.describe_extract_table,
-        hyper.HyperTableInput,
+        hyper.DescribeExtractTableInput,
         file_path="data.twbx",
         field_name="Größe €",
     )
@@ -298,7 +298,7 @@ def test_inner_names_in_every_place(
 
     described = run_tool(
         hyper.describe_extract_table,
-        hyper.HyperTableInput,
+        hyper.DescribeExtractTableInput,
         file_path="data.twbx",
     )
     assert described.splitlines()[1] == f"{inner}: DOUBLE, nullable", described
@@ -375,7 +375,7 @@ def test_header_only_csv_gives_an_empty_extract(
 
     assert check_file(path) == []
     tables = run_tool(
-        hyper.list_extract_tables, hyper.HyperFileInput, file_path="empty.twbx"
+        hyper.list_extract_tables, hyper.ListExtractTablesInput, file_path="empty.twbx"
     )
     assert tables.startswith('"Extract"."Extract": 2 columns, 0 rows\n'), tables
 

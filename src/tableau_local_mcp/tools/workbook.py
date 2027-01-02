@@ -21,7 +21,7 @@ from tableau_local_mcp.describe.datasources import (
 )
 from tableau_local_mcp.describe.field_parts import _detail_lines
 from tableau_local_mcp.hierarchy_xml import _hierarchies, _hierarchy_text
-from tableau_local_mcp.models_common import DatasourceInput, ToolInput, WorkbookPath
+from tableau_local_mcp.models_common import DataSourceInput, ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted, _wrap
 from tableau_local_mcp.workbook_io import (
@@ -35,7 +35,7 @@ from tableau_local_mcp.workbook_io import (
 from tableau_local_mcp.xml_helpers import _find_datasource
 
 
-class ListFieldsInput(DatasourceInput):
+class ListFieldsInput(DataSourceInput):
     """Input for listing the fields of a datasource."""
 
     field_name: str | None = Field(
@@ -337,7 +337,7 @@ async def save_workbook(params: SaveWorkbookInput) -> str:
     )
 
 
-class SetDatasourceCaptionInput(ToolInput):
+class ModifyDataSourceInput(ToolInput):
     """Input for changing a datasource's display name."""
 
     file_path: WorkbookPath
@@ -352,7 +352,7 @@ class SetDatasourceCaptionInput(ToolInput):
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def modify_data_source(params: SetDatasourceCaptionInput) -> str:
+async def modify_data_source(params: ModifyDataSourceInput) -> str:
     """Rename a datasource and every reference to it.
 
     References are the <datasource> elements under a <datasources> element in sheets,

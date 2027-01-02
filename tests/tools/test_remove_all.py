@@ -67,12 +67,12 @@ REMOVERS = {
     ),
     "datasource_filter": Remover(
         filters_datasource.remove_data_source_filter,
-        filters_datasource.RemoveDatasourceFilterInput,
+        filters_datasource.RemoveDataSourceFilterInput,
         {},
         "field_name",
         "Region",
         filters_datasource.add_data_source_filter,
-        filters_datasource.AddDatasourceFilterInput,
+        filters_datasource.AddDataSourceFilterInput,
         (
             {"field_name": "Region", "include_values": ["East"]},
             {"field_name": "Amount", "min_value": "0"},

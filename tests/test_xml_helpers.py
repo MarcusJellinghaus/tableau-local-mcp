@@ -338,13 +338,13 @@ def test_find_column_in_ds_name_with_bracket() -> None:
     [
         (
             field_properties.modify_field,
-            field_properties.SetFieldPropertiesInput,
+            field_properties.ModifyFieldInput,
             {"field_name": "Goal", "hidden": True},
             r"^Field 'Goal' not found\.",
         ),
         (
             field_properties.modify_field,
-            field_properties.SetFieldPropertiesInput,
+            field_properties.ModifyFieldInput,
             {"field_name": "Threshold", "description": "x"},
             r"^'Threshold' is a parameter\.",
         ),

@@ -48,7 +48,7 @@ def test_modify_workbook_format_header_font_only_is_a_change(
     """A header font alone is a theme change: it is stored in the cache."""
     asyncio.run(
         themes.modify_workbook_format(
-            themes.ApplyThemeInput(
+            themes.ModifyWorkbookFormatInput(
                 file_path=str(rich_twb_path),
                 header_font_name="Georgia",
             )
@@ -340,7 +340,7 @@ CASES = [
     pytest.param(
         [],
         encodings.add_mark_property,
-        encodings.AddEncodingInput,
+        encodings.AddMarkPropertyInput,
         {
             "worksheet_name": "Sheet 1",
             "mark_property": "bogus",
@@ -386,12 +386,12 @@ CASES = [
         [
             (
                 themes.modify_workbook_format,
-                themes.ApplyThemeInput,
+                themes.ModifyWorkbookFormatInput,
                 {"background_color": "#000000"},
             )
         ],
         themes.modify_workbook_format,
-        themes.ApplyThemeInput,
+        themes.ModifyWorkbookFormatInput,
         {},
         None,
         id="theme_no_settings",
@@ -399,7 +399,7 @@ CASES = [
     pytest.param(
         [],
         formatting.modify_axis,
-        formatting.SetAxisInput,
+        formatting.ModifyAxisInput,
         {"worksheet_name": "Sheet 1"},
         None,
         id="axis_no_changes",
@@ -407,7 +407,7 @@ CASES = [
     pytest.param(
         [],
         formatting.modify_worksheet_format,
-        formatting.SetWorksheetFormatInput,
+        formatting.ModifyWorksheetFormatInput,
         {"worksheet_name": "Sheet 1"},
         None,
         id="format_no_changes",

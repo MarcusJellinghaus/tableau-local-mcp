@@ -62,7 +62,7 @@ ExtractName = Annotated[
 ]
 
 
-class HyperFileInput(ToolInput):
+class ListExtractTablesInput(ToolInput):
     """Input for Hyper file operations."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -78,7 +78,7 @@ class HyperFileInput(ToolInput):
         openWorldHint=False,
     ),
 )
-async def list_extract_tables(params: HyperFileInput) -> str:
+async def list_extract_tables(params: ListExtractTablesInput) -> str:
     """List the tables of a .hyper extract file, one line per table.
 
     Works with both .hyper files directly and .twbx files. Each line reads
@@ -92,7 +92,7 @@ async def list_extract_tables(params: HyperFileInput) -> str:
     describe_extract_table.
 
     Args:
-        params (HyperFileInput): Contains file_path to .hyper or .twbx file.
+        params (ListExtractTablesInput): Contains file_path to .hyper or .twbx file.
 
     Returns:
         str: One line per table, then a line naming the tools to call next.
@@ -174,7 +174,7 @@ def _table_lines(conn: Connection) -> tuple[list[str], int]:
     return lines, len(lines)
 
 
-class HyperTableInput(ToolInput):
+class DescribeExtractTableInput(ToolInput):
     """Input for describing a specific table in a Hyper file."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -205,7 +205,7 @@ class HyperTableInput(ToolInput):
     )
 
     @model_validator(mode="after")
-    def _options_need_field(self) -> "HyperTableInput":
+    def _options_need_field(self) -> "DescribeExtractTableInput":
         """Refuse page above 1 or search without field_name.
 
         Returns:
@@ -250,7 +250,9 @@ def _pick_table(conn: Connection, schema: str, table_name: str | None) -> TableN
     return target
 
 
-def _field_values(conn: Connection, params: HyperTableInput, entry: str | None) -> str:
+def _field_values(
+    conn: Connection, params: DescribeExtractTableInput, entry: str | None
+) -> str:
     """The reply for `params.field_name`: its values, from the workbook's extract or the .hyper.
 
     In a .twbx the workbook names the field's table and column; in a .hyper the field
@@ -288,7 +290,7 @@ def _field_values(conn: Connection, params: HyperTableInput, entry: str | None) 
         openWorldHint=False,
     ),
 )
-async def describe_extract_table(params: HyperTableInput) -> str:
+async def describe_extract_table(params: DescribeExtractTableInput) -> str:
     """Show the columns of a table in a Hyper extract, one line per column.
 
     The first line reads `"Extract"."Extract": 1,000 rows, 5 columns`; each column
@@ -306,7 +308,7 @@ async def describe_extract_table(params: HyperTableInput) -> str:
     an error that lists the names.
 
     Args:
-        params (HyperTableInput): Contains file_path, optional table_name,
+        params (DescribeExtractTableInput): Contains file_path, optional table_name,
             schema_name, extract_name, field_name, page and search.
 
     Returns:
@@ -367,7 +369,7 @@ async def describe_extract_table(params: HyperTableInput) -> str:
         raise failure from e
 
 
-class HyperQueryInput(ToolInput):
+class QueryExtractInput(ToolInput):
     """Input for querying data from a Hyper extract."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -411,7 +413,7 @@ def enable_query_tool() -> None:
 
 
 # Not decorated: only enable_query_tool() registers it, so SQL is off by default.
-async def query_extract(params: HyperQueryInput) -> str:
+async def query_extract(params: QueryExtractInput) -> str:
     """Run a SQL query against a Tableau Hyper extract file and return results.
 
     The query must be one SELECT or WITH query. It is refused if it contains
@@ -436,7 +438,7 @@ async def query_extract(params: HyperQueryInput) -> str:
         - SELECT COUNT(*) FROM "Extract"."Extract" WHERE "Profit" < 0
 
     Args:
-        params (HyperQueryInput): Contains file_path, sql query, row limit and
+        params (QueryExtractInput): Contains file_path, sql query, row limit and
             optional extract_name.
 
     Returns:

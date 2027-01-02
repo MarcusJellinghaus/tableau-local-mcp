@@ -23,13 +23,13 @@ from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
     add_calculated_field,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
+from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
 from tableau_local_mcp.tools.field_properties import (
-    SetFieldPropertiesInput,
+    ModifyFieldInput,
     modify_field,
 )
 from tableau_local_mcp.tools.filters_datasource import (
-    AddDatasourceFilterInput,
+    AddDataSourceFilterInput,
     add_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
@@ -46,7 +46,7 @@ from tableau_local_mcp.tools.groups_bins import (
 )
 from tableau_local_mcp.tools.sets import AddSetInput, add_set
 from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
+from tableau_local_mcp.tools.tooltips import ModifyTooltipInput, modify_tooltip
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
     modify_shelves,
@@ -202,7 +202,7 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
     ),
     (
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         {**_SHEET_1, "mark_property": "color", "field_name": "Hidden Region"},
         "Hidden Region",
     ),
@@ -256,7 +256,7 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
     ),
     (
         modify_tooltip,
-        SetTooltipInput,
+        ModifyTooltipInput,
         {**_SHEET_1, "tooltip_lines": [{"segments": [{"text": "<Secret>"}]}]},
         "Secret",
     ),
@@ -317,7 +317,7 @@ _ALLOWED: list[tuple[Any, Any, dict[str, Any]]] = [
     ),
     (
         add_data_source_filter,
-        AddDatasourceFilterInput,
+        AddDataSourceFilterInput,
         {"field_name": "Hidden Region", "include_values": ["East"]},
     ),
     (
@@ -380,7 +380,7 @@ def _stays_visible(label: str, sheets: str) -> str:
 def _hide(run_tool: RunTool, path: Path, field: str, hidden: bool = True) -> str:
     return run_tool(
         modify_field,
-        SetFieldPropertiesInput,
+        ModifyFieldInput,
         file_path=str(path),
         field_name=field,
         hidden=hidden,
@@ -429,7 +429,7 @@ _USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
         [
             (
                 add_mark_property,
-                AddEncodingInput,
+                AddMarkPropertyInput,
                 {
                     "worksheet_name": "Sheet 2",
                     "mark_property": "color",

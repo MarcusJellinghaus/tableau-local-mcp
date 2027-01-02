@@ -29,7 +29,7 @@ from tableau_local_mcp.tools.dashboards import (
     create_dashboard,
 )
 from tableau_local_mcp.tools.field_properties import (
-    SetFieldPropertiesInput,
+    ModifyFieldInput,
     modify_field,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
@@ -447,7 +447,7 @@ def test_renaming_the_field_keeps_the_action_valid(
 
     run_tool(
         modify_field,
-        SetFieldPropertiesInput,
+        ModifyFieldInput,
         file_path=str(book),
         field_name="Region",
         new_name="Area",

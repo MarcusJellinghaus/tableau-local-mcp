@@ -174,7 +174,7 @@ def test_modify_shelves_accepts_the_old_prefixed_form(
 _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
     (
         encodings.add_mark_property,
-        encodings.AddEncodingInput,
+        encodings.AddMarkPropertyInput,
         {**_SHEET_1, "mark_property": "color", "field_name": "Area"},
     ),
     (

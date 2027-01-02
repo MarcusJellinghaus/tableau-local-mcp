@@ -280,7 +280,7 @@ def test_folder_item_uses_column_name_for_caption(
     path = write_twb(_sales())
     run_tool(
         fo.modify_folder,
-        fo.OrganizeFoldersInput,
+        fo.ModifyFolderInput,
         file_path=str(path),
         folder_name="Money",
         field_names=["Amount"],
@@ -306,7 +306,7 @@ def _organize(
 ) -> str:
     return run_tool(
         fo.modify_folder,
-        fo.OrganizeFoldersInput,
+        fo.ModifyFolderInput,
         file_path=str(path),
         folder_name=folder,
         field_names=fields,

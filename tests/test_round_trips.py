@@ -61,14 +61,14 @@ CASES = [
     ),
     pytest.param(
         formatting.modify_field_format,
-        formatting.FormatFieldInput,
+        formatting.ModifyFieldFormatInput,
         {"field_name": "Amount", "format_string": "$#,##0"},
         FORMAT_XPATH,
         id="format",
     ),
     pytest.param(
         color_palette.modify_color_palette,
-        color_palette.SetColorPaletteInput,
+        color_palette.ModifyColorPaletteInput,
         {"worksheet_name": "Sheet 1", "mark_color": "#4e79a7"},
         ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='mark']"
         "/format[@attr='mark-color'][@value='#4e79a7']",
@@ -94,7 +94,7 @@ def test_twbx_round_trip_keeps_hyper_extract(
     hyper = session_credit_hyper.read_bytes()
     asyncio.run(
         formatting.modify_field_format(
-            formatting.FormatFieldInput(
+            formatting.ModifyFieldFormatInput(
                 file_path=str(rich_twbx_path),
                 field_name="Amount",
                 format_string="$#,##0",
@@ -110,7 +110,7 @@ def test_twbx_round_trip_keeps_hyper_extract(
 
     result = asyncio.run(
         hyper_tools.query_extract(
-            hyper_tools.HyperQueryInput(file_path=str(rich_twbx_path), sql=COUNT_SQL)
+            hyper_tools.QueryExtractInput(file_path=str(rich_twbx_path), sql=COUNT_SQL)
         )
     )
     assert "50" in result.splitlines()

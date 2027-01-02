@@ -94,7 +94,7 @@ def _save(path: Path) -> str:
 def _query(path: Path, sql: str, limit: int = 100) -> str:
     result: str = asyncio.run(
         hyper_tools.query_extract(
-            hyper_tools.HyperQueryInput(file_path=str(path), sql=sql, limit=limit)
+            hyper_tools.QueryExtractInput(file_path=str(path), sql=sql, limit=limit)
         )
     )
     return result
@@ -255,7 +255,7 @@ def test_query_extract(tmp_path: Path) -> None:
 
     result = asyncio.run(
         hyper_tools.query_extract(
-            hyper_tools.HyperQueryInput(
+            hyper_tools.QueryExtractInput(
                 file_path=str(path), sql='SELECT SUM("n") FROM "public"."t"'
             )
         )

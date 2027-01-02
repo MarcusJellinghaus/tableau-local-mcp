@@ -25,9 +25,9 @@ from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
     add_reference_line,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
+from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
 from tableau_local_mcp.tools.filters_datasource import (
-    AddDatasourceFilterInput,
+    AddDataSourceFilterInput,
     add_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
@@ -148,7 +148,7 @@ _CASES = {
     ),
     "encoding": _Case(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         lambda f: {
             "worksheet_name": "Sheet 1",
             "mark_property": "color",
@@ -464,7 +464,7 @@ def _add_relative_date_filter(path: Path, field_name: str) -> None:
 
 
 def _add_data_source_filter(path: Path, field_name: str) -> None:
-    params = AddDatasourceFilterInput.model_validate(
+    params = AddDataSourceFilterInput.model_validate(
         {
             "file_path": str(path),
             "data_source_name": "federated.a",

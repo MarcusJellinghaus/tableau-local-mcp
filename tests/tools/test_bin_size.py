@@ -76,7 +76,7 @@ def _used(*extra: str) -> str:
 def _size(run_tool: Run, path: Path, size: float, field: str = _NAME) -> str:
     return run_tool(
         fp.modify_field,
-        fp.SetFieldPropertiesInput,
+        fp.ModifyFieldInput,
         file_path=str(path),
         field_name=field,
         bin_size=size,
@@ -110,7 +110,7 @@ def test_new_size_keeps_name_and_uses_and_updates_the_copies(
     path = write_twb(_used())
     run_tool(
         fp.modify_field,
-        fp.SetFieldPropertiesInput,
+        fp.ModifyFieldInput,
         file_path=str(path),
         field_name=_NAME,
         description="Ranges",
@@ -283,6 +283,6 @@ def test_refusals_change_nothing(
 @pytest.mark.parametrize("size", [0, -1, float("nan")])
 def test_size_must_be_positive(size: float) -> None:
     with pytest.raises(ValidationError):
-        fp.SetFieldPropertiesInput.model_validate(
+        fp.ModifyFieldInput.model_validate(
             {"file_path": "wb.twb", "field_name": _NAME, "bin_size": size}
         )

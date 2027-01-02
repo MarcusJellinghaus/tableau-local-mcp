@@ -15,7 +15,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from two_datasources import TWO_DATASOURCES_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
+from tableau_local_mcp.tools.tooltips import ModifyTooltipInput, modify_tooltip
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 RunTool = Callable[..., str]
@@ -50,7 +50,7 @@ _TWB = TWO_DATASOURCES_TWB.replace(
 def _set(run_tool: RunTool, path: Path, sheet: str, text: str) -> str:
     return run_tool(
         modify_tooltip,
-        SetTooltipInput,
+        ModifyTooltipInput,
         file_path=str(path),
         worksheet_name=sheet,
         tooltip_lines=[{"segments": [{"text": text}]}],
@@ -128,7 +128,7 @@ def test_tooltip_long_form_by_caption_writes_the_short_forms_reference(
 
     run_tool(
         modify_tooltip,
-        SetTooltipInput,
+        ModifyTooltipInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
         tooltip_lines=[

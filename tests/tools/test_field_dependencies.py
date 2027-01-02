@@ -24,7 +24,7 @@ _X = "federated.x"
 def _run(run_tool: Callable[..., str], path: Path, field: str, **extra: str) -> str:
     return run_tool(
         field_dependencies.list_field_dependencies,
-        field_dependencies.FieldDependenciesInput,
+        field_dependencies.ListFieldDependenciesInput,
         file_path=str(path),
         field_name=field,
         **extra,
@@ -176,7 +176,7 @@ _AMOUNT_USES = [
     ),
     pytest.param(
         encodings.add_mark_property,
-        encodings.AddEncodingInput,
+        encodings.AddMarkPropertyInput,
         {
             "worksheet_name": "Sheet 1",
             "mark_property": "color",

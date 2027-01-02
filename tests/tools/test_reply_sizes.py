@@ -89,20 +89,20 @@ def test_reply_within_budget(
 HYPER_BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
     "list_extract_tables": (
         hyper.list_extract_tables,
-        hyper.HyperFileInput,
+        hyper.ListExtractTablesInput,
         {},
         76,
     ),
     "describe_extract_table": (
         hyper.describe_extract_table,
-        hyper.HyperTableInput,
+        hyper.DescribeExtractTableInput,
         {"schema_name": "public"},
         113,
     ),
     # 50 rows x 3 columns
     "query_extract": (
         hyper.query_extract,
-        hyper.HyperQueryInput,
+        hyper.QueryExtractInput,
         {
             "sql": 'SELECT "Credit Limit", CAST("Credit Limit" AS DOUBLE PRECISION) / 3, '
             '\'abc\' FROM "public"."t"'

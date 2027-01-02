@@ -17,9 +17,9 @@ from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
     add_reference_line,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
+from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
 from tableau_local_mcp.tools.field_properties import (
-    SetFieldPropertiesInput,
+    ModifyFieldInput,
     modify_field,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
@@ -35,7 +35,7 @@ from tableau_local_mcp.tools.sets import (
     modify_set,
 )
 from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
+from tableau_local_mcp.tools.tooltips import ModifyTooltipInput, modify_tooltip
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
     modify_shelves,
@@ -210,7 +210,7 @@ def test_create_worksheet_raw_text_measure_gets_count_distinct(
 ) -> None:
     run_tool(
         modify_field,
-        SetFieldPropertiesInput,
+        ModifyFieldInput,
         file_path=str(path),
         field_name="Code",
         role="measure",
@@ -333,7 +333,7 @@ def test_tooltip_sums_row_level_and_notes_correction_once(
 ) -> None:
     reply = run_tool(
         modify_tooltip,
-        SetTooltipInput,
+        ModifyTooltipInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[
@@ -367,7 +367,7 @@ def test_action_mapping_sums_row_level(run_tool: RunTool, path: Path) -> None:
 def _encode(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         mark_property="color",

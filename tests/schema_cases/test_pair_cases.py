@@ -151,7 +151,7 @@ REFUSED: list[tuple[Case, str]] = [
                 ),
                 (
                     encodings.add_mark_property,
-                    encodings.AddEncodingInput,
+                    encodings.AddMarkPropertyInput,
                     {
                         "worksheet_name": "Sheet 2",
                         "mark_property": "color",
