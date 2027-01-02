@@ -260,13 +260,17 @@ async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
     existing = [i for line in lines if (i := line.get("id"))]
     if without_id := len(lines) - len(existing):
         existing.append(f"{without_id} without an id (only removed with remove_all)")
+    nothing = (
+        "No reference lines found to remove. "
+        "describe_workbook with sheet_name shows the reference lines and their ids."
+    )
     target = _removal_target(
         params.reference_line_id,
         params.remove_all,
         existing,
         f"reference lines on '{params.worksheet_name}'",
         "reference_line_id",
-        nothing="No reference lines found to remove.",
+        nothing=nothing,
     )
 
     removed_ids: set[str] = set()
@@ -282,7 +286,7 @@ async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
             removed += 1
 
     if removed == 0:
-        raise ToolFailure("No reference lines found to remove.")
+        raise ToolFailure(nothing)
 
     # Line formats sit in <table><style>, or in <worksheet><style> from older versions.
     for fmt in ws.findall(".//style-rule[@element='refline']/format"):
@@ -432,13 +436,19 @@ async def remove_annotation(params: RemoveAnnotationInput) -> str:
         anno: "".join(r.text or "" for r in anno.findall(".//run"))
         for anno in ws.findall(".//annotations/annotation")
     }
+    quoted = [f"'{text}'" for text in texts.values()]
+    # No tool lists annotations, so the refusal does.
+    nothing = (
+        "No matching annotations found. "
+        f"Annotations on '{params.worksheet_name}': {', '.join(quoted) or 'none'}."
+    )
     target = _removal_target(
         params.text,
         params.remove_all,
-        [f"'{text}'" for text in texts.values()],
+        quoted,
         f"annotations on '{params.worksheet_name}'",
         "text",
-        nothing="No matching annotations found.",
+        nothing=nothing,
     )
 
     removed = 0
@@ -453,7 +463,7 @@ async def remove_annotation(params: RemoveAnnotationInput) -> str:
             parent.remove(annotations)
 
     if removed == 0:
-        raise ToolFailure("No matching annotations found.")
+        raise ToolFailure(nothing)
 
     _store_workbook(params.file_path, tree)
     return _reply(

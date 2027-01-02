@@ -222,14 +222,18 @@ def test_formula_with_a_control_character_is_refused(workbook: Path) -> None:
 
 
 def test_remove_without_lines_fails(workbook: Path) -> None:
-    with pytest.raises(ToolFailure, match=r"^No reference lines found to remove\.$"):
+    with pytest.raises(
+        ToolFailure, match=r"^No reference lines found to remove\. describe_workbook"
+    ):
         _remove(workbook)
 
 
 def test_remove_unknown_line_id_fails(workbook: Path) -> None:
     _add(workbook)
     before = _dump(workbook)
-    with pytest.raises(ToolFailure, match=r"^No reference lines found to remove\.$"):
+    with pytest.raises(
+        ToolFailure, match=r"^No reference lines found to remove\. describe_workbook"
+    ):
         _remove(workbook, "refline9")
     assert _dump(workbook) == before
 
@@ -485,7 +489,9 @@ def test_remove_annotation_without_match_fails(
     if annotate:
         _annotate(workbook)
     before = _dump(workbook)
-    with pytest.raises(ToolFailure, match=r"^No matching annotations found\.$"):
+    with pytest.raises(
+        ToolFailure, match=r"^No matching annotations found\. Annotations on "
+    ):
         _remove_annotation(workbook, text)
     assert _dump(workbook) == before
 

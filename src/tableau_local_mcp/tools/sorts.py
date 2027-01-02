@@ -248,9 +248,12 @@ async def remove_sort(params: RemoveSortInput) -> str:
     ws = _worksheet_named(root, params.worksheet_name)
     params.worksheet_name = ws.get("name", "")
 
+    nothing = (
+        "No matching sorts found. describe_workbook with sheet_name shows the sorts."
+    )
     view = ws.find("table/view")
     if view is None:
-        raise ToolFailure("No matching sorts found.")
+        raise ToolFailure(nothing)
 
     ds, _ = _find_ws_datasource(root, ws)
 
@@ -265,7 +268,7 @@ async def remove_sort(params: RemoveSortInput) -> str:
         list(dict.fromkeys(names)),
         f"sorts on '{params.worksheet_name}'",
         "field_name",
-        nothing="No matching sorts found.",
+        nothing=nothing,
     )
     if target:
         matches = _field_matcher(root, ds, target)
@@ -273,7 +276,7 @@ async def remove_sort(params: RemoveSortInput) -> str:
             (elem, attr) for elem, attr in candidates if matches(elem.get(attr, ""))
         ]
     if not candidates:
-        raise ToolFailure("No matching sorts found.")
+        raise ToolFailure(nothing)
 
     for elem, _attr in candidates:
         parent = elem.getparent()

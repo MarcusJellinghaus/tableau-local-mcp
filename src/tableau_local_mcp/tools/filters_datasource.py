@@ -209,13 +209,14 @@ async def remove_data_source_filter(params: RemoveDatasourceFilterInput) -> str:
     ds, ds_caption = _find_datasource(tree, params.data_source_name)
     filters = ds.findall("filter")
     names = (_stored_field_name(root, ds, f.get("column", "")) for f in filters)
+    nothing = "No matching datasource filters found. list_filters shows the filters."
     target = _removal_target(
         params.field_name,
         params.remove_all,
         list(dict.fromkeys(names)),
         f"filters of '{ds_caption}'",
         "field_name",
-        nothing="No matching datasource filters found.",
+        nothing=nothing,
     )
     matches = _field_matcher(root, ds, target or "", own_only=True)
 
@@ -226,7 +227,7 @@ async def remove_data_source_filter(params: RemoveDatasourceFilterInput) -> str:
             removed += 1
 
     if removed == 0:
-        raise ToolFailure("No matching datasource filters found.")
+        raise ToolFailure(nothing)
 
     _store_workbook(params.file_path, tree)
     return _reply(

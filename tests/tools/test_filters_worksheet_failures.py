@@ -101,7 +101,7 @@ def test_remove_without_any_filter_is_an_error(
     path = write_twb(_TWO_DS_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
 
-    with pytest.raises(ToolFailure, match=r"^No matching filters found\.$"):
+    with pytest.raises(ToolFailure, match=r"^No matching filters found\. list_filters"):
         run_tool(
             fw.remove_worksheet_filter,
             fw.RemoveWorksheetFilterInput,

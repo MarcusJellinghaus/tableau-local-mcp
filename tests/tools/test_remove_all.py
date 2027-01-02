@@ -63,7 +63,7 @@ REMOVERS = {
         ),
         f"{_SHEET_1}//filter",
         "Filters on 'Sheet 1': Region, Amount.",
-        "No matching filters found.",
+        "No matching filters found. list_filters shows the filters.",
     ),
     "datasource_filter": Remover(
         filters_datasource.remove_data_source_filter,
@@ -79,7 +79,7 @@ REMOVERS = {
         ),
         "/workbook/datasources/datasource/filter",
         "Filters of 'Sales': Region, Amount.",
-        "No matching datasource filters found.",
+        "No matching datasource filters found. list_filters shows the filters.",
     ),
     "sort": Remover(
         sorts.remove_sort,
@@ -95,7 +95,7 @@ REMOVERS = {
         ),
         f"{_SHEET_1}/table/view/natural-sort",
         "Sorts on 'Sheet 1': Region, Order Date.",
-        "No matching sorts found.",
+        "No matching sorts found. describe_workbook with sheet_name shows the sorts.",
     ),
     "reference_line": Remover(
         annotations.remove_reference_line,
@@ -111,7 +111,8 @@ REMOVERS = {
         ),
         f"{_SHEET_1}//reference-line",
         "Reference lines on 'Sheet 1': refline0, refline1.",
-        "No reference lines found to remove.",
+        "No reference lines found to remove. "
+        "describe_workbook with sheet_name shows the reference lines and their ids.",
     ),
     "annotation": Remover(
         annotations.remove_annotation,
@@ -132,7 +133,7 @@ REMOVERS = {
         ),
         f"{_SHEET_1}//annotation",
         "Annotations on 'Sheet 1': 'The peak', 'A low point'.",
-        "No matching annotations found.",
+        "No matching annotations found. Annotations on 'Sheet 1': none.",
     ),
 }
 

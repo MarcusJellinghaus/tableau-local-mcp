@@ -428,13 +428,14 @@ async def remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
 
     filters = ws.findall(".//filter")
     names = (_stored_field_name(root, ds, f.get("column", "")) for f in filters)
+    nothing = "No matching filters found. list_filters shows the filters."
     target = _removal_target(
         params.field_name,
         params.remove_all,
         list(dict.fromkeys(names)),
         f"filters on '{params.worksheet_name}'",
         "field_name",
-        nothing="No matching filters found.",
+        nothing=nothing,
     )
     matches = _field_matcher(root, ds, target or "")
     removed: list[etree._Element] = []
@@ -454,7 +455,7 @@ async def remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
         removed.append(filt)
 
     if not removed:
-        raise ToolFailure("No matching filters found.")
+        raise ToolFailure(nothing)
 
     _store_workbook(params.file_path, tree)
     return _reply(
