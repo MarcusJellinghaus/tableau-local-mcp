@@ -436,8 +436,8 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `_ref_datasource`, `_field_caption`, `_ds_label`, `_is_continuous`, `_ref_parts`),
 `formula_text` (`_unbracket`) and `filter_xml` (`_sheet_measures`),
 `annotation_xml` → `xml_helpers` (`_AGGREGATIONS`, `_find_column_in_ds`),
-`bin_values` → `xml_helpers` and `field_refs`,
 `formula_text` (`_is_name_chain`, `_split_chain`, `_unbracket`) and `value_keys`,
+`bin_values` → `xml_helpers` and `field_refs`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml`, `palette_xml` and
 `field_columns` → `xml_order` (`palette_xml`: `_insert_in_order`, `_insert_in_ds_order`),
 `dashboard_xml` → `dashboard_sizing` and `dashboard_reference`, `title_fonts` → `dashboard_xml`,

@@ -192,6 +192,25 @@ def test_a_filter_on_an_aggregate_of_the_bin_still_lists_old_values(
     )
 
 
+def test_an_action_filter_with_bin_members_still_lists_old_values(
+    run_tool: Run, write_twb: Write
+) -> None:
+    action = (
+        "<filter class='categorical' column='[federated.sales].[Action (Amount (bin))]'>"
+        "<groupfilter function='crossjoin'>"
+        f"<groupfilter function='member' level='[none:{_NAME}:ok]' member='1' />"
+        "</groupfilter></filter>"
+    )
+    path = write_twb(_used().replace(_FILTER, action, 1))
+
+    reply = _size(run_tool, path, 250)
+
+    assert reply == (
+        f"Changed field '{_NAME}': bin size 500 → 250. Still list old bin values:"
+        " sheet 'Sheet 1' (filter), sheet 'Sheet 1' (colour)."
+    )
+
+
 @pytest.mark.parametrize(
     ("size", "stored"), [(0.25, "0.25"), (250.0, "250"), (2.5, "2.5")]
 )

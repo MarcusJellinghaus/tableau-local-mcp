@@ -336,15 +336,19 @@ def _old_bin_notes(
     shared = False
     for place in _value_places(root, ds, col):
         sheet = next(place.elem.iterancestors("worksheet"), None)
+        filt = next(place.elem.iterancestors("filter"), None)
+        level = place.elem.get("level", "")
+        # An action or set filter names bin members too, but its column is not the
+        # bin, so add_worksheet_filter can't set it
         if (
-            place.kind == "filter"
+            filt is not None
             and sheet is not None
             and sheet.getparent() is worksheets
-            and place.elem.get("level", "").startswith("[none:")
+            and level.startswith("[none:")
+            and filt.get("column", "").endswith(level)
         ):
             if place.value() != "%null%":
                 sheets[f"'{sheet.get('name', '')}'"] = None
-                filt = next(place.elem.iterancestors("filter"))
                 shared = shared or filt.get("filter-group") is not None
             continue
         # "set 'S'" already says what it is
