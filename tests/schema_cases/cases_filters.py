@@ -86,6 +86,35 @@ _AMOUNT_SORT = (
     },
 )
 
+_SHARED_CASES = [
+    Case(
+        f"add_worksheet_filter-shared_{name}",
+        filters_worksheet.add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "shared_worksheet_names": ["Sheet 2"],
+            "field_name": "Region",
+            **args,
+        },
+        xpath="//worksheets[count(worksheet/table/view/filter[@filter-group='3'])=2]",
+    )
+    for name, args in (("values", {"values": ["East"]}), ("all", {"mode": "all"}))
+] + [
+    Case(
+        "add_worksheet_filter-shared_join",
+        filters_worksheet.add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {
+            "worksheet_name": "Sheet 2",
+            "shared_worksheet_names": ["Sheet 1"],
+            "field_name": "Region",
+        },
+        xpath="//worksheets[count(worksheet/table/view/filter[@filter-group='3'])=2]",
+        setup=(_REGION_FILTER,),
+    )
+]
+
 _REMOVE_CASES = [
     Case(
         "remove_worksheet_filter-one_field",
@@ -274,4 +303,5 @@ CASES = [
         prepare=_old_manifest,
     ),
     *_REMOVE_CASES,
+    *_SHARED_CASES,
 ]

@@ -140,6 +140,33 @@ REPLY_CASES_FILTERS = [
         ),
     ),
     ReplyCase(
+        "add_worksheet_filter-shared_new",
+        filters_worksheet.add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {**_REGION_FILTER, "shared_worksheet_names": ["Sheet 2"]},
+        setup=(_REGION_FILTER_CALL,),
+        expect=(
+            "Shared filter none:Region:nk: added on 'Sheet 2'; replaced on 'Sheet 1'.",
+        ),
+        absent=("federated", "East"),
+    ),
+    ReplyCase(
+        "add_worksheet_filter-shared_copied",
+        filters_worksheet.add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {
+            "worksheet_name": "Sheet 2",
+            "shared_worksheet_names": ["Sheet 1"],
+            "field_name": "Region",
+        },
+        setup=(_REGION_FILTER_CALL,),
+        expect=(
+            "Shared filter none:Region:nk: added on 'Sheet 2'; replaced on 'Sheet 1'."
+            " Copied from 'Sheet 1'.",
+        ),
+        absent=("federated", "East"),
+    ),
+    ReplyCase(
         "remove_worksheet_filter-count",
         filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,

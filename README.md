@@ -80,11 +80,11 @@ This MCP Server provides an extensive set of 69 tools, plus `query_extract` with
 - `list_filters`: One line per worksheet and datasource filter with its number of values; with `worksheet_name`, that sheet's filters and those of its datasources with every value.
 - `add_data_source_filter`: Add a pre-filter at the datasource level.
 - `remove_data_source_filter`: Remove a datasource-level filter.
-- `add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet; a range on a measure filters the total per mark or single rows (`apply_to`).
+- `add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet; a range on a measure filters the total per mark or single rows (`apply_to`). A categorical filter can be shared by several worksheets (`shared_worksheet_names`).
 - `add_relative_date_filter`: Add a relative date filter to a worksheet.
 - `remove_worksheet_filter`: Remove a filter from a worksheet.
 - `list_actions`: One line per action: type, activation, source and target sheets, what it sets, field mappings or a highlight's fields, URL and clearing.
-- `add_action`: Add a filter, highlight, or URL action to a dashboard; a highlight can light up only chosen fields.
+- `add_action`: Add a filter, highlight, URL, go-to-sheet or change-parameter action to a dashboard; a highlight can light up only chosen fields.
 - `remove_action`: Remove an action from the workbook by name.
 
 ### Worksheets & Mark Properties

@@ -3,6 +3,7 @@
 from lxml import etree
 
 from tableau_local_mcp.filter_groups import (
+    _next_filter_group,
     _shared_sheets,
     _sharing_note,
     _view_filters,
@@ -170,3 +171,27 @@ def test_view_filters_are_those_of_the_view() -> None:
 
     assert [f.get("column") for f in _view_filters(ws)] == ["[Region]"]
     assert not _view_filters(etree.fromstring("<worksheet name='S' />"))
+
+
+def test_next_number_without_a_group_is_three() -> None:
+    """Tableau doesn't share the filters of group 1."""
+    root = _workbook(_sheet("Sheet 1", ("[Region]", None)))
+    assert _next_filter_group(root) == 3
+
+
+def test_next_number_is_above_the_highest_of_the_workbook() -> None:
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", "2"), ("[Segment]", "10")),
+        extra="<shared-views><shared-view><filter filter-group='11'/>"
+        "</shared-view></shared-views>",
+    )
+    assert _next_filter_group(root) == 12
+
+
+def test_next_number_ignores_the_builder_of_sets() -> None:
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", "4")),
+        extra="<datasources><datasource><group xmlns:user='u'"
+        " user:ui-builder='filter-group' filter-group='9'/></datasource></datasources>",
+    )
+    assert _next_filter_group(root) == 5

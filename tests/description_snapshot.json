@@ -2,16 +2,20 @@
   "instructions": "Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it. Edits stay in memory until save_workbook writes them. create_workbook writes its new file at once. Files must lie in the project folder. Close the workbook in Tableau before editing it. Start with describe_workbook for .twb and .twbx, and with list_extract_tables for .hyper, which the first tool does not accept.",
   "tools": {
     "add_action": {
-      "description": "Add a filter, highlight, or URL action to a dashboard.\n\nA URL is written unchanged, placeholders such as ``<Category>`` included.\nField mappings go into one ``<link>`` before ``<command>``: source fields are\nlooked up in the source sheets' datasource, target fields in the target\nsheets' one; the sheets of one side must share a datasource. highlight_fields\nwrites the fields' captions; date parts as MONTH(Order Date).\n\nEvery source and target must be a worksheet on the dashboard. All inputs\nare checked before the workbook changes.",
+      "description": "Add a filter, highlight, URL, go-to-sheet, or change-parameter action to a dashboard.\n\nA URL is written unchanged, placeholders such as ``<Category>`` included.\nField mappings go into one ``<link>`` before ``<command>``: source fields are\nlooked up in the source sheets' datasource, target fields in the target\nsheets' one; the sheets of one side must share a datasource. highlight_fields\nwrites the fields' captions; date parts as MONTH(Order Date).\n\nSources and filter or highlight targets must be worksheets on the\ndashboard; a go-to-sheet target is any other sheet than that dashboard.\nAll inputs are checked before the workbook changes.",
       "parameters": {
         "AddActionInput.action_name": "Display name for the action",
-        "AddActionInput.action_type": "Type of action: 'filter', 'highlight', or 'url'",
+        "AddActionInput.action_type": "Type of action: 'filter', 'highlight', 'url', 'go-to-sheet', or 'change-parameter'",
         "AddActionInput.activation": "When the action triggers: 'select', 'hover', or 'menu'",
+        "AddActionInput.aggregation": "change-parameter: sum, avg, min, max, count, countd, median, none. Default: as on the sheet.",
         "AddActionInput.dashboard_name": "Dashboard to add the action to",
         "AddActionInput.field_mappings": "Field mappings for filter actions: {'source_field': 'target_field'}. Omit for 'All Fields'.",
+        "AddActionInput.field_name": "change-parameter: field whose value it takes",
         "AddActionInput.file_path": "Workbook path, relative to the project folder",
         "AddActionInput.highlight_fields": "Highlight only: the fields that light up, e.g. ['Region'] or ['mn:Order Date:ok'] for a month. Omit for all shared fields.",
+        "AddActionInput.parameter_name": "change-parameter: parameter to set",
         "AddActionInput.source_worksheets": "List of source worksheet names that trigger the action",
+        "AddActionInput.target_sheet_name": "go-to-sheet: worksheet, dashboard or story to open",
         "AddActionInput.target_worksheets": "List of target worksheet names affected by the action (required for filter/highlight)",
         "AddActionInput.url": "URL template for URL actions (e.g., 'https://example.com/<Category>')"
       }
@@ -197,7 +201,7 @@
       }
     },
     "add_worksheet_filter": {
-      "description": "Add a categorical or quantitative filter to a worksheet.\n\nSupports:\n- Categorical include: keep only specified values\n- Categorical exclude: remove specified values\n- Categorical all: keep all values and show a filter box on the sheet\n- Quantitative range: filter by min/max numeric or date range\n- Quantitative min/max: filter by single bound\n\nInputs the chosen filter_type and mode don't use are an error. The new filter\nreplaces a filter of the view on the same field and derivation.",
+      "description": "Add a categorical or quantitative filter to a worksheet.\n\nSupports:\n- Categorical include: keep only specified values\n- Categorical exclude: remove specified values\n- Categorical all: keep all values and show a filter box on the sheet\n- Quantitative range: filter by min/max numeric or date range\n- Quantitative min/max: filter by single bound\n\nInputs the chosen filter_type and mode don't use are an error. The new filter\nreplaces a filter of the view on the same field and derivation.\n\nWith shared_worksheet_names all named sheets share one filter; to change it,\nname them all again. Without values (mode include) they join a named sheet's\nfilter on the field. The filter box shows on worksheet_name only.",
       "parameters": {
         "AddWorksheetFilterInput.apply_to": "For quantitative filters on a measure: 'total' filters the total per mark, 'rows' filters single rows (e.g. single orders) before they are added up.",
         "AddWorksheetFilterInput.data_source_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
@@ -207,7 +211,8 @@
         "AddWorksheetFilterInput.max_value": "Maximum value for quantitative filters (e.g., '50000', '#2025-12-31#' for dates)",
         "AddWorksheetFilterInput.min_value": "Minimum value for quantitative filters (e.g., '1000', '#2022-01-01#' for dates)",
         "AddWorksheetFilterInput.mode": "For categorical: 'include' (keep only listed values), 'exclude' (remove listed values), 'all' (keep all values, show a filter box on the sheet). For quantitative: 'range' (min+max), 'min' (min only), 'max' (max only)",
-        "AddWorksheetFilterInput.values": "Values to include/exclude for categorical filters (e.g., ['East', 'West']; for a set: 'In' or 'Out')",
+        "AddWorksheetFilterInput.shared_worksheet_names": "More worksheets sharing this one filter; categorical only",
+        "AddWorksheetFilterInput.values": "Values to include/exclude for categorical filters (e.g., ['East', 'West']; for a set: 'In' or 'Out'). Shared: omit to join.",
         "AddWorksheetFilterInput.worksheet_name": "Name of the worksheet to add the filter to"
       }
     },

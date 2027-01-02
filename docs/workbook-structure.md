@@ -152,7 +152,7 @@ cols: [Month, cut to month]
 | Filter | Applies to | Where |
 |---|---|---|
 | Worksheet filter | one worksheet | `filter` in the worksheet |
-| Shared filter | several worksheets | a `filter` in each worksheet, with the same `filter-group` number |
+| Shared filter | several worksheets | a `filter` in each worksheet, with the same `filter-group` number (3 or higher; Tableau doesn't share number 1) |
 | Data source filter | everything that uses the data source | `filter` in the data source |
 | Filter action | the target sheets, after a click or hover | `actions` |
 
@@ -261,10 +261,10 @@ Upwards: `list_field_dependencies(field_name)` lists every place that uses a fie
 | Hierarchy | `modify_hierarchy(hierarchy_name, field_names)` | the same tool; the list replaces the old one | an empty list removes it |
 | Parameter | `add_parameter(parameter_name, current_value, data_type?, allowable_values?, values?, …)` | `modify_parameter(parameter_name, current_value?, values?, …)` | `remove_parameter(parameter_name)` |
 | Worksheet | `create_worksheet(worksheet_name, rows?, columns?, mark_type?, color?, …)`, `create_combo_chart(worksheet_name, dimensions, measure_1, measure_2, …)`, `duplicate_worksheet(worksheet_name, new_name, …)` | see the next table | `remove_worksheet(worksheet_name)` |
-| Worksheet filter | `add_worksheet_filter(worksheet_name, field_name, filter_type?, mode?, values?, …)`, `add_relative_date_filter(worksheet_name, field_name, period_type, range_type, …)` | add it again: it replaces the old one | `remove_worksheet_filter(worksheet_name, field_name?)` |
+| Worksheet filter | `add_worksheet_filter(worksheet_name, field_name, shared_worksheet_names?, filter_type?, mode?, values?, …)`, `add_relative_date_filter(worksheet_name, field_name, period_type, range_type, …)` | add it again: it replaces the old one; a shared filter needs all its sheets named | `remove_worksheet_filter(worksheet_name, field_name?)` |
 | Data source filter | `add_data_source_filter(field_name, include_values?, min_value?, …)` | add it again: it replaces the old one | `remove_data_source_filter(field_name?)` |
 | Dashboard | `create_dashboard(dashboard_name, worksheets?, layout?, width?, height?, …)`; `worksheets` is a list of objects such as `{"worksheet_name": "Sales"}` | see the table after next | `remove_dashboard(dashboard_name)` |
-| Action | `add_action(dashboard_name, action_name, action_type, source_worksheets, target_worksheets?, url?, …)`; filter and highlight need `target_worksheets`, a link needs `url` | remove it and add it again | `remove_action(action_name)` |
+| Action | `add_action(dashboard_name, action_name, action_type, source_worksheets, target_worksheets?, target_sheet_name?, parameter_name?, field_name?, aggregation?, url?, …)`; filter and highlight need `target_worksheets`, go to sheet needs `target_sheet_name`, change parameter needs `parameter_name` and `field_name`, a link needs `url` | remove it and add it again | `remove_action(action_name)` |
 
 **Careful:** the tools that remove filters, sorts, reference lines and annotations remove **all** of them only with `remove_all=true`.
 
@@ -305,9 +305,9 @@ All of these need `dashboard_name`.
 ### What has no tool yet
 
 - **Data source:** adding or removing one in an existing workbook.
-- **Filter:** one filter shared by several worksheets.
+- **Filter:** sharing any filter but a list of values of one data source: ranges, relative dates, Top N and condition filters stay per worksheet.
 - **Dashboard:** changing the click link of an image, or the background colour of worksheets, containers, filter cards and legends.
-- **Action:** creating go-to-sheet, parameter and set actions. Existing ones are listed.
+- **Action:** creating set actions. Existing ones are listed.
 - **Set, parameter:** renaming one.
 - **Colours:** changing the colour of one value.
 - **Story:** creating one.
@@ -315,5 +315,6 @@ All of these need `dashboard_name`.
 ## Sources
 
 - Two workbooks saved by Tableau 2026.3, and the sample workbooks that come with Tableau Public.
+- A workbook made by hand in Tableau Public, for go-to-sheet actions, parameter actions and shared filters.
 - The code of this server, which follows Tableau's published file format. Shared filters, sets, hierarchies, folders and actions come from there: the two workbooks don't use them.
 - Tool names and inputs: the code of this server.

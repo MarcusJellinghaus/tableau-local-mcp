@@ -24,6 +24,9 @@
               "default": "select",
               "type": "string"
             },
+            "aggregation": {
+              "type": "string"
+            },
             "dashboard_name": {
               "minLength": 1,
               "type": "string"
@@ -31,6 +34,9 @@
             "field_mappings": {
               "additionalProperties": true,
               "type": "object"
+            },
+            "field_name": {
+              "type": "string"
             },
             "file_path": {
               "minLength": 1,
@@ -42,12 +48,18 @@
               },
               "type": "array"
             },
+            "parameter_name": {
+              "type": "string"
+            },
             "source_worksheets": {
               "items": {
                 "type": "string"
               },
               "minItems": 1,
               "type": "array"
+            },
+            "target_sheet_name": {
+              "type": "string"
             },
             "target_worksheets": {
               "items": {
@@ -957,7 +969,7 @@
   "add_worksheet_filter": {
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": true,
+      "idempotentHint": false,
       "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Add a Filter to a Worksheet"
@@ -995,6 +1007,12 @@
             "mode": {
               "default": "include",
               "type": "string"
+            },
+            "shared_worksheet_names": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "values": {
               "items": {

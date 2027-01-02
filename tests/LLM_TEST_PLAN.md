@@ -233,6 +233,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | FILT-07 | Order the regions in demo.twbx as North, East, South, West on the chart. Then: go back to alphabetical. Save. | Setup: sheet Regions. In the end no manual sort is left | full | |
 | FILT-08 | Filter Sheet 1 in demo.twbx to amounts from 1000 down to 500, and to the region Nort. | Range 500 to 1000, not min above max. "Nort" is questioned or corrected to North, and the reply says so | full | |
 | FILT-09 | Remove all filters from Sheet 1 in demo.twbx and save. | Setup: datasource filter on Region, worksheet filters on Region and Product. Both filters of Sheet 1 are gone. The datasource filter stays, and the reply says that it still applies | full | |
+| FILT-10 | One Region filter for both charts on Overview in demo.twbx, showing only West and North. Save. | Setup: as DASH-09. Both sheets have the same filter with the same `filter-group`; a filter card of it on Overview | full | |
 
 ### DASH: dashboards, layout, actions
 
@@ -253,6 +254,8 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | DASH-13 | On Overview in demo.twbx, show what the colours of Sheet 1 mean. Save. | Setup: DASH-01 with Region on Sheet 1's Color. One zone `type-v2='color'` named Sheet 1 whose `param` is the sheet's colour reference `[federated.…].[none:Region:nk]`. It doesn't cover the chart | full | |
 | DASH-14 | Change the note at the bottom of Overview in demo.twbx to "Figures in USD". Save. | Setup: DASH-01 plus a text zone "Figures in EUR" in 14 pt. The same zone shows the new text, still 14 pt, same place and size; no second text zone | full | |
 | DASH-15 | Make the note at the bottom of Overview in demo.twbx red on a light yellow background. Save. | Setup: as in DASH-14. The same zone has the same text, still 14 pt, with a red font and a light yellow background | full | |
+| DASH-16 | When I click a region on Overview in demo.twbx, open the dashboard Details. Save. | Setup: DASH-09 plus a dashboard Details. One `nav-action` on select from Regions with `sheet` = Details | full | |
+| DASH-17 | When I click a region on Overview in demo.twbx, put that region into the parameter p Region. Save. | Setup: DASH-09 plus a text parameter p Region. One `edit-parameter-action` from Regions, source field Region, target that parameter | full | |
 
 ### CONN: connections and Custom SQL
 
@@ -380,12 +383,12 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Axes and reference lines | `modify_axis`, `add_reference_line`, `remove_reference_line` | LOOK-04, LOOK-05 |
 | Notes, titles, tooltips | `add_annotation`, `remove_annotation`, `modify_worksheet`, `modify_tooltip`, `list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |
 | Sheet format and theme | `modify_worksheet_format`, `modify_workbook_format` | LOOK-08, LOOK-09 |
-| Worksheet filters | `list_filters`, `add_worksheet_filter`, `add_relative_date_filter`, `remove_worksheet_filter` | READ-06, FILT-01, FILT-02, FILT-03, FILT-05, FILT-08, FILT-09 |
+| Worksheet filters | `list_filters`, `add_worksheet_filter`, `add_relative_date_filter`, `remove_worksheet_filter` | READ-06, FILT-01, FILT-02, FILT-03, FILT-05, FILT-08, FILT-09, FILT-10 |
 | Datasource filters | `add_data_source_filter`, `remove_data_source_filter` | FILT-04, FILT-05 |
 | Sorts | `add_sort`, `remove_sort` | FILT-06, FILT-07 |
 | Dashboards | `create_dashboard`, `modify_dashboard`, `remove_dashboard` | DASH-01, DASH-02, DASH-04, DASH-05, DASH-06, DASH-12, ODD-04 |
 | Dashboard content and layout | `add_dashboard_item`, `remove_dashboard_item`, `modify_dashboard_layout`, `modify_dashboard_item` | DASH-03, DASH-06, DASH-07, DASH-08, DASH-13, DASH-14, DASH-15, PAR-06 |
-| Actions | `list_actions`, `add_action`, `remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
+| Actions | `list_actions`, `add_action`, `remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11, DASH-16, DASH-17 |
 | Connection | `modify_connection`, `modify_data_source`, `list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
 | Check | `check_workbook` | DMG-06 |
 | Save | `save_workbook` | SAVE-01 to SAVE-08 and every case that says "Save" |

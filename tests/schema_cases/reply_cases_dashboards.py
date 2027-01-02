@@ -5,8 +5,10 @@ from collections.abc import Callable
 
 from schema_cases.cases_dashboards import (
     _ADD_ITEM,
+    _CHOOSE_REGION,
     _FILTER_ACTION,
     _NO_TITLE_ZONE,
+    _REGION_PARAMETER,
     _REMOVE_ITEM,
     _SHEET_2_ON_DASH,
 )
@@ -264,6 +266,31 @@ REPLY_CASES_DASHBOARDS = [
         setup=(_SHEET_2_ON_DASH,),
         expect=("Added action 'A'.",),
         absent=("Action1_", "Internal", "Sheet 2", "saved"),
+        then=_remove_named_action,
+    ),
+    ReplyCase(
+        "add_action-go_to_sheet_name",
+        actions.add_action,
+        actions.AddActionInput,
+        {
+            "dashboard_name": "Dash",
+            "action_name": "Go",
+            "action_type": "go-to-sheet",
+            "source_worksheets": ["Sheet 1"],
+            "target_sheet_name": "Sheet 2",
+        },
+        expect=("Added action 'Go'.",),
+        absent=("Action1_", "saved"),
+        then=_remove_named_action,
+    ),
+    ReplyCase(
+        "add_action-change_parameter_name",
+        actions.add_action,
+        actions.AddActionInput,
+        _CHOOSE_REGION,
+        expect=("Added action 'Choose'.",),
+        absent=("Action1_", "Parameter 1", "saved"),
+        setup=(_REGION_PARAMETER,),
         then=_remove_named_action,
     ),
     ReplyCase(

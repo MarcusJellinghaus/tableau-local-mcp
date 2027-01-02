@@ -157,13 +157,27 @@ PRODUCT_GROUP = (
 
 # Only the datasource itself is inline, not what a sheet says about it.
 _DATASOURCE = "<datasource caption='demo' inline"
-THRESHOLD = (
-    _DATASOURCE,
-    f"""<datasource hasconnection='false' inline='true' name='Parameters'>
-  <column caption='Threshold' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='500'>
-    <calculation class='tableau' formula='500' />
-    <range granularity='100' max='2000' min='0' />
-  </column>
+
+
+def _parameter(column: str) -> tuple[str, str]:
+    """Return the replacement that adds the Parameters datasource with one column."""
+    return (
+        _DATASOURCE,
+        f"""<datasource hasconnection='false' inline='true' name='Parameters'>
+{column}
 </datasource>
 {_DATASOURCE}""",
+    )
+
+
+THRESHOLD = _parameter(
+    """  <column caption='Threshold' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='500'>
+    <calculation class='tableau' formula='500' />
+    <range granularity='100' max='2000' min='0' />
+  </column>"""
+)
+TEXT_PARAMETER = _parameter(
+    """  <column caption='p Region' datatype='string' name='[Parameter 1]' param-domain-type='any' role='dimension' type='nominal' value='&quot;West&quot;'>
+    <calculation class='tableau' formula='&quot;West&quot;' />
+  </column>"""
 )

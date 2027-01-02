@@ -9,6 +9,7 @@ from tableau_local_mcp.tools import (
     dashboard_tree,
     dashboards,
     filters_worksheet,
+    parameters,
 )
 
 _DASH = "//dashboards/dashboard[@name='Dash']"
@@ -48,6 +49,26 @@ _FILTER_ACTION = (
         "target_worksheets": ["Sheet 2"],
     },
 )
+
+_REGION_PARAMETER = (
+    parameters.add_parameter,
+    parameters.AddParameterInput,
+    {
+        "parameter_name": "p Region",
+        "data_type": "string",
+        "current_value": "West",
+        "allowable_values": "all",
+    },
+)
+
+_CHOOSE_REGION = {
+    "dashboard_name": "Dash",
+    "action_name": "Choose",
+    "action_type": "change-parameter",
+    "source_worksheets": ["Sheet 1"],
+    "parameter_name": "p Region",
+    "field_name": "Region",
+}
 
 _BOTH_SHEETS = [{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}]
 
@@ -512,6 +533,34 @@ _ACTION_CASES = [
             "//actions/action[@caption='U'][not(command)]"
             "/link[@expression='https://example.com/<Region>']"
         ),
+    ),
+    Case(
+        "add_action-go_to_sheet",
+        actions.add_action,
+        actions.AddActionInput,
+        {
+            "dashboard_name": "Dash",
+            "action_name": "Go",
+            "action_type": "go-to-sheet",
+            "source_worksheets": ["Sheet 1"],
+            "target_sheet_name": "Sheet 2",
+        },
+        xpath=(
+            "//actions/nav-action[@caption='Go'][activation[@type='on-select']]"
+            "/params/param[@name='sheet'][@value='Sheet 2']"
+        ),
+    ),
+    Case(
+        "add_action-change_parameter",
+        actions.add_action,
+        actions.AddActionInput,
+        _CHOOSE_REGION,
+        xpath=(
+            "//actions/edit-parameter-action[@caption='Choose']"
+            "[agg-type[@type='attr']][clear-option[@value='s:LROOT:']]"
+            "/params/param[@name='target-parameter']"
+        ),
+        setup=(_REGION_PARAMETER,),
     ),
     Case(
         "remove_action-filter",

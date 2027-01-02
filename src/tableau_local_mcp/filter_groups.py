@@ -1,4 +1,4 @@
-"""The other worksheets that share a filter through its ``filter-group`` number.
+"""The ``filter-group`` numbers of shared filters and the worksheets that share one.
 
 Imports nothing from the package.
 """
@@ -6,6 +6,9 @@ Imports nothing from the package.
 from lxml import etree
 
 _MAX_SHEETS = 10  # sheets the note names before "N more"
+# Tableau doesn't share the filters of group 1: a card changes its own sheet only.
+# Its own workbooks start at 3.
+_FIRST_GROUP = 3
 
 
 def _view_filters(ws: etree._Element) -> list[etree._Element]:
@@ -43,6 +46,20 @@ def _shared_sheets(
         if other is not ws
         and any(f.get("filter-group") == group for f in _view_filters(other))
     ]
+
+
+def _next_filter_group(root: etree._Element) -> int:
+    """Return the number for a new shared filter.
+
+    Every ``<filter>`` of the workbook counts, also those of shared views and stories,
+    so the new filter joins no existing one.
+
+    Returns:
+        1 + the highest ``filter-group`` number, at least ``_FIRST_GROUP``.
+    """
+    numbers = (f.get("filter-group", "") for f in root.iter("filter"))
+    highest = max((int(n) for n in numbers if n.isdigit()), default=0)
+    return max(highest + 1, _FIRST_GROUP)
 
 
 def _sharing_note(
