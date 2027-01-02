@@ -7,6 +7,7 @@ size 0.1.
 """
 
 import re
+from collections.abc import Callable
 from decimal import Decimal, localcontext
 from fractions import Fraction
 from math import floor
@@ -15,7 +16,11 @@ from typing import NamedTuple
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.field_refs import _stored_parts
 from tableau_local_mcp.xml_helpers import _field_caption
+
+# A stored bin number
+_WHOLE = re.compile(r"-?\d{1,30}", re.ASCII)
 
 # The plain instance of a field; min:, cnt: or sum: of a bin are no bin numbers
 _PLAIN = re.compile(r"\[none:(.+):[a-z]{2}(:\d+)?\]")
@@ -181,3 +186,70 @@ def _bin_filter_values(
             for value in values
         )
     )
+
+
+def _bin_order(stored: str) -> tuple[int, int, str]:
+    """Sort key of a stored member of a bin filter.
+
+    Returns:
+        A key that puts whole numbers first, by number, then other values as text,
+        and ``%null%`` last.
+    """
+    if _WHOLE.fullmatch(stored):
+        return 0, int(stored), ""
+    return (2, 0, "") if stored == _NULL else (1, 0, stored)
+
+
+def _defined_in_copy(ds: etree._Element, ws: etree._Element, instance: str) -> bool:
+    """Tell whether only the sheet's copy of the datasource knows the field as a bin.
+
+    Returns:
+        True for a plain instance of a field the datasource has no column of, while
+        the sheet's dependencies define it as a bin.
+    """
+    match = _PLAIN.fullmatch(instance)
+    if match is None:
+        return False
+    name = f"[{match.group(1)}]"
+    if any(col.get("name") == name for col in ds.findall("column")):
+        return False
+    return any(
+        _plain_bin(deps, instance) is not None
+        for deps in ws.iterfind(".//datasource-dependencies")
+        if deps.get("datasource") == ds.get("name")
+    )
+
+
+def _bin_reader(
+    root: etree._Element,
+    own: etree._Element | None,
+    ws: etree._Element,
+    column: str,
+) -> Callable[[str], str] | None:
+    """Make the converter from the stored members of a filter to start values.
+
+    ``own`` is the sheet's datasource, ``column`` the filter's column. Without a
+    bin size (sized by a parameter, unusable or with its definition gone) the
+    converter names the bin by its number.
+
+    Returns:
+        The converter, which leaves ``%null%`` and values that are no whole number
+        as stored; None for a column that is no plain bin.
+    """
+    ds, instance = _stored_parts(root, own if own is not None else root, column)
+    col = _plain_bin(ds, instance)
+    if col is None and not _defined_in_copy(ds, ws, instance):
+        return None
+    calc = None if col is None else col.find("calculation")
+    scale = None
+    if col is not None and calc is not None and calc.get("size-parameter") is None:
+        scale = _scale(col)
+
+    def convert(stored: str) -> str:
+        if not _WHOLE.fullmatch(stored):
+            return stored
+        if scale is None:
+            return f"bin number {stored}"
+        return _shown_number(scale.peg + int(stored) * scale.size)
+
+    return convert

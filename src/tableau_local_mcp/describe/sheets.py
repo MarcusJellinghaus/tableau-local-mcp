@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from lxml import etree
 
+from tableau_local_mcp.bin_values import _bin_order
 from tableau_local_mcp.dashboard_layout_xml import _runs_text
 from tableau_local_mcp.worksheet_xml import _find_cards, _find_worksheet_window
 
@@ -21,6 +22,11 @@ class _FilterValues:
     excluded: list[str]
     # Settings beside the value lists: range, relative date, nulls, …
     other: list[str]
+    # Bins that ranges hold beyond the one each entry counts for
+    included_extra: int = 0
+    excluded_extra: int = 0
+    # The lists are already sorted by bin number
+    in_order: bool = False
 
 
 def _members(groupfilter: etree._Element) -> list[str]:
@@ -37,8 +43,43 @@ def _members(groupfilter: etree._Element) -> list[str]:
     return [member] if member else []
 
 
-def _read_filter(filt: etree._Element) -> _FilterValues:
+def _bin_entries(
+    groupfilters: list[etree._Element], start: Callable[[str], str]
+) -> tuple[list[str], int]:
+    """Return the members and ranges of the groupfilters of a bin filter.
+
+    Each groupfilter counts itself or, as a union, its children.
+
+    Returns:
+        The entries by bin number, a range as ``<start> to <start>``, and the number
+        of bins the ranges hold beyond one per entry.
+    """
+    entries: list[tuple[str, str]] = []
+    for gf in groupfilters:
+        for sub in gf.findall("groupfilter") if gf.get("function") == "union" else [gf]:
+            if member := sub.get("member"):
+                entries.append((member, member))
+            elif (low := sub.get("from")) and (high := sub.get("to")):
+                entries.append((low, high))
+    entries.sort(key=lambda entry: _bin_order(entry[0]))
+    shown: list[str] = []
+    extra = 0
+    for low, high in entries:
+        shown.append(start(low) if low == high else f"{start(low)} to {start(high)}")
+        first, last = _bin_order(low), _bin_order(high)
+        # Only whole numbers, whose key starts with 0, span countable bins
+        if first[0] == last[0] == 0:
+            extra += last[1] - first[1]
+    return shown, extra
+
+
+def _read_filter(
+    filt: etree._Element, start: Callable[[str], str] | None = None
+) -> _FilterValues:
     """Read a ``<filter>`` element into its values, nothing cut.
+
+    ``start``, given for a filter on a bin, turns a stored member into the value to
+    show; the lists are then sorted by bin number and ranges are read too.
 
     Returns:
         The filter's class, included and excluded values and its other settings.
@@ -46,18 +87,24 @@ def _read_filter(filt: etree._Element) -> _FilterValues:
     included: list[str] = []
     excluded: list[str] = []
     other: list[str] = []
+    included_extra = excluded_extra = 0
 
     gf = filt.find("groupfilter")
     if gf is not None:
         func = gf.get("function", "")
-        if func in ("member", "union"):
-            included = _members(gf)
+        if func in ("member", "union") or (func == "range" and start):
+            if start:
+                included, included_extra = _bin_entries([gf], start)
+            else:
+                included = _members(gf)
         elif func == "level-members":
             other.append(f"all members of {gf.get('level', '?')}")
         elif func == "except":
-            excluded = [
-                m for inner in gf.findall("groupfilter") for m in _members(inner)
-            ]
+            inners = gf.findall("groupfilter")
+            if start:
+                excluded, excluded_extra = _bin_entries(inners, start)
+            else:
+                excluded = [m for inner in inners for m in _members(inner)]
         elif func:
             other.append(f"function {func}")
 
@@ -82,7 +129,15 @@ def _read_filter(filt: etree._Element) -> _FilterValues:
     if include_null:
         other.append(f"include nulls {include_null}")
 
-    return _FilterValues(filt.get("class", "?"), included, excluded, other)
+    return _FilterValues(
+        filt.get("class", "?"),
+        included,
+        excluded,
+        other,
+        included_extra,
+        excluded_extra,
+        in_order=start is not None,
+    )
 
 
 def _extract_tooltip_text(elem: etree._Element) -> str:
