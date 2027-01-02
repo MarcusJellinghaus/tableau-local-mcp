@@ -24,7 +24,8 @@ def _bin_reader(
     column: str,                  # the filter's column
 ) -> Callable[[str], str] | None: ...
 
-def _bin_order(stored: str) -> tuple[bool, int]: ...   # by number, "%null%" last
+# whole numbers by number, then other stored values as text, "%null%" last
+def _bin_order(stored: str) -> tuple[int, int, str]: ...
 ```
 
 `describe/sheets.py`:
@@ -58,12 +59,16 @@ def _read_filter(
 ```
 ds, instance = _stored_parts(root, own if own is not None else root, column)
 col = _plain_bin(ds, instance)
-if col is None: definition missing only if ds has no column of that name
-    and ws's datasource-dependencies copy of ds is a bin; else return None
+if col is None: definition missing only if instance is [none:<name>:<suffix>],
+    ds has no column of that name and ws's datasource-dependencies copy of ds
+    is a bin; else return None (so min:, cnt:, sum: are never "bin number n")
 scale = None if col is missing or has size-parameter, else _scale(col)
 convert(s): "%null%" or not -?\d{1,30} -> s
             scale is None -> "bin number {s}"; else _shown_number(peg + int(s) * size)
 ```
+
+`_bin_order`: `-?\d{1,30}` -> `(0, int(stored), "")`; `"%null%"` -> `(2, 0, "")`; any
+other text -> `(1, 0, stored)`, without calling `int()`.
 
 `_read_filter` with `start`:
 
