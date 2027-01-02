@@ -140,7 +140,7 @@ def test_the_encoding_error_comes_first(write_twb: WriteTwb, run_tool: RunTool) 
     path = write_twb(BASE_TWB)
 
     with pytest.raises(
-        ToolFailure, match=r"^Worksheet 'Sheet 2' has no field on color\.$"
+        ToolFailure, match=r"^Worksheet 'Sheet 2' has no field on color\. Add one"
     ):
         _add(run_tool, path, worksheet_name="Sheet 2", mark_property="color")
 

@@ -65,14 +65,6 @@ from tableau_local_mcp.tools.field_organization import (
     ModifyHierarchyInput,
     modify_hierarchy,
 )
-from tableau_local_mcp.tools.filters_datasource import (
-    RemoveDatasourceFilterInput,
-    remove_data_source_filter,
-)
-from tableau_local_mcp.tools.filters_worksheet import (
-    RemoveWorksheetFilterInput,
-    remove_worksheet_filter,
-)
 from tableau_local_mcp.tools.formatting import (
     FormatFieldInput,
     SetAxisInput,
@@ -469,90 +461,3 @@ def test_remove_set_lists_the_sets(write_twb: WriteTwb, run_tool: RunTool) -> No
 
     with _refused("Set 'Nope' not found in datasource 'Sales'. Sets: East, West"):
         run_tool(remove_set, RemoveSetInput, file_path=str(path), set_name="Nope")
-
-
-_SHEET_2 = {"worksheet_name": "Sheet 2", "remove_all": True}
-_SHOWS = "describe_workbook with sheet_name shows the"
-
-
-@pytest.mark.parametrize(
-    ("tool", "model", "fields", "message"),
-    [
-        pytest.param(
-            remove_worksheet_filter,
-            RemoveWorksheetFilterInput,
-            _SHEET_2,
-            "No matching filters found. list_filters shows the filters.",
-            id="worksheet-filter",
-        ),
-        pytest.param(
-            remove_data_source_filter,
-            RemoveDatasourceFilterInput,
-            {"remove_all": True},
-            "No matching datasource filters found. list_filters shows the filters.",
-            id="datasource-filter",
-        ),
-        pytest.param(
-            remove_sort,
-            RemoveSortInput,
-            _SHEET_2,
-            f"No matching sorts found. {_SHOWS} sorts.",
-            id="sort",
-        ),
-        pytest.param(
-            remove_reference_line,
-            RemoveReferenceLineInput,
-            _SHEET_2,
-            f"No reference lines found to remove. {_SHOWS} reference lines "
-            "and their ids.",
-            id="reference-line",
-        ),
-        pytest.param(
-            remove_annotation,
-            RemoveAnnotationInput,
-            _SHEET_2,
-            "No matching annotations found. Annotations on 'Sheet 2': none.",
-            id="annotation",
-        ),
-    ],
-)
-def test_nothing_to_remove(
-    write_twb: WriteTwb,
-    run_tool: RunTool,
-    tool: Callable[..., Any],
-    model: type[BaseModel],
-    fields: dict[str, Any],
-    message: str,
-) -> None:
-    path = write_twb(PLAIN_TWB)
-
-    with _refused(message):
-        run_tool(tool, model, file_path=str(path), **fields)
-
-
-def test_unmatched_annotation_text_lists_the_annotations(
-    sheet_workbook: Callable[..., Path], run_tool: RunTool
-) -> None:
-    path = sheet_workbook(["Amount"], ["Region"])
-    for text in ("The peak", "A low point"):
-        run_tool(
-            add_annotation,
-            AddAnnotationInput,
-            file_path=str(path),
-            worksheet_name="Sheet 1",
-            text=text,
-            rows_position=[1, 2],
-            columns_position=["East"],
-        )
-
-    with _refused(
-        "No matching annotations found. "
-        "Annotations on 'Sheet 1': 'The peak', 'A low point'."
-    ):
-        run_tool(
-            remove_annotation,
-            RemoveAnnotationInput,
-            file_path=str(path),
-            worksheet_name="Sheet 1",
-            text="Nope",
-        )

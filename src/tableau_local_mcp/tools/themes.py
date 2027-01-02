@@ -256,7 +256,8 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
             and not params.hide_gridlines
         ):
             raise ToolFailure(
-                "No targeted worksheet has a field on Color for mark_palette."
+                "No targeted worksheet has a field on Color for mark_palette; "
+                "add one with add_mark_property."
             )
 
     # ── Sheet styles: only the formats of the settings given ─────

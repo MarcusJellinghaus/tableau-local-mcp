@@ -546,7 +546,7 @@ def test_mark_palette_alone_without_color_encoding_is_an_error(
     before = _dump(path)
     with pytest.raises(
         ToolFailure,
-        match=r"^No targeted worksheet has a field on Color for mark_palette\.$",
+        match=r"^No targeted worksheet has a field on Color for mark_palette; add one",
     ):
         _apply(path, mark_palette="tableau10_0", worksheet_names=["Sheet 2"])
     assert _dump(path) == before

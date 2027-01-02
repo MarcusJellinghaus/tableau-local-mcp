@@ -385,7 +385,8 @@ async def remove_mark_property(params: RemoveEncodingInput) -> str:
     if not removed:
         raise ToolFailure(
             f"No field on mark property '{params.mark_property}' of worksheet "
-            f"'{params.worksheet_name}'."
+            f"'{params.worksheet_name}'. "
+            "describe_workbook with sheet_name shows the mark properties."
         )
 
     labels, repairs = _drop_legends(root, ws, tag, old_refs)

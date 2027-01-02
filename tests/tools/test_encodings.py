@@ -344,7 +344,7 @@ def test_remove_missing_encoding_is_an_error(
     path = write_twb(BASE_TWB)
     with pytest.raises(
         ToolFailure,
-        match=r"^No field on mark property 'shape' of worksheet 'Sheet 2'\.$",
+        match=r"^No field on mark property 'shape' of worksheet 'Sheet 2'\. ",
     ):
         run_tool(
             remove_mark_property,
@@ -388,7 +388,7 @@ def test_legend_without_encoding_is_an_error(
 ) -> None:
     path = write_twb(BASE_TWB)
     with pytest.raises(
-        ToolFailure, match=r"^Worksheet 'Sheet 1' has no field on size\.$"
+        ToolFailure, match=r"^Worksheet 'Sheet 1' has no field on size\. Add one"
     ):
         run_tool(
             modify_legend,

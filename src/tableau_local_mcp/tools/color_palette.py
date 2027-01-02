@@ -138,7 +138,8 @@ async def modify_color_palette(params: SetColorPaletteInput) -> str:
     field = _color_field(table) if wants_palette else None
     if wants_palette and field is None:
         raise ToolFailure(
-            f"Worksheet '{params.worksheet_name}' has no field on Color; add one first."
+            f"Worksheet '{params.worksheet_name}' has no field on Color; "
+            "add one with add_mark_property first."
         )
 
     if mark_color:
