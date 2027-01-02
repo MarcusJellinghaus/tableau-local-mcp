@@ -13,6 +13,7 @@ from group_samples import (
     columns_of,
     xml_text,
 )
+from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import ValidationError
 from schema_cases.schema_case import BASE_TWB
@@ -44,8 +45,12 @@ _INSTANCE = (
 )
 _FILTER = (
     f"<filter class='categorical' column='{_REF}'>"
-    f"<groupfilter function='member' level='[none:{_NAME}:ok]' member='500' />"
+    f"<groupfilter function='member' level='[none:{_NAME}:ok]' member='1' />"
     "</filter>"
+)
+_SHEET_NOTE = (
+    "Sheet filters keep their bin numbers and now show other bins: 'Sheet 1'."
+    " Set them again with add_worksheet_filter."
 )
 _COLOURS = (
     f"<style-rule element='mark'><encoding attr='color' field='{_REF}' "
@@ -134,11 +139,76 @@ def test_places_with_old_bin_values_are_named(run_tool: Run, write_twb: Write) -
     reply = _size(run_tool, path, 250)
 
     assert reply == (
-        f"Changed field '{_NAME}': bin size 500 → 250. Still list old bin values:"
-        " set 'S', sheet 'Sheet 1' (filter), sheet 'Sheet 1' (sort),"
-        " sheet 'Sheet 1' (colour)."
+        f"Changed field '{_NAME}': bin size 500 → 250. {_SHEET_NOTE} Still list old"
+        " bin values: set 'S', sheet 'Sheet 1' (sort), sheet 'Sheet 1' (colour)."
     )
-    assert _outside_calculations(path).count("500") == 2
+    assert _outside_calculations(path).count("500") == 1
+
+
+def _filters(path: Path) -> list[str]:
+    return [xml_text(elem) for elem in etree.parse(path).getroot().iter("filter")]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "note"),
+    [
+        pytest.param("", "", f"{_SHEET_NOTE} ", id="sheet-filter"),
+        pytest.param(
+            "<filter ",
+            "<filter filter-group='2' ",
+            f"{_SHEET_NOTE} For a shared filter, name all its sheets in"
+            " shared_worksheet_names. ",
+            id="shared-filter",
+        ),
+        pytest.param("member='1'", "member='%null%'", "", id="only-null"),
+    ],
+)
+def test_sheet_filters_are_named_apart_and_kept(
+    run_tool: Run, write_twb: Write, old: str, new: str, note: str
+) -> None:
+    path = write_twb(_used().replace(_FILTER, _FILTER.replace(old, new), 1))
+    before = _filters(path)
+
+    reply = _size(run_tool, path, 250)
+
+    assert reply == (
+        f"Changed field '{_NAME}': bin size 500 → 250. {note}Still list old bin"
+        " values: sheet 'Sheet 1' (colour)."
+    )
+    assert _filters(path) == before
+
+
+def test_a_filter_on_an_aggregate_of_the_bin_still_lists_old_values(
+    run_tool: Run, write_twb: Write
+) -> None:
+    aggregated = _FILTER.replace(f"[none:{_NAME}:ok]", f"[min:{_NAME}:qk]")
+    path = write_twb(_used().replace(_FILTER, aggregated, 1))
+
+    reply = _size(run_tool, path, 250)
+
+    assert reply == (
+        f"Changed field '{_NAME}': bin size 500 → 250. Still list old bin values:"
+        " sheet 'Sheet 1' (filter), sheet 'Sheet 1' (colour)."
+    )
+
+
+def test_an_action_filter_with_bin_members_still_lists_old_values(
+    run_tool: Run, write_twb: Write
+) -> None:
+    action = (
+        "<filter class='categorical' column='[federated.sales].[Action (Amount (bin))]'>"
+        "<groupfilter function='crossjoin'>"
+        f"<groupfilter function='member' level='[none:{_NAME}:ok]' member='1' />"
+        "</groupfilter></filter>"
+    )
+    path = write_twb(_used().replace(_FILTER, action, 1))
+
+    reply = _size(run_tool, path, 250)
+
+    assert reply == (
+        f"Changed field '{_NAME}': bin size 500 → 250. Still list old bin values:"
+        " sheet 'Sheet 1' (filter), sheet 'Sheet 1' (colour)."
+    )
 
 
 @pytest.mark.parametrize(

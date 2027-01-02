@@ -21,7 +21,7 @@ def _member(value: str, column: etree._Element) -> str:
     For a set (a ``<group>``), ``In`` and ``Out`` become ``true`` and ``false``,
     ignoring case. A string field's value is quoted, as
     ``add_data_source_filter`` writes it; a value already in quotes and other
-    datatypes stay as given.
+    datatypes stay as given. A bin's values are its bin numbers, never quoted.
 
     Returns:
         The value to write into the ``member`` attribute.
@@ -37,6 +37,8 @@ def _member(value: str, column: etree._Element) -> str:
                 "To change the members, use modify_set."
             )
         return member
+    if column.find("calculation[@class='bin']") is not None:
+        return value
     if column.get("datatype", "string") == "string" and not value.startswith('"'):
         return f'"{value}"'
     return value

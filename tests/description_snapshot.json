@@ -212,7 +212,7 @@
         "AddWorksheetFilterInput.min_value": "Minimum value for quantitative filters (e.g., '1000', '#2022-01-01#' for dates)",
         "AddWorksheetFilterInput.mode": "For categorical: 'include' (keep only listed values), 'exclude' (remove listed values), 'all' (keep all values, show a filter box on the sheet). For quantitative: 'range' (min+max), 'min' (min only), 'max' (max only)",
         "AddWorksheetFilterInput.shared_worksheet_names": "More worksheets sharing this one filter; categorical only",
-        "AddWorksheetFilterInput.values": "Values to include/exclude for categorical filters (e.g., ['East', 'West']; for a set: 'In' or 'Out'). Shared: omit to join.",
+        "AddWorksheetFilterInput.values": "Values to include/exclude for categorical filters (e.g., ['East', 'West']; for a set: 'In' or 'Out'; for a bin: its start values, e.g. '500'). Shared: omit to join.",
         "AddWorksheetFilterInput.worksheet_name": "Name of the worksheet to add the filter to"
       }
     },

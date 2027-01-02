@@ -375,7 +375,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `value_places.py`: every place that names a value of a field (filters and sets, colours,
   sorts, nested groups, aliases; not story points), and `_follow_labels`, which renames or
   cleans up a group's labels there and syncs the group's copies, for `modify_group`;
-  `modify_field(bin_size=…)` only names the places, as old bin values have no new ones
+  `modify_field(bin_size=…)` only names the places: old bin values have no new ones, and
+  worksheet filters keep their bin numbers, which now stand for other bins
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, as is any value or named-connection caption with an
@@ -400,6 +401,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   order, for `modify_shelves`; `_sheet_measures` does both for a sheet's table,
   for `modify_color_palette` in `tools/color_palette.py`); imports nothing from
   the package
+- `bin_values.py`: the values of a worksheet filter on a bin: `_bin_filter_values` turns start
+  values into the stored bin numbers (`start = number × size`, exact fractions) or
+  refuses them, also for a bin with an offset (`peg`), which Tableau's charts ignore. For
+  reading, `_bin_reader` gives the converter back to start values (`bin number n` without a
+  size or with an offset) and `_bin_order` sorts the stored members. The one place with that
+  formula; imports `field_refs` (`_stored_parts`) and `xml_helpers` (`_field_caption`)
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
   <param>`; the first entry is always whole), `_fit_groups` (the same for grouped name lists,
@@ -431,6 +438,7 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `formula_text` (`_unbracket`) and `filter_xml` (`_sheet_measures`),
 `annotation_xml` → `xml_helpers` (`_AGGREGATIONS`, `_find_column_in_ds`),
 `formula_text` (`_is_name_chain`, `_split_chain`, `_unbracket`) and `value_keys`,
+`bin_values` → `xml_helpers` and `field_refs`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml`, `palette_xml` and
 `field_columns` → `xml_order` (`palette_xml`: `_insert_in_order`, `_insert_in_ds_order`),
 `dashboard_xml` → `dashboard_sizing` and `dashboard_reference`, `title_fonts` → `dashboard_xml`,

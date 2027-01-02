@@ -1,11 +1,14 @@
 """MCP tool that lists the worksheet and datasource filters of a workbook."""
 
+from collections.abc import Callable
+
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.bin_values import _bin_reader
 from tableau_local_mcp.describe.sheets import _FilterValues, _read_filter
 from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.field_uses import _sheet_datasource
@@ -46,9 +49,10 @@ def _filter_line(field: str, values: _FilterValues) -> str:
     """
     parts = [values.kind]
     if values.included:
-        parts.append(_count(len(values.included)))
+        parts.append(_count(len(values.included) + values.included_extra))
     if values.excluded:
-        parts.append(f"excludes {_count(len(values.excluded))}")
+        excluded = len(values.excluded) + values.excluded_extra
+        parts.append(f"excludes {_count(excluded)}")
     parts += values.other
     return f"{field} ({', '.join(parts)})"
 
@@ -101,7 +105,8 @@ def _sheet_details(
     blocks += [
         f"{sheet}: "
         + _filter_details(
-            _short_ref(own_ds, filt.get("column", "?"), []), _read_filter(filt)
+            _short_ref(own_ds, filt.get("column", "?"), []),
+            _read_filter(filt, _bin_reader(root, own, ws, filt.get("column", "?"))),
         )
         for filt in filters
     ]
@@ -160,23 +165,33 @@ async def list_filters(params: ListFiltersInput) -> str:
 
     instances = _instance_columns(root)
 
-    def line(owner: str, filt: etree._Element, ds_name: str = "") -> str:
+    def line(
+        owner: str,
+        filt: etree._Element,
+        ds_name: str = "",
+        start: Callable[[str], str] | None = None,
+    ) -> str:
         column = filt.get("column", "?")
         # A datasource filter names its column without the datasource part.
         if ds_name and column.startswith("[") and _split_chain(column) is None:
             column = f"[{ds_name}].{column}"
         field = _readable_ref(root, column, instances, [])
-        return f"{owner}: {_filter_line(field, _read_filter(filt))}"
+        return f"{owner}: {_filter_line(field, _read_filter(filt, start))}"
 
     lines = [
         line(f"datasource {caption}", filt, ds_name)
         for ds_name, caption, filt in ds_items
     ]
-    lines += [
-        line(ws.get("name", "unnamed"), filt)
-        for ws in worksheets
-        for filt in _view_filters(ws)
-    ]
+    for ws in worksheets:
+        own = _sheet_datasource(root, ws)
+        lines += [
+            line(
+                ws.get("name", "unnamed"),
+                filt,
+                start=_bin_reader(root, own, ws, filt.get("column", "?")),
+            )
+            for filt in _view_filters(ws)
+        ]
     if not lines:
         return "No filters found in this workbook."
     return _fit(lines, head=f"{len(lines)} filters", hint="worksheet_name")

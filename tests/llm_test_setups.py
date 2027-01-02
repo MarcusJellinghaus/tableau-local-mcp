@@ -516,6 +516,7 @@ BEFORE: dict[str, Callable[[Path], None]] = {
         filters_on_sheet(Region=["West", "North"], Product=["Gadget", "Widget"]),
     ),
     "FILT-10": _two_charts,
+    "FILT-11": _with_fields(_AMOUNT_BIN),
     "DASH-03": _overview,
     "DASH-04": _overview,
     "DASH-05": _with(*_dashboards("Overview", "Old")),

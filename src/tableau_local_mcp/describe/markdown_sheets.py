@@ -11,6 +11,7 @@ from lxml import etree
 
 from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import _workbook_actions
+from tableau_local_mcp.bin_values import _bin_reader
 from tableau_local_mcp.dashboard_layout_xml import (
     _LINE_BREAK,
     Zone,
@@ -110,6 +111,8 @@ def _filter_lines(
 ) -> list[str]:
     """Write one filter, then each included and excluded value sorted.
 
+    Values that are already in order, as those of a bin, keep it.
+
     ``all members of <level>`` names the filter's own field by its stored instance
     name, so it is written ``all members``.
 
@@ -123,10 +126,15 @@ def _filter_lines(
     line = f"- {head} ({', '.join([values.kind, *settings])})"
     if shared:
         line += f", shared with {', '.join(sorted(shared, key=_by_name))}"
+
+    def listed(stored: list[str]) -> list[str]:
+        shown = [_unquoted(v) for v in stored]
+        return shown if values.in_order else sorted(shown)
+
     return [
         line,
-        *(f"  - include {v}" for v in sorted(map(_unquoted, values.included))),
-        *(f"  - exclude {v}" for v in sorted(map(_unquoted, values.excluded))),
+        *(f"  - include {v}" for v in listed(values.included)),
+        *(f"  - exclude {v}" for v in listed(values.excluded)),
     ]
 
 
@@ -292,7 +300,8 @@ def _worksheet_section(
     lines = ["", f"## Worksheet {name}"]
     if _sheet_hidden(root, name):
         lines.append("- hidden")
-    ds = _sheet_datasource(root, ws) if labels else None
+    own = _sheet_datasource(root, ws)
+    ds = own if labels else None
     if ds is not None:
         lines.append(f"- datasource {labels.get(ds.get('name', ''), _ds_label(ds))}")
     title = _readable_text(
@@ -316,7 +325,9 @@ def _worksheet_section(
     filters = [(ref(f.get("column", "?")), f) for f in _view_filters(ws)]
     for field, filt in _sorted_filters(filters):
         shared = _shared_sheets(root, ws, filt)
-        lines += _filter_lines(f"filter {field}", filt, _read_filter(filt), shared)
+        start = _bin_reader(root, own, ws, filt.get("column", "?"))
+        values = _read_filter(filt, start)
+        lines += _filter_lines(f"filter {field}", filt, values, shared)
     lines += _analysis_lines(info, ref)
     lines += [f"- {label}: {value}" for label, value in _sheet_settings(root, ws, ref)]
     lines += [
