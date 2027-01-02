@@ -104,7 +104,7 @@ def test_create_refuses_a_taken_name_in_any_case(
     with pytest.raises(ToolFailure) as caught:
         _create(run_tool, tool_id, clash_workbook, name)
 
-    assert str(caught.value) == error
+    assert str(caught.value).startswith(error)
     assert etree.tostring(cached_root(clash_workbook)) == before
 
 
@@ -205,7 +205,7 @@ def test_rename_refuses_a_taken_name_in_any_case(
 
     with pytest.raises(ToolFailure) as caught:
         _rename(run_tool, clash_workbook, "Sheet 2", new_name)
-    assert str(caught.value) == error
+    assert str(caught.value).startswith(error)
     assert etree.tostring(cached_root(clash_workbook)) == before
 
 

@@ -438,7 +438,7 @@ def test_check_sheet_name_refuses_existing_name_ignoring_case(
     root = etree.fromstring(_SHEETS_WB)
     with pytest.raises(ToolFailure) as exc:
         _check_sheet_name(root, name)
-    assert str(exc.value) == message
+    assert str(exc.value).startswith(message)
 
 
 def test_check_sheet_name_skips_own_sheet() -> None:

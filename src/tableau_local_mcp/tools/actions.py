@@ -326,7 +326,10 @@ async def add_action(params: AddActionInput) -> str:
         a.get("caption", "").lower() == params.action_name.lower()
         for a in _workbook_actions(root)
     ):
-        raise ToolFailure(f"An action named '{params.action_name}' already exists.")
+        raise ToolFailure(
+            f"An action named '{params.action_name}' already exists. "
+            "Choose another name."
+        )
 
     pairs: list[tuple[str, str]] = []
     captions: list[str] = []

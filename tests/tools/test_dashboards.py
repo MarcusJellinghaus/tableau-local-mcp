@@ -79,7 +79,7 @@ def _names(path: Path) -> list[str | None]:
 
 def test_name_of_other_dashboard_is_refused(workbook: Path) -> None:
     before = etree.tostring(_root(workbook))
-    with pytest.raises(ToolFailure, match="^A dashboard named 'B' already exists.$"):
+    with pytest.raises(ToolFailure, match="^A dashboard named 'B' already exists."):
         _rename(workbook, "A", "b")
     assert _names(workbook) == ["A", "B"]
     assert etree.tostring(_root(workbook)) == before

@@ -388,7 +388,7 @@ async def modify_data_source(params: SetDatasourceCaptionInput) -> str:
         if new.lower() in (other_caption.lower(), other_name.lower()):
             raise ToolFailure(
                 f"Datasource '{other_caption or other_name}' already uses the "
-                f"name '{new}'."
+                f"name '{new}'. Choose another name."
             )
 
     # Story points hold <datasource> elements outside <datasources>, where the

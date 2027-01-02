@@ -70,7 +70,7 @@ def test_dashboard_tools_refuse_a_taken_name_in_any_case(
 ) -> None:
     before = etree.tostring(_parse_workbook(str(clash_workbook)).getroot())
 
-    with pytest.raises(ToolFailure, match=f"^{re.escape(error)}$"):
+    with pytest.raises(ToolFailure, match=f"^{re.escape(error)}"):
         _dashboard_tool(run_tool, tool_id, clash_workbook, name)
     assert etree.tostring(cached_root(clash_workbook)) == before
 
@@ -81,7 +81,7 @@ def test_create_dashboard_refuses_a_dashboard_name_in_another_case(
     before = etree.tostring(_parse_workbook(str(clash_workbook)).getroot())
 
     message = "A dashboard named 'Dash' already exists."
-    with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
+    with pytest.raises(ToolFailure, match=f"^{re.escape(message)}"):
         _dashboard_tool(run_tool, "create", clash_workbook, "dash")
 
     assert etree.tostring(cached_root(clash_workbook)) == before

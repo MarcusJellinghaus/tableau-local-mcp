@@ -65,10 +65,9 @@ _AGGREGATIONS = frozenset(
 def _is_aggregated_ref(ref: str) -> bool:
     """Whether a column-instance ref such as ``[ds].[sum:Amount:qk]`` is aggregated.
 
-    Aggregated: the prefix is in ``_AGGREGATIONS``, or the ref is a table calculation
-    over such an aggregation (more than three colon parts, the second in
-    ``_AGGREGATIONS``), and it has a 'qk' part. A continuous date (``tdy:Date:qk``),
-    a dimension (``none:Product:nk``) and ``[Multiple Values]`` are not aggregated.
+    Aggregated: it has a 'qk' part, and the prefix, or for a table calculation (more
+    than three colon parts) the second part, is in ``_AGGREGATIONS``. So
+    ``tdy:Date:qk``, ``none:Product:nk`` and ``[Multiple Values]`` are not.
 
     Returns:
         True for an aggregated ref.
@@ -273,10 +272,9 @@ def _find_datasource(
 def _own_columns(ds: etree._Element) -> list[etree._Element]:
     """Return the datasource's columns in document order, without the copies in <datasource-dependencies>.
 
-    A column inside <datasource-dependencies> is a copy of a field of another
-    datasource (a parameter, or a calculated field) that a formula of this
-    datasource uses; it is not a field of this datasource. Columns in
-    <connection>, <extract>, the object graph and statistical models stay in.
+    Such a copy is a field of another datasource (a parameter, or a calculated
+    field) that a formula of this one uses. Columns in <connection>, <extract>,
+    the object graph and statistical models stay in.
 
     Returns:
         The datasource's own <column> elements, in document order.
@@ -329,9 +327,8 @@ def _check_sheet_name(
 ) -> str:
     """Check a new worksheet, dashboard or story name against all sheets, ignoring case.
 
-    Only direct children of <worksheets> and <dashboards> count: stories hold nested
-    <worksheet> and <dashboard> elements. ``own`` (the sheet being renamed) is skipped,
-    so a sheet keeps its own name in another case.
+    Only direct children of <worksheets> and <dashboards> count (stories nest both).
+    ``own``, the sheet being renamed, is skipped: it may change the case of its name.
 
     Returns:
         The name without outer whitespace.
@@ -355,7 +352,10 @@ def _check_sheet_name(
             kind = "story"
         else:
             kind = "dashboard"
-        raise ToolFailure(f"A {kind} named '{existing}' already exists.")
+        raise ToolFailure(
+            f"A {kind} named '{existing}' already exists. Choose another name; "
+            "don't rename the existing one unless the user asks."
+        )
     return clean
 
 
@@ -569,10 +569,9 @@ def _field_caption(root: etree._Element, ref: str) -> str:
     """Name the field of a column reference such as ``[federated.x].[none:Region:nk]``.
 
     The column is looked up in the top-level datasource the reference names; a set
-    (a ``<group>`` of the datasource, which ``_find_column_in_ds`` doesn't find) by
-    its name. A reference without a field name, such as
-    ``[federated.x].[:Measure Names]``, is never looked up, since an empty name would
-    match an unrelated column.
+    (a ``<group>``, which ``_find_column_in_ds`` doesn't find) by its name. A
+    reference without a field name, such as ``[federated.x].[:Measure Names]``, is
+    never looked up: an empty name would match an unrelated column.
 
     Returns:
         The column's or set's caption, else the field name; ``ref`` itself when the

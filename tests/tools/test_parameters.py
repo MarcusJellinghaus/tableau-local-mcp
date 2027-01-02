@@ -186,7 +186,7 @@ def test_used_parameter_name_is_an_error(
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    with pytest.raises(ToolFailure, match="^Parameter 'threshold' already exists.$"):
+    with pytest.raises(ToolFailure, match="^Parameter 'threshold' already exists."):
         run_tool(
             parameters.add_parameter,
             parameters.AddParameterInput,

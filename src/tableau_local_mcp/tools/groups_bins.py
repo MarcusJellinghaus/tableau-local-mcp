@@ -252,7 +252,10 @@ def _check_labels(
         if not new:
             raise ToolFailure("A group label can't be blank.")
         if new in known:
-            raise ToolFailure(f"A group '{new}' already exists in '{group}'.")
+            raise ToolFailure(
+                f"A group '{new}' already exists in '{group}'. "
+                "To merge them, use move_members."
+            )
         if new_names.count(new) > 1:
             raise ToolFailure(f"Two groups can't both be renamed to '{new}'.")
 
