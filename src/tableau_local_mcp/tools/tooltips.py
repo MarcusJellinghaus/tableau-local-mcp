@@ -155,9 +155,11 @@ def _resolve_field_ref(
         ]
         fields = _known_fields(named)
         if not any(_match(fields, c) for c in candidates):
+            hint = (
+                "list_parameters shows the names." if is_params else _FIELD_NAMES_HINT
+            )
             raise ToolFailure(
-                f"Unknown field {part} in datasource '{_ds_label(named)}'."
-                f" {_FIELD_NAMES_HINT}"
+                f"Unknown field {part} in datasource '{_ds_label(named)}'. {hint}"
             )
     return f"<{_escape_name(ds_name)}.{part}>"
 

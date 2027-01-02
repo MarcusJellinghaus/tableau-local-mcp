@@ -36,8 +36,10 @@ from tableau_local_mcp.tools.filters_worksheet import (
     RemoveWorksheetFilterInput,
     remove_worksheet_filter,
 )
+from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.sorts import RemoveSortInput, remove_sort
 from tableau_local_mcp.tools.themes import ApplyThemeInput, modify_workbook_format
+from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
 
 _SHEET_2 = {"worksheet_name": "Sheet 2", "remove_all": True}
 _SHOWS = "describe_workbook with sheet_name shows the"
@@ -174,4 +176,28 @@ def test_unmatched_annotation_text_lists_the_annotations(
             file_path=str(path),
             worksheet_name="Sheet 1",
             text="Nope",
+        )
+
+
+def test_unknown_parameter_in_tooltip(write_twb: WriteTwb, run_tool: RunTool) -> None:
+    path = write_twb(PLAIN_TWB)
+    run_tool(
+        add_parameter,
+        AddParameterInput,
+        file_path=str(path),
+        parameter_name="Limit",
+        current_value="1",
+        allowable_values="all",
+    )
+
+    with _refused(
+        "Unknown field [Zzz] in datasource 'Parameters'. "
+        "list_parameters shows the names."
+    ):
+        run_tool(
+            modify_tooltip,
+            SetTooltipInput,
+            file_path=str(path),
+            worksheet_name="Sheet 2",
+            tooltip_lines=[{"segments": [{"text": "<[Parameters].[Zzz]>"}]}],
         )
