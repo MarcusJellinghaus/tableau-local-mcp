@@ -29,14 +29,25 @@ A file can appear in several rows (`tools/mark_properties.py`): merge them into 
 | `tools/field_dependencies.py`, `tools/field_properties.py` | `datasource_name` → `data_source_name` |
 | `worksheet_view.py` | `cols_elem` → `columns_elem` |
 | `dashboard_build.py` | `param_name` → `parameter_name` |
+| `annotation_xml.py` | `cols` → `columns` (`_add_corners`: the Columns shelf position) |
 | `tools/parameters.py` | `params_ds` → `parameters_ds`, `param_col` → `parameter_col`, `param` → `parameter` |
 | `describe/data_sources.py` | `params_ds` → `parameters_ds`, `params` → `parameters`, `size_param` → `size_parameter` |
 | `describe/markdown.py` | `param` → `parameter`, `params` → `parameters` |
-| `formula_fields.py` | `param_hits` → `parameter_hits` |
+| `formula_fields.py` | `param_hits` → `parameter_hits`, `params` → `parameters` |
+| `field_uses.py` | `params` → `parameters` |
 | `tools/mark_properties.py` | `enc_type` → `mark_property`, `legend_type` → `mark_property` |
 | `legend_xml.py` | `legend_type` → `mark_property` |
 | `field_refs.py`, `filter_sharing.py`, `action_fields.py`, `parameter_action.py`, `tools/annotations.py`, `tools/filters_worksheet.py`, `tools/mark_properties.py`, `tools/worksheets_combo.py` | `ds_param` → `data_source_parameter` |
 | `tests/test_field_refs.py`, `tests/tools/test_groups_on_sheets.py` | `ds_param` → `data_source_parameter` |
+
+### Locals named `params` in tool modules, with `edit_file`
+
+`params` → `parameters` where the local holds parameters or the Parameters data source. Not
+with the script: in these files `params` is also the tool's input argument, which stays.
+
+- `tools/field_organization.py`: the local assigned from `_parameters_ds(root)`.
+- `tools/field_properties.py`: both locals assigned from `_parameters_ds(...)`.
+- `tools/describe_workbook.py`, `_count_line`: the parameter count, also inside the f-string.
 
 ### Strings, with `edit_file`
 
@@ -51,6 +62,12 @@ A file can appear in several rows (`tools/mark_properties.py`): merge them into 
 - `tools/workbook_format.py`, `Raises:`: "no theme property" → "no format setting". Leave the
   message `"No theme properties were provided."` as it is.
 - `tools/formatting.py`: "a theme writes" → "modify_workbook_format writes".
+- `tools/mark_properties.py` docstrings ("encoding" for an XML element stays):
+  - module: "add and remove worksheet encodings" → "add and remove mark properties".
+  - `AddMarkPropertyInput`: "on an encoding shelf of a worksheet" → "on a mark property of a
+    worksheet".
+  - `RemoveMarkPropertyInput`: "clearing an encoding shelf of a worksheet" → "clearing a mark
+    property of a worksheet".
 
 ## HOW
 
