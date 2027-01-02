@@ -61,14 +61,12 @@ def _scale(col: etree._Element) -> _Scale | None:
     calc = col.find("calculation")
     if calc is None:
         return None
-    read: list[Fraction] = []
-    for text in (calc.get("size", ""), calc.get("peg", "0")):
-        value = _number(text)
-        if value is None:
-            return None
-        read.append(Fraction(repr(float(value))))
-    size, peg = read
-    return _Scale(size, peg) if size > 0 else None
+    size = _number(calc.get("size", ""))
+    peg = _number(calc.get("peg", "0"))
+    if size is None or peg is None:
+        return None
+    scale = _Scale(Fraction(repr(float(size))), Fraction(repr(float(peg))))
+    return scale if scale.size > 0 else None
 
 
 def _shown_number(value: Fraction) -> str:
