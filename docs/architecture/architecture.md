@@ -12,7 +12,8 @@ helpers only it uses; for example, `tools/worksheet_shelves.py` holds `modify_sh
 `tools/dashboard_items.py` and `tools/dashboard_item_modify.py` add, remove and
 change one dashboard item, and `tools/read_xml.py` shows one part of the workbook XML or
 searches it, both on the text with its secrets hidden. `src/tableau_local_mcp/server.py` holds the registration import and
-`main()`, which also registers `query_extract` when the flag is set.
+`main()`, which also registers `query_extract` when the flag is set. Every tool is listed in
+[`docs/tools.md`](../tools.md), checked by `tests/test_tools_page.py`.
 
 `__main__.py` dispatches: a first argument named in `_COMMANDS` (command name → module path)
 imports that module only then and exits with its `run(argv)`; anything else imports `server` and
