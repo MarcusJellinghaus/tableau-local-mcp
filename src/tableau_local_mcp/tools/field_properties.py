@@ -393,7 +393,7 @@ def _set_bin_size(
     label = col.get("caption") or _unbracket(col.get("name", ""))
     calc = col.find("calculation[@class='bin']")
     if calc is None:
-        raise ToolFailure(f"'{label}' is not a bin.")
+        raise ToolFailure(f"'{label}' is not a bin. list_fields shows the bins.")
     # A fixed size would silently break the viewers' parameter control
     if parameter := calc.get("size-parameter"):
         raise ToolFailure(

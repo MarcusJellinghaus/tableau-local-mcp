@@ -35,6 +35,9 @@ _PLAN_TARGET = "[federated.b].[usr:Calculation_7:qk]"
 _SALES_SIZE = "[federated.a].[sum:Size [cm]]:qk]"
 _SHEET_COLUMNS = [_SALES_AMOUNT, _PLAN_AMOUNT, _PLAN_TARGET, _SALES_SIZE]
 _DS_COLUMNS = ["[Amount]", "[Size [cm]]]"]
+_UNKNOWN_DS = (
+    "Unknown datasource [nope] in [nope].[Amount]. describe_workbook shows the names."
+)
 
 
 def _workbook(tmp_path: Path) -> Path:
@@ -165,7 +168,7 @@ def test_remove_worksheet_filter_unknown_datasource(tmp_path: Path) -> None:
     path = _workbook(tmp_path)
     with pytest.raises(ToolFailure) as caught:
         _remove_filter(path, "[nope].[Amount]")
-    assert str(caught.value) == "Unknown datasource [nope] in [nope].[Amount]."
+    assert str(caught.value) == _UNKNOWN_DS
     assert _sheet_filters(path) == _SHEET_COLUMNS
 
 
@@ -173,7 +176,7 @@ def test_remove_sort_unknown_datasource(tmp_path: Path) -> None:
     path = _workbook(tmp_path)
     with pytest.raises(ToolFailure) as caught:
         _remove_sort(path, "[nope].[Amount]")
-    assert str(caught.value) == "Unknown datasource [nope] in [nope].[Amount]."
+    assert str(caught.value) == _UNKNOWN_DS
     assert _sheet_sorts(path) == _SHEET_COLUMNS
 
 
@@ -195,7 +198,7 @@ def test_remove_data_source_filter(tmp_path: Path, field: str, removed: str) -> 
             "[federated.b].[Amount] belongs to 'Plan', not 'Sales'. "
             "Set data_source_name.",
         ),
-        ("[nope].[Amount]", "Unknown datasource [nope] in [nope].[Amount]."),
+        ("[nope].[Amount]", _UNKNOWN_DS),
     ],
 )
 def test_remove_data_source_filter_refuses_datasource(
@@ -221,5 +224,5 @@ def test_dashboard_filter_unknown_datasource(tmp_path: Path) -> None:
     path = _workbook(tmp_path)
     with pytest.raises(ToolFailure) as caught:
         _dashboard_filter(path, "[nope].[Amount]")
-    assert str(caught.value) == "Unknown datasource [nope] in [nope].[Amount]."
+    assert str(caught.value) == _UNKNOWN_DS
     assert _filter_cards(path) == []

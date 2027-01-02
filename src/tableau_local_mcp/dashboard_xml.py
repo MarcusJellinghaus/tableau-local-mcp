@@ -53,7 +53,7 @@ def _refuse_off_board(db: etree._Element, sheet: str) -> None:
     if zones is None or sheet not in _sheets_in(zones):
         raise ToolFailure(
             f"Worksheet '{sheet}' isn't on '{db.get('name', '')}';"
-            " place it on the dashboard first."
+            " place it on the dashboard first with add_dashboard_item."
         )
 
 

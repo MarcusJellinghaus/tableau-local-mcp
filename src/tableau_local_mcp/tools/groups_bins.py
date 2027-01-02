@@ -481,7 +481,9 @@ async def modify_group(params: ModifyGroupInput) -> str:
         )
     calc = col.find("calculation")
     if calc is None or not _is_group(col):
-        raise ToolFailure(f"'{params.field_name}' is not a group.")
+        raise ToolFailure(
+            f"'{params.field_name}' is not a group. list_fields shows the groups."
+        )
     caption = _caption(col)
 
     rename = {

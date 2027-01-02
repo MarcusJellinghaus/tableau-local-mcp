@@ -113,7 +113,7 @@ def _common_ref(
         raise ToolFailure(
             f"Field '{field_name}' is not on Rows, Columns or the marks card of:"
             f" {', '.join(missing)}. The action takes its value from every source"
-            " sheet."
+            " sheet. Add it with modify_shelves or add_mark_property."
         )
     first, *others = per_sheet.values()
     common = [name for name in first if all(name in refs for refs in others)]

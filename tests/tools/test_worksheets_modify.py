@@ -111,7 +111,7 @@ def test_qualified_ref_of_existing_field_is_kept(workbook: Path) -> None:
         (
             "[federated.other].[none:Region:nk]",
             "Unknown datasource [federated.other] in "
-            "[federated.other].[none:Region:nk].",
+            "[federated.other].[none:Region:nk]. describe_workbook shows the names.",
         ),
     ],
 )

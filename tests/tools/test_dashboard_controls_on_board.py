@@ -35,7 +35,8 @@ RunTool = Callable[..., str]
 WriteTwb = Callable[[str], Path]
 
 _OFF_BOARD = (
-    r"^Worksheet 'Sheet 2' isn't on '{board}'; place it on the dashboard first\.$"
+    r"^Worksheet 'Sheet 2' isn't on '{board}'; "
+    r"place it on the dashboard first with add_dashboard_item\.$"
 )
 _SHEET_1 = {"type": "worksheet", "worksheet_name": "Sheet 1"}
 _LEGEND_1 = {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": "color"}

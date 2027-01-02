@@ -233,7 +233,8 @@ def test_reference_to_a_datasource(formula: str, expected: str) -> None:
 
 
 def test_unknown_datasource() -> None:
-    assert _error("[nope].[Amount]") == "Unknown datasource [nope] in [nope].[Amount]."
+    error = _error("[nope].[Amount]")
+    assert error.startswith("Unknown datasource [nope] in [nope].[Amount]. ")
 
 
 def test_bare_parameter_name_is_an_error() -> None:

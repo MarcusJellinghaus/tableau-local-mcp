@@ -244,7 +244,8 @@ def test_long_form_finds_the_field_the_short_form_finds(
         ),
         (
             "[nope].[sum:Amount:qk]",
-            r"^Unknown datasource \[nope\] in \[nope\]\.\[sum:Amount:qk\]\.$",
+            r"^Unknown datasource \[nope\] in \[nope\]\.\[sum:Amount:qk\]\. "
+            r"describe_workbook shows the names\.$",
         ),
         ("foo:Amount:qk", r"^Field 'foo:Amount:qk' has the unknown prefix 'foo'\."),
         (
@@ -408,11 +409,13 @@ def test_action_field_captions_are_the_source_captions(tmp_path: Path) -> None:
         ),
         (
             {"[nope].[Region]": "Amount"},
-            r"^Unknown datasource \[nope\] in \[nope\]\.\[Region\]\.$",
+            r"^Unknown datasource \[nope\] in \[nope\]\.\[Region\]\. "
+            r"describe_workbook shows the names\.$",
         ),
         (
             {"Region": "[nope].[Amount]"},
-            r"^Unknown datasource \[nope\] in \[nope\]\.\[Amount\]\.$",
+            r"^Unknown datasource \[nope\] in \[nope\]\.\[Amount\]\. "
+            r"describe_workbook shows the names\.$",
         ),
         (
             {"foo:Amount:qk": "Amount"},

@@ -218,6 +218,7 @@ def _resolve_sheets(
         if found not in dashboard_sheets:
             raise ToolFailure(
                 f"{role} worksheet '{found}' is not on dashboard '{dashboard}'."
+                " Add it with add_dashboard_item."
             )
         actual.append(found)
     return list(dict.fromkeys(actual))

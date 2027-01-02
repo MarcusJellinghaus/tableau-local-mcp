@@ -337,7 +337,8 @@ def test_sheet_not_on_the_dashboard_is_refused(
 
     with pytest.raises(
         ToolFailure,
-        match=r"^Worksheet 'Sheet 2' isn't on 'Dash'; place it on the dashboard first\.$",
+        match=r"^Worksheet 'Sheet 2' isn't on 'Dash'; "
+        r"place it on the dashboard first with add_dashboard_item\.$",
     ):
         _add(run_tool, path, worksheet_name="Sheet 2", mark_property="color")
     assert _legends(path) == []

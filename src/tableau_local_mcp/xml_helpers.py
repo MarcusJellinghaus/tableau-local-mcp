@@ -195,7 +195,9 @@ def _ref_datasource(root: etree._Element, part: str, ref: str) -> etree._Element
             f"{part} in {ref} matches several datasources: {names}. "
             "Use the internal name."
         )
-    raise ToolFailure(f"Unknown datasource {part} in {ref}.")
+    raise ToolFailure(
+        f"Unknown datasource {part} in {ref}. describe_workbook shows the names."
+    )
 
 
 def _find_datasource(

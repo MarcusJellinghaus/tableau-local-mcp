@@ -121,7 +121,8 @@ def _highlight_captions(
         if "," in label:
             raise ToolFailure(
                 f"'{label}' has a comma in its caption, so a highlight cannot name it."
-                " Rename the field."
+                " Leave it out of highlight_fields, or omit highlight_fields for all"
+                " shared fields; rename it only if the user asks."
             )
         caption = label
         if col.get("datatype") in ("date", "datetime"):
