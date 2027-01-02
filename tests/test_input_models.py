@@ -20,18 +20,18 @@ from tableau_local_mcp.tools import (
     color_palette,
     dashboards,
     describe_workbook,
-    encodings,
+    extracts,
     field_organization,
     field_properties,
-    filters_datasource,
+    filters_data_source,
     filters_worksheet,
     formatting,
-    hyper,
+    mark_properties,
     parameters,
     sets,
     sorts,
-    themes,
     workbook,
+    workbook_format,
     worksheets_combo,
     worksheets_create,
     worksheets_manage,
@@ -54,7 +54,7 @@ def _tool_models() -> list[type[BaseModel]]:
 
 
 def test_every_listed_schema_refuses_unknown_inputs() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     lax = [
         f"{tool.name}: {name}"
         for tool in asyncio.run(app.mcp.list_tools())
@@ -63,6 +63,17 @@ def test_every_listed_schema_refuses_unknown_inputs() -> None:
         and definition.get("additionalProperties") is not False
     ]
     assert lax == []
+
+
+def test_params_class_is_named_after_its_tool() -> None:
+    extracts.enable_query_tool()
+    misnamed = []
+    for tool in asyncio.run(app.mcp.list_tools()):
+        ref = tool.inputSchema["properties"]["params"]["$ref"]
+        expected = "".join(word.title() for word in tool.name.split("_")) + "Input"
+        if ref != f"#/$defs/{expected}":
+            misnamed.append(tool.name)
+    assert misnamed == []
 
 
 def test_every_tool_model_is_a_tool_input() -> None:
@@ -78,21 +89,21 @@ def test_every_tool_model_is_a_tool_input() -> None:
         annotations.AddReferenceLineInput,
         annotations.RemoveAnnotationInput,
         annotations.RemoveReferenceLineInput,
-        color_palette.SetColorPaletteInput,
+        color_palette.ModifyColorPaletteInput,
         dashboards.CreateDashboardInput,
-        dashboards.DashboardZoneInput,
+        dashboards.DashboardWorksheetInput,
         dashboards.RemoveDashboardInput,
-        encodings.AddEncodingInput,
-        encodings.RemoveEncodingInput,
-        encodings.SetLegendInput,
-        filters_datasource.RemoveDatasourceFilterInput,
+        mark_properties.AddMarkPropertyInput,
+        mark_properties.RemoveMarkPropertyInput,
+        mark_properties.ModifyLegendInput,
+        filters_data_source.RemoveDataSourceFilterInput,
         filters_worksheet.AddRelativeDateFilterInput,
         filters_worksheet.RemoveWorksheetFilterInput,
-        formatting.SetAxisInput,
-        formatting.SetWorksheetFormatInput,
+        formatting.ModifyAxisInput,
+        formatting.ModifyWorksheetFormatInput,
         sorts.AddSortInput,
         sorts.RemoveSortInput,
-        workbook.SetDatasourceCaptionInput,
+        workbook.ModifyDataSourceInput,
         worksheets_create.DuplicateWorksheetInput,
         worksheets_manage.RemoveWorksheetInput,
     ],
@@ -125,8 +136,8 @@ def test_unknown_input_is_refused(model: type[BaseModel]) -> None:
         ),
         (calc_fields.ModifyCalculatedFieldInput, "new_formula new_datatype"),
         (describe_workbook.DescribeWorkbookInput, "name"),
-        (hyper.HyperTableInput, "field"),
-        (workbook.SetDatasourceCaptionInput, "new_caption"),
+        (extracts.DescribeExtractTableInput, "field"),
+        (workbook.ModifyDataSourceInput, "new_caption"),
         (workbook.ModifyConnectionInput, "dbname filename"),
         (worksheets_create.DuplicateWorksheetInput, "source_worksheet"),
         (worksheets_create.CreateWorksheetInput, "cols measure_filter"),
@@ -135,14 +146,14 @@ def test_unknown_input_is_refused(model: type[BaseModel]) -> None:
         (annotations.AddAnnotationInput, "cols_position"),
         (annotations.RemoveAnnotationInput, "text_match"),
         (annotations.AddTotalsInput, "row_totals col_totals"),
-        (encodings.AddEncodingInput, "encoding_type"),
-        (encodings.RemoveEncodingInput, "encoding_type"),
-        (encodings.SetLegendInput, "legend_type"),
-        (field_properties.SetFieldPropertiesInput, "geo_role"),
-        (field_organization.OrganizeFoldersInput, "role"),
-        (formatting.SetWorksheetFormatInput, "mark_transparency"),
+        (mark_properties.AddMarkPropertyInput, "encoding_type"),
+        (mark_properties.RemoveMarkPropertyInput, "encoding_type"),
+        (mark_properties.ModifyLegendInput, "legend_type"),
+        (field_properties.ModifyFieldInput, "geo_role"),
+        (field_organization.ModifyFolderInput, "role"),
+        (formatting.ModifyWorksheetFormatInput, "mark_transparency"),
         (
-            themes.ApplyThemeInput,
+            workbook_format.ModifyWorkbookFormatInput,
             "theme_name font_family header_font_family text_color",
         ),
     ],

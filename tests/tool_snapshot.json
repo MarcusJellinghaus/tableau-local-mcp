@@ -434,7 +434,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "AddDatasourceFilterInput": {
+        "AddDataSourceFilterInput": {
           "additionalProperties": false,
           "properties": {
             "data_source_name": {
@@ -475,7 +475,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/AddDatasourceFilterInput"
+          "$ref": "#/$defs/AddDataSourceFilterInput"
         }
       },
       "required": [
@@ -546,7 +546,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "AddEncodingInput": {
+        "AddMarkPropertyInput": {
           "additionalProperties": false,
           "properties": {
             "aggregation": {
@@ -580,7 +580,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/AddEncodingInput"
+          "$ref": "#/$defs/AddMarkPropertyInput"
         }
       },
       "required": [
@@ -1054,7 +1054,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "ReadWorkbookInput": {
+        "CheckWorkbookInput": {
           "additionalProperties": false,
           "properties": {
             "file_path": {
@@ -1070,7 +1070,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/ReadWorkbookInput"
+          "$ref": "#/$defs/CheckWorkbookInput"
         }
       },
       "required": [
@@ -1197,7 +1197,7 @@
             "worksheets": {
               "default": [],
               "items": {
-                "$ref": "#/$defs/DashboardZoneInput"
+                "$ref": "#/$defs/DashboardWorksheetInput"
               },
               "type": "array"
             }
@@ -1208,7 +1208,7 @@
           ],
           "type": "object"
         },
-        "DashboardZoneInput": {
+        "DashboardWorksheetInput": {
           "additionalProperties": false,
           "properties": {
             "h": {
@@ -1385,7 +1385,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "HyperTableInput": {
+        "DescribeExtractTableInput": {
           "additionalProperties": false,
           "properties": {
             "extract_name": {
@@ -1423,7 +1423,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/HyperTableInput"
+          "$ref": "#/$defs/DescribeExtractTableInput"
         }
       },
       "required": [
@@ -1561,7 +1561,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "CustomSqlInput": {
+        "ListCustomSqlInput": {
           "additionalProperties": false,
           "properties": {
             "file_path": {
@@ -1581,7 +1581,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/CustomSqlInput"
+          "$ref": "#/$defs/ListCustomSqlInput"
         }
       },
       "required": [
@@ -1600,7 +1600,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "HyperFileInput": {
+        "ListExtractTablesInput": {
           "additionalProperties": false,
           "properties": {
             "file_path": {
@@ -1616,7 +1616,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/HyperFileInput"
+          "$ref": "#/$defs/ListExtractTablesInput"
         }
       },
       "required": [
@@ -1635,7 +1635,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "FieldDependenciesInput": {
+        "ListFieldDependenciesInput": {
           "additionalProperties": false,
           "properties": {
             "data_source_name": {
@@ -1659,7 +1659,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/FieldDependenciesInput"
+          "$ref": "#/$defs/ListFieldDependenciesInput"
         }
       },
       "required": [
@@ -1873,7 +1873,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "SetAxisInput": {
+        "ModifyAxisInput": {
           "additionalProperties": false,
           "properties": {
             "field_name": {
@@ -1917,7 +1917,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetAxisInput"
+          "$ref": "#/$defs/ModifyAxisInput"
         }
       },
       "required": [
@@ -1999,7 +1999,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "SetColorPaletteInput": {
+        "ModifyColorPaletteInput": {
           "additionalProperties": false,
           "properties": {
             "custom_colors": {
@@ -2039,7 +2039,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetColorPaletteInput"
+          "$ref": "#/$defs/ModifyColorPaletteInput"
         }
       },
       "required": [
@@ -2294,7 +2294,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "SetDatasourceCaptionInput": {
+        "ModifyDataSourceInput": {
           "additionalProperties": false,
           "properties": {
             "data_source_name": {
@@ -2318,7 +2318,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetDatasourceCaptionInput"
+          "$ref": "#/$defs/ModifyDataSourceInput"
         }
       },
       "required": [
@@ -2336,7 +2336,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "SetFieldPropertiesInput": {
+        "ModifyFieldInput": {
           "additionalProperties": false,
           "properties": {
             "aggregation": {
@@ -2408,7 +2408,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetFieldPropertiesInput"
+          "$ref": "#/$defs/ModifyFieldInput"
         }
       },
       "required": [
@@ -2427,7 +2427,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "FormatFieldInput": {
+        "ModifyFieldFormatInput": {
           "additionalProperties": false,
           "properties": {
             "data_source_name": {
@@ -2455,7 +2455,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/FormatFieldInput"
+          "$ref": "#/$defs/ModifyFieldFormatInput"
         }
       },
       "required": [
@@ -2474,7 +2474,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "OrganizeFoldersInput": {
+        "ModifyFolderInput": {
           "additionalProperties": false,
           "properties": {
             "data_source_name": {
@@ -2505,7 +2505,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/OrganizeFoldersInput"
+          "$ref": "#/$defs/ModifyFolderInput"
         }
       },
       "required": [
@@ -2642,7 +2642,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "SetLegendInput": {
+        "ModifyLegendInput": {
           "additionalProperties": false,
           "properties": {
             "file_path": {
@@ -2670,7 +2670,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetLegendInput"
+          "$ref": "#/$defs/ModifyLegendInput"
         }
       },
       "required": [
@@ -2893,7 +2893,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "SetTooltipInput": {
+        "ModifyTooltipInput": {
           "additionalProperties": false,
           "properties": {
             "file_path": {
@@ -2922,7 +2922,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetTooltipInput"
+          "$ref": "#/$defs/ModifyTooltipInput"
         }
       },
       "required": [
@@ -2941,7 +2941,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "ApplyThemeInput": {
+        "ModifyWorkbookFormatInput": {
           "additionalProperties": false,
           "properties": {
             "background_color": {
@@ -3000,7 +3000,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/ApplyThemeInput"
+          "$ref": "#/$defs/ModifyWorkbookFormatInput"
         }
       },
       "required": [
@@ -3086,7 +3086,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "SetWorksheetFormatInput": {
+        "ModifyWorksheetFormatInput": {
           "additionalProperties": false,
           "properties": {
             "background_color": {
@@ -3139,7 +3139,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/SetWorksheetFormatInput"
+          "$ref": "#/$defs/ModifyWorksheetFormatInput"
         }
       },
       "required": [
@@ -3158,7 +3158,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "HyperQueryInput": {
+        "QueryExtractInput": {
           "additionalProperties": false,
           "properties": {
             "extract_name": {
@@ -3188,7 +3188,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/HyperQueryInput"
+          "$ref": "#/$defs/QueryExtractInput"
         }
       },
       "required": [
@@ -3469,7 +3469,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "RemoveDatasourceFilterInput": {
+        "RemoveDataSourceFilterInput": {
           "additionalProperties": false,
           "properties": {
             "data_source_name": {
@@ -3495,7 +3495,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/RemoveDatasourceFilterInput"
+          "$ref": "#/$defs/RemoveDataSourceFilterInput"
         }
       },
       "required": [
@@ -3513,7 +3513,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "RemoveEncodingInput": {
+        "RemoveMarkPropertyInput": {
           "additionalProperties": false,
           "properties": {
             "file_path": {
@@ -3537,7 +3537,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/RemoveEncodingInput"
+          "$ref": "#/$defs/RemoveMarkPropertyInput"
         }
       },
       "required": [

@@ -11,9 +11,9 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.formatting import (
-    FormatFieldInput,
-    SetAxisInput,
-    SetWorksheetFormatInput,
+    ModifyAxisInput,
+    ModifyFieldFormatInput,
+    ModifyWorksheetFormatInput,
     modify_axis,
     modify_field_format,
     modify_worksheet_format,
@@ -30,7 +30,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 
 def _modify_axis(path: Path, **kwargs: Any) -> str:
-    params = SetAxisInput.model_validate(
+    params = ModifyAxisInput.model_validate(
         {"file_path": str(path), "worksheet_name": "Sheet 1", **kwargs}
     )
     reply: str = asyncio.run(modify_axis(params))
@@ -229,7 +229,7 @@ def test_named_tick_colour_is_an_error(workbook: Path) -> None:
 
 
 def _set_format(path: Path, **kwargs: Any) -> str:
-    params = SetWorksheetFormatInput.model_validate(
+    params = ModifyWorksheetFormatInput.model_validate(
         {"file_path": str(path), "worksheet_name": "Sheet 1", **kwargs}
     )
     reply: str = asyncio.run(modify_worksheet_format(params))
@@ -420,7 +420,7 @@ def test_unknown_field_is_an_error_and_adds_no_column(
     ):
         run_tool(
             modify_field_format,
-            FormatFieldInput,
+            ModifyFieldFormatInput,
             file_path=str(path),
             field_name="Missing",
             format_string="#,##0",
@@ -439,7 +439,7 @@ def test_format_lands_on_top_level_column_not_connection_column(
     path = write_twb(_TWB)
     run_tool(
         modify_field_format,
-        FormatFieldInput,
+        ModifyFieldFormatInput,
         file_path=str(path),
         field_name="amount",
         format_string="$#,##0",

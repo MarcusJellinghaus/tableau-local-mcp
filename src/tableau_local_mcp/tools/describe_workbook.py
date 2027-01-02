@@ -17,8 +17,8 @@ from tableau_local_mcp.dashboard_layout_xml import (
     _runs_text,
 )
 from tableau_local_mcp.dashboard_xml import _has_title_zone
-from tableau_local_mcp.datasource_info import DatasourceInfo, _read_datasource
-from tableau_local_mcp.describe.datasources import (
+from tableau_local_mcp.data_source_info import DataSourceInfo, _read_datasource
+from tableau_local_mcp.describe.data_sources import (
     _PARAMETERS,
     _calc_columns,
     _connection_text,
@@ -135,7 +135,7 @@ def _fit_overview(groups: list[list[str]], tail: str, hint: str, head: str = "")
     return render(low)
 
 
-def _datasource_lines(info: DatasourceInfo) -> list[str]:
+def _datasource_lines(info: DataSourceInfo) -> list[str]:
     """Return the overview lines of one datasource.
 
     One connection is shown on the datasource's line; several get an indented line
@@ -306,13 +306,13 @@ def _count_line(root: etree._Element) -> str:
     # Counted as the datasource lines count them, also for a column without a role
     if calculated := sum(len(_calc_columns(ds)) for ds in own):
         text += f", {calculated} of them calculated"
-    params = sum(
+    parameters = sum(
         len(ds.findall("column"))
         for ds in root.findall("./datasources/datasource")
         if ds.get("name") == _PARAMETERS
     )
-    if params:
-        text += f"; {_count(params, 'parameter')}"
+    if parameters:
+        text += f"; {_count(parameters, 'parameter')}"
     return text
 
 
@@ -454,7 +454,7 @@ def _calculated_lines(
     """
     shelf_sorts = ws.findall("./table/view/shelf-sorts/shelf-sort-v2")
     texts = [
-        *(info.get(key, "") for key in ("rows_shelf", "cols_shelf", "pages_shelf")),
+        *(info.get(key, "") for key in ("rows_shelf", "columns_shelf", "pages_shelf")),
         *(chain for _, chains in _encodings(info) for chain in chains),
         *(filt["column"] for filt in info.get("filters", [])),
         *(sort[key] for sort in info.get("sorts", []) for key in ("column", "using")),

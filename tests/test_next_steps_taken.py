@@ -19,7 +19,7 @@ from tableau_local_mcp.tools.dashboards import (
 )
 from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.workbook import (
-    SetDatasourceCaptionInput,
+    ModifyDataSourceInput,
     modify_data_source,
 )
 from tableau_local_mcp.tools.worksheets_create import (
@@ -116,7 +116,7 @@ def _taken_datasource_name(write_twb: WriteTwb, run_tool: RunTool) -> None:
     path = write_twb(MINIMAL_TWB.replace("</datasources>", costs))
     run_tool(
         modify_data_source,
-        SetDatasourceCaptionInput,
+        ModifyDataSourceInput,
         file_path=str(path),
         data_source_name="Sales",
         new_name="costs",

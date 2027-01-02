@@ -25,7 +25,7 @@ from tableau_local_mcp.xml_helpers import (
 )
 
 
-class FormatFieldInput(ToolInput):
+class ModifyFieldFormatInput(ToolInput):
     """Input for setting number/date format on a field."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -52,7 +52,7 @@ class FormatFieldInput(ToolInput):
         openWorldHint=False,
     ),
 )
-async def modify_field_format(params: FormatFieldInput) -> str:
+async def modify_field_format(params: ModifyFieldFormatInput) -> str:
     """Set the default number or date format of a field in a datasource.
 
     Writes the field's default format, which every worksheet showing the
@@ -107,7 +107,7 @@ def _find_worksheet(
     return ws, table
 
 
-class SetAxisInput(ToolInput):
+class ModifyAxisInput(ToolInput):
     """Input for changing a worksheet's axes."""
 
     file_path: WorkbookPath
@@ -239,7 +239,7 @@ def _drop_old_axis_lines(table: etree._Element) -> None:
     """Remove axis line-visibility formats with no stroke-size of the same field and scope.
 
     Older versions hid grid lines with such a format, which Tableau ignores; the pair
-    a theme writes into the ``axis`` rule stays. A rule left empty goes.
+    modify_workbook_format writes into the ``axis`` rule stays. A rule left empty goes.
     """
     for rule in table.findall("style/style-rule[@element='axis']"):
         sizes = {
@@ -267,7 +267,7 @@ def _merge_end(new: float | None, old: str | None) -> float | None:
     description="Set axis title, subtitle, range, visibility, gridlines and tick marks.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def modify_axis(params: SetAxisInput) -> str:
+async def modify_axis(params: ModifyAxisInput) -> str:
     """Change a worksheet's axes.
 
     Returns:
@@ -402,7 +402,7 @@ async def modify_axis(params: SetAxisInput) -> str:
     return _reply(f"Set axes on '{params.worksheet_name}'.")
 
 
-class SetWorksheetFormatInput(ToolInput):
+class ModifyWorksheetFormatInput(ToolInput):
     """Input for formatting a worksheet."""
 
     file_path: WorkbookPath
@@ -445,7 +445,7 @@ _BORDER_WIDTHS = {"thin": "1", "medium": "2"}
 
 
 def _worksheet_formats(
-    params: SetWorksheetFormatInput,
+    params: ModifyWorksheetFormatInput,
 ) -> list[_Format]:
     """Check the given options and turn them into <table><style> formats.
 
@@ -539,7 +539,7 @@ def _drop_worksheet_background(table: etree._Element) -> None:
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def modify_worksheet_format(params: SetWorksheetFormatInput) -> str:
+async def modify_worksheet_format(params: ModifyWorksheetFormatInput) -> str:
     """Format a worksheet.
 
     Returns:

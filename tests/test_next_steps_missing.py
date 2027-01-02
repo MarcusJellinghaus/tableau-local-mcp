@@ -19,27 +19,30 @@ from tableau_local_mcp.tools.annotations import (
     remove_reference_line,
 )
 from tableau_local_mcp.tools.color_palette import (
-    SetColorPaletteInput,
+    ModifyColorPaletteInput,
     modify_color_palette,
 )
-from tableau_local_mcp.tools.encodings import (
-    RemoveEncodingInput,
-    SetLegendInput,
-    modify_legend,
-    remove_mark_property,
-)
-from tableau_local_mcp.tools.filters_datasource import (
-    RemoveDatasourceFilterInput,
+from tableau_local_mcp.tools.filters_data_source import (
+    RemoveDataSourceFilterInput,
     remove_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     RemoveWorksheetFilterInput,
     remove_worksheet_filter,
 )
+from tableau_local_mcp.tools.mark_properties import (
+    ModifyLegendInput,
+    RemoveMarkPropertyInput,
+    modify_legend,
+    remove_mark_property,
+)
 from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.sorts import RemoveSortInput, remove_sort
-from tableau_local_mcp.tools.themes import ApplyThemeInput, modify_workbook_format
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
+from tableau_local_mcp.tools.tooltips import ModifyTooltipInput, modify_tooltip
+from tableau_local_mcp.tools.workbook_format import (
+    ModifyWorkbookFormatInput,
+    modify_workbook_format,
+)
 
 _SHEET_2 = {"worksheet_name": "Sheet 2", "remove_all": True}
 _SHOWS = "describe_workbook with sheet_name shows the"
@@ -57,7 +60,7 @@ _SHOWS = "describe_workbook with sheet_name shows the"
         ),
         pytest.param(
             remove_data_source_filter,
-            RemoveDatasourceFilterInput,
+            RemoveDataSourceFilterInput,
             {"remove_all": True},
             "No matching datasource filters found. list_filters shows the filters.",
             id="datasource-filter",
@@ -105,7 +108,7 @@ def test_nothing_to_remove(
     [
         pytest.param(
             modify_legend,
-            SetLegendInput,
+            ModifyLegendInput,
             {"worksheet_name": "Sheet 2", "mark_property": "color"},
             "Worksheet 'Sheet 2' has no field on color. "
             "Add one with add_mark_property.",
@@ -113,7 +116,7 @@ def test_nothing_to_remove(
         ),
         pytest.param(
             modify_color_palette,
-            SetColorPaletteInput,
+            ModifyColorPaletteInput,
             {"worksheet_name": "Sheet 2", "palette_name": "tableau10_0"},
             "Worksheet 'Sheet 2' has no field on Color; "
             "add one with add_mark_property first.",
@@ -121,7 +124,7 @@ def test_nothing_to_remove(
         ),
         pytest.param(
             modify_workbook_format,
-            ApplyThemeInput,
+            ModifyWorkbookFormatInput,
             {"worksheet_names": ["Sheet 2"], "mark_palette": "tableau10_0"},
             "No targeted worksheet has a field on Color for mark_palette; "
             "add one with add_mark_property.",
@@ -129,7 +132,7 @@ def test_nothing_to_remove(
         ),
         pytest.param(
             remove_mark_property,
-            RemoveEncodingInput,
+            RemoveMarkPropertyInput,
             {"worksheet_name": "Sheet 2", "mark_property": "shape"},
             "No field on mark property 'shape' of worksheet 'Sheet 2'. "
             "describe_workbook with sheet_name shows the mark properties.",
@@ -196,7 +199,7 @@ def test_unknown_parameter_in_tooltip(write_twb: WriteTwb, run_tool: RunTool) ->
     ):
         run_tool(
             modify_tooltip,
-            SetTooltipInput,
+            ModifyTooltipInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
             tooltip_lines=[{"segments": [{"text": "<[Parameters].[Zzz]>"}]}],

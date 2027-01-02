@@ -15,7 +15,7 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 
 from tableau_local_mcp import app, server  # noqa: F401
-from tableau_local_mcp.tools import hyper
+from tableau_local_mcp.tools import extracts
 
 EXPECTED_TOOL_COUNT = 69
 
@@ -52,14 +52,14 @@ def test_list_tools() -> None:
 
 
 def test_list_tools_with_sql_queries() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     tools = _list_tools().tools
     assert len(tools) == EXPECTED_TOOL_COUNT + 1
     assert "query_extract" in [tool.name for tool in tools]
 
 
 def test_tools_have_no_output_schema() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     assert all(tool.outputSchema is None for tool in _list_tools().tools)
 
 
@@ -93,7 +93,7 @@ def _generated_entries(node: Any, path: str = "", is_def: bool = False) -> list[
 
 
 def test_no_generated_titles_or_model_descriptions() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     found = {
         tool.name: entries
         for tool in _list_tools().tools
@@ -116,7 +116,7 @@ def test_parameters_named_title_and_description_stay() -> None:
 
 
 def test_listed_schemas_offer_no_null() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     found = [
         tool.name
         for tool in _list_tools().tools
@@ -128,7 +128,7 @@ def test_listed_schemas_offer_no_null() -> None:
 
 
 def test_descriptions_have_no_cut_sections() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     tools = _list_tools().tools
     assert all(tool.description for tool in tools)
     found = [
@@ -152,7 +152,7 @@ HYPER_TOOLS = {
 
 
 def test_file_path_descriptions() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     found = {
         tool.name: props["file_path"].get("description")
         for tool in _list_tools().tools
@@ -184,7 +184,7 @@ def test_save_description_names_changed_or_removed_file() -> None:
 # client with the SQL query tool enabled; names, annotations and output schemas don't count.
 # The limit started as the measured size plus 5%. An issue that adds text on purpose
 # raises it in the same PR.
-TOOL_LIST_LIMIT = 87_970
+TOOL_LIST_LIMIT = 88_088
 
 
 def _tool_list_size(tools: list[Tool]) -> int:
@@ -197,7 +197,7 @@ def _tool_list_size(tools: list[Tool]) -> int:
 
 
 def test_tool_list_size_budget() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     tools = _list_tools().tools
     assert len(tools) == EXPECTED_TOOL_COUNT + 1
     assert _tool_list_size(tools) <= TOOL_LIST_LIMIT

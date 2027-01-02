@@ -133,7 +133,7 @@ async def add_alias(params: AddAliasInput) -> str:
     )
 
 
-class OrganizeFoldersInput(ToolInput):
+class ModifyFolderInput(ToolInput):
     """Input for creating/managing field folders in a datasource."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -191,7 +191,7 @@ def _display_names(ds: etree._Element) -> dict[str, str]:
         title="Organize Fields into Folders",
     ),
 )
-async def modify_folder(params: OrganizeFoldersInput) -> str:
+async def modify_folder(params: ModifyFolderInput) -> str:
     """Set the fields of a folder in a datasource, creating the folder if needed.
 
     The list replaces the folder's fields: fields not given leave the folder,
@@ -316,9 +316,9 @@ def _hierarchy_field(
         return col.get("name", "")
     if _find_set(ds, name) is not None:
         raise ToolFailure(f"'{name}' is a set; a hierarchy holds only dimensions.")
-    params = _parameters_ds(root)
-    if params is not None and (
-        _find_column_in_ds(params, name, ignore_case=True) is not None
+    parameters = _parameters_ds(root)
+    if parameters is not None and (
+        _find_column_in_ds(parameters, name, ignore_case=True) is not None
     ):
         raise ToolFailure(
             f"'{name}' is a parameter; a hierarchy holds only dimensions."

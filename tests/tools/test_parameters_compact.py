@@ -8,9 +8,8 @@ import pytest
 from compact_workbook import MEMBERS, build_compact_workbook
 from pydantic import ValidationError
 
-from tableau_local_mcp.models_common import ReadWorkbookInput
 from tableau_local_mcp.reply_stop import STOP_CHARS, STOP_LINES
-from tableau_local_mcp.tools import parameters
+from tableau_local_mcp.tools import parameters, workbook_check
 
 Run = Callable[..., str]
 
@@ -148,4 +147,6 @@ def test_read_workbook_input_refuses_name(tmp_path: Path) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
     with pytest.raises(ValidationError, match="name"):
-        ReadWorkbookInput.model_validate({"file_path": str(path), "name": "Bin"})
+        workbook_check.CheckWorkbookInput.model_validate(
+            {"file_path": str(path), "name": "Bin"}
+        )

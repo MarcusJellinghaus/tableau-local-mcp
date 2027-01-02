@@ -1,4 +1,4 @@
-"""MCP tool that applies a formatting theme to a workbook."""
+"""MCP tool that formats a whole workbook."""
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -19,7 +19,7 @@ from tableau_local_mcp.xml_helpers import _is_continuous
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
 
 
-class ApplyThemeInput(ToolInput):
+class ModifyWorkbookFormatInput(ToolInput):
     """Input for modify_workbook_format."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -138,7 +138,7 @@ def _remove_format(style: etree._Element, element: str, attr: str) -> None:
         title="Apply Corporate Theme",
     ),
 )
-async def modify_workbook_format(params: ApplyThemeInput) -> str:
+async def modify_workbook_format(params: ModifyWorkbookFormatInput) -> str:
     """Apply colours and fonts to worksheets and, with dashboard_name, a dashboard.
 
     Only the settings given are replaced; all others stay. Without row_band_color,
@@ -151,7 +151,7 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
         too, as they share a targeted sheet's non-continuous colour field.
 
     Raises:
-        ToolFailure: If no theme property is given, a worksheet, the dashboard or a
+        ToolFailure: If no format setting is given, a worksheet, the dashboard or a
             colour is not valid, or mark_palette has no sheet to go on; the message
             says why.
     """

@@ -29,7 +29,7 @@ _PLURALS = {"story": "stories"}
 _SHELVES = ("rows", "columns", "pages")
 
 
-class FieldDependenciesInput(ToolInput):
+class ListFieldDependenciesInput(ToolInput):
     """Input for listing the uses of a field."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -57,21 +57,21 @@ def _plural(kind: str, count: int = 2) -> str:
 
 
 def _datasources(
-    root: etree._Element, datasource_name: str | None
+    root: etree._Element, data_source_name: str | None
 ) -> list[etree._Element]:
     """Return the top-level datasources to search, Parameters included.
 
     Returns:
-        Every top-level datasource, or the one ``datasource_name`` names by internal
+        Every top-level datasource, or the one ``data_source_name`` names by internal
         name or caption, ignoring case.
 
     Raises:
         ToolFailure: If no datasource has that name.
     """
     tops = root.findall("./datasources/datasource")
-    if datasource_name is None:
+    if data_source_name is None:
         return tops
-    wanted = datasource_name.lower()
+    wanted = data_source_name.lower()
     kept = [
         ds
         for ds in tops
@@ -80,7 +80,7 @@ def _datasources(
     if not kept:
         names = ", ".join(_ds_label(ds) for ds in tops)
         raise ToolFailure(
-            f"Datasource '{datasource_name}' not found. Available: {names}"
+            f"Datasource '{data_source_name}' not found. Available: {names}"
         )
     return kept
 
@@ -96,7 +96,7 @@ def _is_field_and_set(hits: list[_Field]) -> bool:
 
 
 def _targets(
-    root: etree._Element, field_name: str, datasource_name: str | None
+    root: etree._Element, field_name: str, data_source_name: str | None
 ) -> list[tuple[etree._Element, etree._Element]]:
     """Return the fields, parameters and sets a name stands for.
 
@@ -112,7 +112,7 @@ def _targets(
     """
     targets: list[tuple[etree._Element, etree._Element]] = []
     captions: list[str] = []
-    for ds in _datasources(root, datasource_name):
+    for ds in _datasources(root, data_source_name):
         fields = _all_fields(ds)
         captions.extend(f.caption for f in fields)
         hits = _match(fields, field_name) or _match(fields, _escape_name(field_name))
@@ -242,7 +242,7 @@ def _format_block(ds: etree._Element, elem: etree._Element, uses: list[_Use]) ->
         openWorldHint=False,
     ),
 )
-async def list_field_dependencies(params: FieldDependenciesInput) -> str:
+async def list_field_dependencies(params: ListFieldDependenciesInput) -> str:
     """List every place a field, parameter or set is used in a workbook.
 
     Finds shelves, mark properties, filters, sorts, Measure Values, titles and texts,

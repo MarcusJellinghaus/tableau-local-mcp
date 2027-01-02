@@ -64,7 +64,7 @@ def _rename(
 ) -> str:
     return run_tool(
         wb.modify_data_source,
-        wb.SetDatasourceCaptionInput,
+        wb.ModifyDataSourceInput,
         file_path=str(path),
         data_source_name=data_source_name,
         new_name=new_name,

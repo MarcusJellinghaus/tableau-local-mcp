@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 
 from tableau_local_mcp import app, server  # noqa: F401
-from tableau_local_mcp.tools import hyper
+from tableau_local_mcp.tools import extracts
 
 SNAPSHOT = Path(__file__).with_name("tool_snapshot.json")
 DESCRIPTION_SNAPSHOT = Path(__file__).with_name("description_snapshot.json")
@@ -79,7 +79,7 @@ def _match_snapshot(path: Path, current: dict[str, Any]) -> None:
 
 
 def test_tools_match_snapshot() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     _match_snapshot(SNAPSHOT, _current())
 
 
@@ -102,7 +102,7 @@ def _parameter_descriptions(schema: dict[str, Any]) -> dict[str, str | None]:
 
 
 def test_every_parameter_has_a_description() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     missing = [
         f"{tool.name}: {key}"
         for tool in asyncio.run(app.mcp.list_tools())
@@ -127,7 +127,7 @@ def _descriptions() -> dict[str, Any]:
 
 
 def test_descriptions_match_snapshot() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     _match_snapshot(DESCRIPTION_SNAPSHOT, _descriptions())
 
 

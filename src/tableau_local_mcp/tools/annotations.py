@@ -141,7 +141,7 @@ async def add_reference_line(params: AddReferenceLineInput) -> str:
         raise ToolFailure("No table element.")
 
     ds, _ = _find_ws_datasource(root, ws, params.data_source_name)
-    info = _resolve_sheet_field(root, params.axis_field, ds, ds_param=True)
+    info = _resolve_sheet_field(root, params.axis_field, ds, data_source_parameter=True)
     if info is None:
         raise ToolFailure(f"Field '{params.axis_field}' not found. {_FIELD_NAMES_HINT}")
     set_elem = info["column_elem"]

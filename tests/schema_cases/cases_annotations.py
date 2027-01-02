@@ -70,7 +70,7 @@ def _modify_tooltip(
     return Case(
         f"modify_tooltip-{case_id}",
         tooltips.modify_tooltip,
-        tooltips.SetTooltipInput,
+        tooltips.ModifyTooltipInput,
         {"worksheet_name": sheet, "tooltip_lines": _TOOLTIP_LINES},
         xpath=xpath,
         prepare=prepare,

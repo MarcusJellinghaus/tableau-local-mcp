@@ -3,9 +3,9 @@
 from schema_cases.schema_case import Case
 
 from tableau_local_mcp.tools import (
-    encodings,
     formatting,
-    themes,
+    mark_properties,
+    workbook_format,
     worksheets_manage,
 )
 
@@ -27,8 +27,8 @@ _WORKSHEET_FORMATS = [
 ]
 
 _SHOW_COLOR_LEGEND_SHEET_1 = (
-    encodings.modify_legend,
-    encodings.SetLegendInput,
+    mark_properties.modify_legend,
+    mark_properties.ModifyLegendInput,
     {"worksheet_name": "Sheet 1", "mark_property": "color"},
 )
 
@@ -55,8 +55,8 @@ CASES = [
     ),
     Case(
         "modify_legend-hide_color",
-        encodings.modify_legend,
-        encodings.SetLegendInput,
+        mark_properties.modify_legend,
+        mark_properties.ModifyLegendInput,
         {"worksheet_name": "Sheet 1", "mark_property": "color", "visible": False},
         xpath=(
             "//window[@name='Sheet 1'][not(.//card[@type='color'])]"
@@ -132,7 +132,7 @@ CASES = [
         Case(
             f"modify_worksheet_format-{option}",
             formatting.modify_worksheet_format,
-            formatting.SetWorksheetFormatInput,
+            formatting.ModifyWorksheetFormatInput,
             {"worksheet_name": "Sheet 1", option: value},
             xpath=(
                 f"{_SHEET_1_STYLE}/style-rule[@element='{element}']"
@@ -145,7 +145,7 @@ CASES = [
     Case(
         "modify_axis-tick_color",
         formatting.modify_axis,
-        formatting.SetAxisInput,
+        formatting.ModifyAxisInput,
         {"worksheet_name": "Sheet 1", "tick_color": "#112233"},
         xpath=(
             f"{_SHEET_1_STYLE}/style-rule[@element='axis']"
@@ -155,7 +155,7 @@ CASES = [
     Case(
         "modify_axis-hide_gridlines",
         formatting.modify_axis,
-        formatting.SetAxisInput,
+        formatting.ModifyAxisInput,
         {"worksheet_name": "Sheet 1", "field_name": "Amount", "hide_gridlines": True},
         xpath=(
             f"{_SHEET_1_STYLE}[not(style-rule[@element='axis'])]"
@@ -167,7 +167,7 @@ CASES = [
     Case(
         "modify_axis-title",
         formatting.modify_axis,
-        formatting.SetAxisInput,
+        formatting.ModifyAxisInput,
         {"worksheet_name": "Sheet 1", "field_name": "Amount", "title": "Revenue"},
         xpath=(
             f"{_SHEET_1_STYLE}/style-rule[@element='axis']/format[@attr='title']"
@@ -176,8 +176,8 @@ CASES = [
     ),
     Case(
         "modify_workbook_format-background_color",
-        themes.modify_workbook_format,
-        themes.ApplyThemeInput,
+        workbook_format.modify_workbook_format,
+        workbook_format.ModifyWorkbookFormatInput,
         {"background_color": "#0B0D17"},
         xpath=(
             f"{_SHEET_1_STYLE}[style-rule[@element='table']"
@@ -191,8 +191,8 @@ CASES = [
     ),
     Case(
         "modify_workbook_format-dashboard_background_color",
-        themes.modify_workbook_format,
-        themes.ApplyThemeInput,
+        workbook_format.modify_workbook_format,
+        workbook_format.ModifyWorkbookFormatInput,
         {
             "dashboard_name": "Dash",
             "background_color": "#0B0D17",
@@ -211,8 +211,8 @@ CASES = [
     ),
     Case(
         "modify_workbook_format-row_band_color",
-        themes.modify_workbook_format,
-        themes.ApplyThemeInput,
+        workbook_format.modify_workbook_format,
+        workbook_format.ModifyWorkbookFormatInput,
         {"row_band_color": "#151828"},
         xpath=(
             f"{_SHEET_1_STYLE}/style-rule[@element='pane']"
@@ -221,8 +221,8 @@ CASES = [
     ),
     Case(
         "modify_workbook_format-mark_palette",
-        themes.modify_workbook_format,
-        themes.ApplyThemeInput,
+        workbook_format.modify_workbook_format,
+        workbook_format.ModifyWorkbookFormatInput,
         {"mark_palette": "tableau10_0"},
         xpath=(
             "/workbook/datasources/datasource[@name='federated.sales']/style"

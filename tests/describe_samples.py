@@ -20,7 +20,7 @@ from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     add_dashboard_item,
 )
-from tableau_local_mcp.tools.dashboard_tree import (
+from tableau_local_mcp.tools.dashboard_layout import (
     ModifyDashboardLayoutInput,
     modify_dashboard_layout,
 )
@@ -30,12 +30,12 @@ from tableau_local_mcp.tools.dashboards import (
 )
 from tableau_local_mcp.tools.field_organization import (
     AddAliasInput,
-    OrganizeFoldersInput,
+    ModifyFolderInput,
     add_alias,
     modify_folder,
 )
 from tableau_local_mcp.tools.field_properties import (
-    SetFieldPropertiesInput,
+    ModifyFieldInput,
     modify_field,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
@@ -238,7 +238,7 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     _ok(
         run_tool(
             modify_field,
-            SetFieldPropertiesInput,
+            ModifyFieldInput,
             file_path=file_path,
             field_name="Order Date",
             hidden=True,
@@ -248,7 +248,7 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     _ok(
         run_tool(
             modify_field,
-            SetFieldPropertiesInput,
+            ModifyFieldInput,
             file_path=file_path,
             field_name="Region",
             description="Sales region of the order",
@@ -285,7 +285,7 @@ def organize_folder(run_tool: RunTool, path: Path, fields: list[str]) -> None:
     _ok(
         run_tool(
             modify_folder,
-            OrganizeFoldersInput,
+            ModifyFolderInput,
             file_path=str(path),
             folder_name="Geography",
             field_names=fields,

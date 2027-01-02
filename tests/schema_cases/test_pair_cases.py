@@ -19,8 +19,8 @@ from tableau_local_mcp.tools import (
     calc_fields,
     dashboard_items,
     dashboards,
-    encodings,
     filters_worksheet,
+    mark_properties,
     parameters,
     sets,
     worksheets_create,
@@ -150,8 +150,8 @@ REFUSED: list[tuple[Case, str]] = [
                     {"field_name": "Double", "formula": "[Amount] * 2"},
                 ),
                 (
-                    encodings.add_mark_property,
-                    encodings.AddEncodingInput,
+                    mark_properties.add_mark_property,
+                    mark_properties.AddMarkPropertyInput,
                     {
                         "worksheet_name": "Sheet 2",
                         "mark_property": "color",

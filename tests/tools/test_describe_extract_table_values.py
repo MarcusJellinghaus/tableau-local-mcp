@@ -1,7 +1,7 @@
 """The `field`, `page` and `search` options of describe_extract_table, end to end.
 
 With `field`, the reply shows that field's values instead of the columns; without it,
-the reply stays as it is (see test_hyper.py).
+the reply stays as it is (see test_extracts.py).
 """
 
 from collections.abc import Callable
@@ -14,7 +14,10 @@ from tableauhyperapi import Connection, CreateMode, Name, TableName
 
 from tableau_local_mcp import hyper_engine
 from tableau_local_mcp.tools import calc_fields as cf
-from tableau_local_mcp.tools.hyper import HyperTableInput, describe_extract_table
+from tableau_local_mcp.tools.extracts import (
+    DescribeExtractTableInput,
+    describe_extract_table,
+)
 
 RunTool = Callable[..., str]
 REGION_REPLY = [
@@ -63,7 +66,7 @@ def _caption(name: str, caption: str) -> tuple[str, str]:
 
 def _describe(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
-        describe_extract_table, HyperTableInput, file_path=str(path), **fields
+        describe_extract_table, DescribeExtractTableInput, file_path=str(path), **fields
     )
 
 

@@ -16,16 +16,16 @@ from tableau_local_mcp.tools import (
     actions,
     calc_fields,
     dashboard_items,
-    dashboard_tree,
+    dashboard_layout,
     dashboards,
-    encodings,
     field_organization,
     filters_worksheet,
     formatting,
     groups_bins,
+    mark_properties,
     sets,
     sorts,
-    themes,
+    workbook_format,
     worksheet_shelves,
     worksheets_combo,
     worksheets_create,
@@ -47,8 +47,8 @@ def test_modify_workbook_format_header_font_only_is_a_change(
 ) -> None:
     """A header font alone is a theme change: it is stored in the cache."""
     asyncio.run(
-        themes.modify_workbook_format(
-            themes.ApplyThemeInput(
+        workbook_format.modify_workbook_format(
+            workbook_format.ModifyWorkbookFormatInput(
                 file_path=str(rich_twb_path),
                 header_font_name="Georgia",
             )
@@ -176,8 +176,8 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD],
-        dashboard_tree.modify_dashboard_layout,
-        dashboard_tree.ModifyDashboardLayoutInput,
+        dashboard_layout.modify_dashboard_layout,
+        dashboard_layout.ModifyDashboardLayoutInput,
         {
             "dashboard_name": "D",
             "layout": {"type": "vertical_container", "children": ["x"]},
@@ -339,8 +339,8 @@ CASES = [
     ),
     pytest.param(
         [],
-        encodings.add_mark_property,
-        encodings.AddEncodingInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         {
             "worksheet_name": "Sheet 1",
             "mark_property": "bogus",
@@ -385,13 +385,13 @@ CASES = [
     pytest.param(
         [
             (
-                themes.modify_workbook_format,
-                themes.ApplyThemeInput,
+                workbook_format.modify_workbook_format,
+                workbook_format.ModifyWorkbookFormatInput,
                 {"background_color": "#000000"},
             )
         ],
-        themes.modify_workbook_format,
-        themes.ApplyThemeInput,
+        workbook_format.modify_workbook_format,
+        workbook_format.ModifyWorkbookFormatInput,
         {},
         None,
         id="theme_no_settings",
@@ -399,7 +399,7 @@ CASES = [
     pytest.param(
         [],
         formatting.modify_axis,
-        formatting.SetAxisInput,
+        formatting.ModifyAxisInput,
         {"worksheet_name": "Sheet 1"},
         None,
         id="axis_no_changes",
@@ -407,7 +407,7 @@ CASES = [
     pytest.param(
         [],
         formatting.modify_worksheet_format,
-        formatting.SetWorksheetFormatInput,
+        formatting.ModifyWorksheetFormatInput,
         {"worksheet_name": "Sheet 1"},
         None,
         id="format_no_changes",

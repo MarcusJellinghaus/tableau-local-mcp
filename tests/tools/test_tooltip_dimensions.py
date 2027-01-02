@@ -18,8 +18,11 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    add_mark_property,
+)
+from tableau_local_mcp.tools.tooltips import ModifyTooltipInput, modify_tooltip
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -72,7 +75,7 @@ def _add(
 ) -> str:
     return run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name=sheet,
         mark_property=mark_property,
@@ -484,7 +487,7 @@ def test_tooltip_text_set_first_is_repaired(
     path = write_twb(BASE_TWB)
     run_tool(
         modify_tooltip,
-        SetTooltipInput,
+        ModifyTooltipInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
         tooltip_lines=[{"segments": [{"text": "<Region>"}]}],

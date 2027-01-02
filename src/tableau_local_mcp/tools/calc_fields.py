@@ -8,7 +8,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.describe.datasources import _field_label
+from tableau_local_mcp.describe.data_sources import _field_label
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.formula_fields import (
     _Field,

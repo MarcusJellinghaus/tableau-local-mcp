@@ -24,7 +24,7 @@ from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workb
 from tableau_local_mcp.xml_helpers import _is_continuous, _ref_parts, _table_style_rule
 
 
-class SetColorPaletteInput(ToolInput):
+class ModifyColorPaletteInput(ToolInput):
     """Input for setting a worksheet's mark color or color palette."""
 
     file_path: WorkbookPath
@@ -67,7 +67,7 @@ _PALETTE_TYPES = ("regular", "ordered-sequential", "ordered-diverging")
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def modify_color_palette(params: SetColorPaletteInput) -> str:
+async def modify_color_palette(params: ModifyColorPaletteInput) -> str:
     """Set a worksheet's mark color or the palette of its colour field.
 
     A continuous field's palette goes into the sheet's mark style rule, custom colours

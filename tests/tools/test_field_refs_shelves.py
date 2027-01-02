@@ -16,7 +16,7 @@ from two_datasources import TWO_DATASOURCES_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.field_refs import _TABLE_CALC_PREFIXES
-from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
+from tableau_local_mcp.tools.formatting import ModifyAxisInput, modify_axis
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
     modify_shelves,
@@ -155,7 +155,7 @@ def test_reorder_refused_changes_nothing(
 
 
 def _modify_axis(path: Path, field: str, sheet: str = "Blend", **extra: Any) -> None:
-    params = SetAxisInput.model_validate(
+    params = ModifyAxisInput.model_validate(
         {
             "file_path": str(path),
             "worksheet_name": sheet,

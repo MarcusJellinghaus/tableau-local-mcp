@@ -49,7 +49,7 @@ REPLY_CASES_FORMAT = [
     ReplyCase(
         "modify_field_format-short",
         formatting.modify_field_format,
-        formatting.FormatFieldInput,
+        formatting.ModifyFieldFormatInput,
         {"field_name": "Amount", "format_string": "$#,##0"},
         expect=("Set format of 'Amount'.",),
         absent=("$#,##0", "Sales", "saved"),
@@ -57,7 +57,7 @@ REPLY_CASES_FORMAT = [
     ReplyCase(
         "modify_axis-field",
         formatting.modify_axis,
-        formatting.SetAxisInput,
+        formatting.ModifyAxisInput,
         {
             "worksheet_name": "Sheet 1",
             "field_name": "Amount",
@@ -70,14 +70,14 @@ REPLY_CASES_FORMAT = [
     ReplyCase(
         "modify_axis-all_axes",
         formatting.modify_axis,
-        formatting.SetAxisInput,
+        formatting.ModifyAxisInput,
         {"worksheet_name": "Sheet 1", "hide_gridlines": True},
         expect=("Set axes on 'Sheet 1'.",),
     ),
     ReplyCase(
         "modify_worksheet_format-short",
         formatting.modify_worksheet_format,
-        formatting.SetWorksheetFormatInput,
+        formatting.ModifyWorksheetFormatInput,
         {"worksheet_name": "Sheet 1", "font_name": "Arial", "font_color": "#333333"},
         expect=("Set format of 'Sheet 1'.",),
         absent=("Arial", "#333333"),
@@ -85,7 +85,7 @@ REPLY_CASES_FORMAT = [
     ReplyCase(
         "modify_worksheet_format-background",
         formatting.modify_worksheet_format,
-        formatting.SetWorksheetFormatInput,
+        formatting.ModifyWorksheetFormatInput,
         {"worksheet_name": "Sheet 1", "background_color": "#0B0D17"},
         xpath=(
             "//worksheet[@name='Sheet 1']/table/style"

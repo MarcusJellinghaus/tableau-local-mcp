@@ -12,14 +12,14 @@ from schema_cases.all_cases import CASES
 from schema_cases.schema_case import run_call, start_case
 
 from tableau_local_mcp import app, server, state  # noqa: F401
-from tableau_local_mcp.tools import hyper
+from tableau_local_mcp.tools import extracts
 from tableau_local_mcp.workbook_io import _check_path
 
 
 def test_every_tool_has_all_labels_and_read_only_matches(
     modifying_tools: dict[str, Any],
 ) -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     tools = asyncio.run(app.mcp.list_tools())
     for tool in tools:
         labels = tool.annotations

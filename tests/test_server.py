@@ -18,7 +18,7 @@ from tableauhyperapi import Connection, CreateMode
 
 from tableau_local_mcp import app, hyper_engine, models_common, server, state  # noqa: F401
 from tableau_local_mcp.tools import calc_fields, workbook
-from tableau_local_mcp.tools import hyper as hyper_tools
+from tableau_local_mcp.tools import extracts as extract_tools
 from tableau_local_mcp.workbook_io import _check_path
 
 EXPECTED_TOOL_COUNT = 69
@@ -93,8 +93,8 @@ def _save(path: Path) -> str:
 
 def _query(path: Path, sql: str, limit: int = 100) -> str:
     result: str = asyncio.run(
-        hyper_tools.query_extract(
-            hyper_tools.HyperQueryInput(file_path=str(path), sql=sql, limit=limit)
+        extract_tools.query_extract(
+            extract_tools.QueryExtractInput(file_path=str(path), sql=sql, limit=limit)
         )
     )
     return result
@@ -135,7 +135,7 @@ def test_all_tools_are_registered_with_description() -> None:
 
 
 def test_all_tools_are_registered_with_description_with_sql_queries() -> None:
-    hyper_tools.enable_query_tool()
+    extract_tools.enable_query_tool()
     tools = asyncio.run(app.mcp.list_tools())
     assert len(tools) == EXPECTED_TOOL_COUNT + 1
     assert QUERY_TOOL in [tool.name for tool in tools]
@@ -143,7 +143,7 @@ def test_all_tools_are_registered_with_description_with_sql_queries() -> None:
 
 
 def test_tool_names_have_no_prefix_and_equal_the_function_name() -> None:
-    hyper_tools.enable_query_tool()
+    extract_tools.enable_query_tool()
     tools = app.mcp._tool_manager.list_tools()
     assert not [tool.name for tool in tools if tool.name.startswith("tableau_")]
     assert not [tool.name for tool in tools if tool.name != tool.fn.__name__]
@@ -254,8 +254,8 @@ def test_query_extract(tmp_path: Path) -> None:
         connection.execute_command('INSERT INTO "public"."t" VALUES (41), (1)')
 
     result = asyncio.run(
-        hyper_tools.query_extract(
-            hyper_tools.HyperQueryInput(
+        extract_tools.query_extract(
+            extract_tools.QueryExtractInput(
                 file_path=str(path), sql='SELECT SUM("n") FROM "public"."t"'
             )
         )

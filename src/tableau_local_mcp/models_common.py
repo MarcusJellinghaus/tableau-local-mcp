@@ -68,14 +68,7 @@ class ToolInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class ReadWorkbookInput(ToolInput):
-    """Input for reading workbook structure."""
-
-    model_config = ConfigDict(str_strip_whitespace=True)
-    file_path: WorkbookPath
-
-
-class DatasourceInput(ToolInput):
+class DataSourceInput(ToolInput):
     """Input that requires selecting a datasource within a workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True)

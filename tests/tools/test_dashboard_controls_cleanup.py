@@ -20,14 +20,17 @@ from tableau_local_mcp.tools.dashboard_items import (
     add_dashboard_item,
     remove_dashboard_item,
 )
-from tableau_local_mcp.tools.dashboard_tree import (
+from tableau_local_mcp.tools.dashboard_layout import (
     ModifyDashboardLayoutInput,
     modify_dashboard_layout,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     add_worksheet_filter,
+)
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    add_mark_property,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -231,7 +234,7 @@ def test_another_sheets_legend_on_the_same_board_stays(
     path = write_twb(BASE_TWB)
     run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
         mark_property="color",

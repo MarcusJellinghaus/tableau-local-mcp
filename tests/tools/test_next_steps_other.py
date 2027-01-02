@@ -16,7 +16,7 @@ from tableau_local_mcp.tools.dashboard_items import (
     add_dashboard_item,
 )
 from tableau_local_mcp.tools.field_properties import (
-    SetFieldPropertiesInput,
+    ModifyFieldInput,
     modify_field,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
@@ -172,7 +172,7 @@ def test_not_a_bin(sheet_workbook: Callable[..., Path], run_tool: RunTool) -> No
     with _refused("'Amount' is not a bin. list_fields shows the bins."):
         run_tool(
             modify_field,
-            SetFieldPropertiesInput,
+            ModifyFieldInput,
             file_path=str(path),
             field_name="Amount",
             bin_size=10,

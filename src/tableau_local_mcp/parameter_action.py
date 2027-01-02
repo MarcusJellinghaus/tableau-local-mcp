@@ -152,7 +152,7 @@ def _parameter_source(
     """
     _, parameter = _parameter_column(root, parameter_name)
     ds, ds_name = _side_datasource(root, sources)
-    info = _resolve_sheet_field(root, field_name, ds, ds_param=False)
+    info = _resolve_sheet_field(root, field_name, ds, data_source_parameter=False)
     if info is None:
         raise ToolFailure(
             f"Field '{field_name}' not found in datasource '{ds_name}'."

@@ -84,7 +84,7 @@ def _measure_infos(
     """
     infos: list[dict[str, Any]] = []
     for field in fields:
-        info = _resolve_sheet_field(root, field, ds, ds_param=False)
+        info = _resolve_sheet_field(root, field, ds, data_source_parameter=False)
         if info is None:
             raise ToolFailure(
                 f"Field '{field}' not found in datasource. {_FIELD_NAMES_HINT}"
@@ -132,7 +132,7 @@ def _set_measures(
     ws: etree._Element,
     view: etree._Element | None,
     fields: list[str],
-    datasource_name: str | None,
+    data_source_name: str | None,
 ) -> list[str]:
     """Replace the measures of the sheet's Measure Names filter and their order.
 
@@ -145,7 +145,7 @@ def _set_measures(
         The notes for the reply: those of ``_add_dependencies``, then the measure note.
 
     Raises:
-        ToolFailure: If the sheet has no Measure Names filter, ``datasource_name``
+        ToolFailure: If the sheet has no Measure Names filter, ``data_source_name``
             names another datasource, or a field is unknown, a dimension or hidden.
     """
     suffix = f"].{_MEASURE_NAMES}"
@@ -169,10 +169,10 @@ def _set_measures(
         raise ToolFailure(
             f"Datasource '{ds_name}' of the Measure Names filter not found."
         )
-    if datasource_name and datasource_name not in (ds.get("name"), ds.get("caption")):
+    if data_source_name and data_source_name not in (ds.get("name"), ds.get("caption")):
         raise ToolFailure(
             f"measure_values uses datasource '{_ds_label(ds)}' of the Measure Names"
-            f" filter, not '{datasource_name}'."
+            f" filter, not '{data_source_name}'."
         )
     infos = _measure_infos(root, ds, fields)
     refs = [str(i["qualified_ref"]) for i in infos]
@@ -331,11 +331,11 @@ def _swap_shelves(table: etree._Element) -> None:
     shelves = [table.find("rows"), table.find("cols")]
     if all(shelf is None for shelf in shelves):
         return
-    rows_el, cols_el = (
+    rows_el, columns_el = (
         _insert_in_order(table, tag, _TABLE_ORDER) if shelf is None else shelf
         for tag, shelf in zip(("rows", "cols"), shelves, strict=True)
     )
-    rows_el.text, cols_el.text = cols_el.text, rows_el.text
+    rows_el.text, columns_el.text = columns_el.text, rows_el.text
 
 
 @mcp.tool(

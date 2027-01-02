@@ -160,10 +160,10 @@ def _parameter_hits(
     Returns:
         The matching parameters; [] when ``target`` is the Parameters datasource.
     """
-    params = _parameters_ds(root)
-    if params is None or target is params:
+    parameters = _parameters_ds(root)
+    if parameters is None or target is parameters:
         return []
-    return _match(_known_fields(params), ref)
+    return _match(_known_fields(parameters), ref)
 
 
 def _unknown_field_message(
@@ -179,13 +179,13 @@ def _unknown_field_message(
         The error text.
     """
     text = _unbracket(ref)
-    param_hits = _parameter_hits(root, target, ref)
+    parameter_hits = _parameter_hits(root, target, ref)
     fields = _known_fields(target)
     tables = [f for f in fields if f.elem.get("datatype") == "table"]
-    if param_hits:
+    if parameter_hits:
         message = (
             f"{ref} is a parameter: write "
-            f"[{_PARAMETERS}].{_escape_name(param_hits[0].caption)}."
+            f"[{_PARAMETERS}].{_escape_name(parameter_hits[0].caption)}."
         )
     else:
         message = f"Unknown field {ref} in datasource '{_ds_label(target)}'."

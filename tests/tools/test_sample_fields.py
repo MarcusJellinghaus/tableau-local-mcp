@@ -12,10 +12,10 @@ from tableau_local_mcp.tools import (
     actions,
     annotations,
     dashboards,
-    encodings,
     field_properties,
     filters_worksheet,
     formatting,
+    mark_properties,
     tooltips,
     workbook,
     worksheet_shelves,
@@ -203,8 +203,8 @@ def _add_mark_property(
     run_tool: Run, path: Path, enc: str, field: str, **more: Any
 ) -> str:
     reply = run_tool(
-        encodings.add_mark_property,
-        encodings.AddEncodingInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         mark_property=enc,
@@ -305,7 +305,7 @@ def test_modify_tooltip(sample: Callable[..., Path], run_tool: Run) -> None:
 
     run_tool(
         tooltips.modify_tooltip,
-        tooltips.SetTooltipInput,
+        tooltips.ModifyTooltipInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
@@ -332,7 +332,7 @@ def test_modify_axis_on_raw_measure(
 
     run_tool(
         formatting.modify_axis,
-        formatting.SetAxisInput,
+        formatting.ModifyAxisInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
@@ -368,7 +368,7 @@ def test_role_change_shows_in_references(
     path = sample()
     run_tool(
         field_properties.modify_field,
-        field_properties.SetFieldPropertiesInput,
+        field_properties.ModifyFieldInput,
         file_path=str(path),
         field_name="Amount",
         role="dimension",
@@ -384,7 +384,7 @@ def test_role_change_shows_in_references(
     )
     run_tool(
         tooltips.modify_tooltip,
-        tooltips.SetTooltipInput,
+        tooltips.ModifyTooltipInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
@@ -428,7 +428,7 @@ def test_list_fields_lists_each_field_once(
 
     run_tool(
         field_properties.modify_field,
-        field_properties.SetFieldPropertiesInput,
+        field_properties.ModifyFieldInput,
         file_path=str(path),
         field_name="Order Date",
         hidden=True,

@@ -46,13 +46,17 @@ def _mapping_pairs(
     pairs: list[tuple[str, str]] = []
     captions: list[str] = []
     for source_field, target_field in field_mappings.items():
-        source = _resolve_sheet_field(root, source_field, src_ds, ds_param=False)
+        source = _resolve_sheet_field(
+            root, source_field, src_ds, data_source_parameter=False
+        )
         if source is None:
             raise ToolFailure(
                 f"Field '{source_field}' not found in datasource '{src_name}'."
                 f" {_FIELD_NAMES_HINT}"
             )
-        target = _resolve_sheet_field(root, target_field, tgt_ds, ds_param=False)
+        target = _resolve_sheet_field(
+            root, target_field, tgt_ds, data_source_parameter=False
+        )
         if target is None:
             raise ToolFailure(
                 f"Field '{target_field}' not found in datasource '{tgt_name}'."
@@ -103,7 +107,7 @@ def _highlight_captions(
     captions: list[str] = []
     notes: list[str] = []
     for field in fields:
-        info = _resolve_sheet_field(root, field, ds, ds_param=False)
+        info = _resolve_sheet_field(root, field, ds, data_source_parameter=False)
         if info is None:
             raise ToolFailure(
                 f"Field '{field}' not found in datasource '{ds_name}'."

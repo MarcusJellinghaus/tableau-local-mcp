@@ -13,7 +13,7 @@ from conftest import MINIMAL_TWB
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import hyper_engine
-from tableau_local_mcp.tools import hyper, workbook
+from tableau_local_mcp.tools import extracts, workbook
 
 # Each level repeats the one below ten times: lxml refuses the document as a whole.
 _ENTITY_BOMB = (
@@ -101,8 +101,8 @@ def test_twbx_with_damaged_extract(
 
     with pytest.raises(ToolFailure) as info:
         asyncio.run(
-            hyper.describe_extract_table(
-                hyper.HyperTableInput(file_path="damaged.twbx")
+            extracts.describe_extract_table(
+                extracts.DescribeExtractTableInput(file_path="damaged.twbx")
             )
         )
 
@@ -129,7 +129,9 @@ def test_extract_folder_that_cant_be_created_hides_temp_path(
     monkeypatch.setattr(tempfile, "mkdtemp", _fail_mkdtemp)
     with pytest.raises(ToolFailure) as info:
         asyncio.run(
-            hyper.describe_extract_table(hyper.HyperTableInput(file_path="demo.twbx"))
+            extracts.describe_extract_table(
+                extracts.DescribeExtractTableInput(file_path="demo.twbx")
+            )
         )
 
     message = str(info.value)

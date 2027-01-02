@@ -12,7 +12,6 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.checks.report import CLEAN
-from tableau_local_mcp.models_common import ReadWorkbookInput
 from tableau_local_mcp.tools import workbook_check
 from tableau_local_mcp.tools.workbook_check import (
     NO_COMPARISON,
@@ -35,7 +34,9 @@ THUMBNAIL = "<thumbnail height='248' name='Sheet 1' width='288'>"
 
 
 def _check(run_tool: RunTool, path: Path | str) -> str:
-    return run_tool(check_workbook, ReadWorkbookInput, file_path=str(path))
+    return run_tool(
+        check_workbook, workbook_check.CheckWorkbookInput, file_path=str(path)
+    )
 
 
 def _column(caption: str, formula: str) -> str:

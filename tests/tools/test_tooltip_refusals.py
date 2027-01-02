@@ -14,12 +14,15 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.groups_bins import (
     AddBinInput,
     AddGroupInput,
     add_bin,
     add_group,
+)
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    add_mark_property,
 )
 from tableau_local_mcp.tools.sets import AddSetInput, add_set
 from tableau_local_mcp.workbook_io import _check_path
@@ -96,7 +99,7 @@ def _add(
 ) -> str:
     return run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name=sheet,
         mark_property=mark_property,

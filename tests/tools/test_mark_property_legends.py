@@ -19,14 +19,14 @@ from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     add_dashboard_item,
 )
-from tableau_local_mcp.tools.dashboard_tree import (
+from tableau_local_mcp.tools.dashboard_layout import (
     ModifyDashboardLayoutInput,
     modify_dashboard_layout,
 )
-from tableau_local_mcp.tools.encodings import (
-    AddEncodingInput,
-    RemoveEncodingInput,
-    SetLegendInput,
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    ModifyLegendInput,
+    RemoveMarkPropertyInput,
     add_mark_property,
     modify_legend,
     remove_mark_property,
@@ -90,7 +90,7 @@ def _encode(
 ) -> str:
     return run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name=sheet,
         mark_property=encoding,
@@ -101,7 +101,7 @@ def _encode(
 def _remove(run_tool: RunTool, path: Path, encoding: str = "color") -> str:
     return run_tool(
         remove_mark_property,
-        RemoveEncodingInput,
+        RemoveMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         mark_property=encoding,
@@ -111,7 +111,7 @@ def _remove(run_tool: RunTool, path: Path, encoding: str = "color") -> str:
 def _show_card(run_tool: RunTool, path: Path, legend_type: str = "color") -> None:
     run_tool(
         modify_legend,
-        SetLegendInput,
+        ModifyLegendInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         mark_property=legend_type,

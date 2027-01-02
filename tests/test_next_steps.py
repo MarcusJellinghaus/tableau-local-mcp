@@ -32,7 +32,7 @@ from tableau_local_mcp.tools.calc_fields import (
     remove_calculated_field,
 )
 from tableau_local_mcp.tools.color_palette import (
-    SetColorPaletteInput,
+    ModifyColorPaletteInput,
     modify_color_palette,
 )
 from tableau_local_mcp.tools.dashboard_item_modify import (
@@ -45,7 +45,7 @@ from tableau_local_mcp.tools.dashboard_items import (
     add_dashboard_item,
     remove_dashboard_item,
 )
-from tableau_local_mcp.tools.dashboard_tree import (
+from tableau_local_mcp.tools.dashboard_layout import (
     ModifyDashboardLayoutInput,
     modify_dashboard_layout,
 )
@@ -53,16 +53,8 @@ from tableau_local_mcp.tools.dashboards import (
     RemoveDashboardInput,
     remove_dashboard,
 )
-from tableau_local_mcp.tools.encodings import (
-    AddEncodingInput,
-    RemoveEncodingInput,
-    SetLegendInput,
-    add_mark_property,
-    modify_legend,
-    remove_mark_property,
-)
 from tableau_local_mcp.tools.field_dependencies import (
-    FieldDependenciesInput,
+    ListFieldDependenciesInput,
     list_field_dependencies,
 )
 from tableau_local_mcp.tools.field_organization import (
@@ -70,14 +62,22 @@ from tableau_local_mcp.tools.field_organization import (
     modify_hierarchy,
 )
 from tableau_local_mcp.tools.formatting import (
-    FormatFieldInput,
-    SetAxisInput,
-    SetWorksheetFormatInput,
+    ModifyAxisInput,
+    ModifyFieldFormatInput,
+    ModifyWorksheetFormatInput,
     modify_axis,
     modify_field_format,
     modify_worksheet_format,
 )
 from tableau_local_mcp.tools.groups_bins import ModifyGroupInput, modify_group
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    ModifyLegendInput,
+    RemoveMarkPropertyInput,
+    add_mark_property,
+    modify_legend,
+    remove_mark_property,
+)
 from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.sets import (
     AddSetInput,
@@ -91,7 +91,10 @@ from tableau_local_mcp.tools.sorts import (
     add_sort,
     remove_sort,
 )
-from tableau_local_mcp.tools.themes import ApplyThemeInput, modify_workbook_format
+from tableau_local_mcp.tools.workbook_format import (
+    ModifyWorkbookFormatInput,
+    modify_workbook_format,
+)
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
     create_combo_chart,
@@ -118,17 +121,19 @@ _BOARDS = "Dashboard 'Nope' not found. Available: Board, Dash, Story 1"
     [
         _on_sheet(
             add_mark_property,
-            AddEncodingInput,
+            AddMarkPropertyInput,
             mark_property="color",
             field_name="Region",
         ),
-        _on_sheet(remove_mark_property, RemoveEncodingInput, mark_property="color"),
-        _on_sheet(modify_legend, SetLegendInput, mark_property="color"),
-        _on_sheet(modify_color_palette, SetColorPaletteInput, mark_color="#123456"),
+        _on_sheet(remove_mark_property, RemoveMarkPropertyInput, mark_property="color"),
+        _on_sheet(modify_legend, ModifyLegendInput, mark_property="color"),
+        _on_sheet(modify_color_palette, ModifyColorPaletteInput, mark_color="#123456"),
         _on_sheet(add_sort, AddSortInput, field_name="Region"),
         _on_sheet(remove_sort, RemoveSortInput, remove_all=True),
-        _on_sheet(modify_axis, SetAxisInput, title="Sum"),
-        _on_sheet(modify_worksheet_format, SetWorksheetFormatInput, font_name="Arial"),
+        _on_sheet(modify_axis, ModifyAxisInput, title="Sum"),
+        _on_sheet(
+            modify_worksheet_format, ModifyWorksheetFormatInput, font_name="Arial"
+        ),
         _on_sheet(add_reference_line, AddReferenceLineInput, axis_field="Amount"),
         _on_sheet(remove_reference_line, RemoveReferenceLineInput, remove_all=True),
         _on_sheet(add_annotation, AddAnnotationInput, text="Note"),
@@ -168,14 +173,14 @@ def test_worksheet_not_found(
         ),
         pytest.param(
             modify_workbook_format,
-            ApplyThemeInput,
+            ModifyWorkbookFormatInput,
             {"dashboard_name": "Nope", "background_color": "#123456"},
             _BOARDS,
             id="theme-dashboard",
         ),
         pytest.param(
             modify_workbook_format,
-            ApplyThemeInput,
+            ModifyWorkbookFormatInput,
             {
                 "worksheet_names": ["Nope", "Sheet 1", "Gone"],
                 "background_color": "#123456",
@@ -263,7 +268,7 @@ _NO_FIELD = f"Field 'Nope' not found in datasource 'Sales'. {_FIELDS_HINT}"
     [
         pytest.param(
             modify_field_format,
-            FormatFieldInput,
+            ModifyFieldFormatInput,
             {"field_name": "Nope", "format_string": "0"},
             _NO_FIELD,
             id="not-found",
@@ -310,7 +315,7 @@ _NO_FIELD = f"Field 'Nope' not found in datasource 'Sales'. {_FIELDS_HINT}"
         ),
         pytest.param(
             list_field_dependencies,
-            FieldDependenciesInput,
+            ListFieldDependenciesInput,
             {"field_name": "Regoin"},
             "Unknown field 'Regoin'. Similar fields: Region. "
             "list_fields, list_parameters and list_sets show the names.",
@@ -318,7 +323,7 @@ _NO_FIELD = f"Field 'Nope' not found in datasource 'Sales'. {_FIELDS_HINT}"
         ),
         pytest.param(
             add_mark_property,
-            AddEncodingInput,
+            AddMarkPropertyInput,
             {
                 "worksheet_name": "Sheet 2",
                 "mark_property": "color",

@@ -64,7 +64,7 @@ def _describe(run_tool: Run, path: Path, field: str, text: str) -> None:
     _set(
         run_tool,
         field_properties.modify_field,
-        field_properties.SetFieldPropertiesInput,
+        field_properties.ModifyFieldInput,
         path,
         field_name=field,
         description=text,
@@ -75,7 +75,7 @@ def test_a_hidden_field_says_hidden(run_tool: Run, path: Path) -> None:
     _set(
         run_tool,
         field_properties.modify_field,
-        field_properties.SetFieldPropertiesInput,
+        field_properties.ModifyFieldInput,
         path,
         field_name="Region",
         hidden=True,
@@ -113,7 +113,7 @@ def test_the_folder_is_named(run_tool: Run, path: Path) -> None:
     _set(
         run_tool,
         field_organization.modify_folder,
-        field_organization.OrganizeFoldersInput,
+        field_organization.ModifyFolderInput,
         path,
         folder_name="Geography",
         field_names=["Region"],

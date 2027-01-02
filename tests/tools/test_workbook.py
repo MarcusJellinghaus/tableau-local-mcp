@@ -104,7 +104,7 @@ def test_list_fields_shows_the_format_written_by_modify_field_format(
     path = write_twb(_TWB)
     run_tool(
         formatting.modify_field_format,
-        formatting.FormatFieldInput,
+        formatting.ModifyFieldFormatInput,
         file_path=str(path),
         data_source_name="Sales",
         field_name="Amount",
@@ -243,7 +243,7 @@ def test_modify_connection_without_changes_is_a_failure(
         (wb.modify_connection, wb.ModifyConnectionInput, {"server": "s"}),
         (
             wb.modify_data_source,
-            wb.SetDatasourceCaptionInput,
+            wb.ModifyDataSourceInput,
             {"new_name": "X"},
         ),
     ],

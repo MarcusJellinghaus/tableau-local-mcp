@@ -84,7 +84,7 @@ def _reading_archive(given: str) -> Iterator[None]:
         raise failure from e
 
 
-def _check_path(filepath: str, types: tuple[str, ...] = _WORKBOOK_TYPES) -> str:
+def _check_path(file_path: str, types: tuple[str, ...] = _WORKBOOK_TYPES) -> str:
     """Resolve a path from the caller to its one cache key, inside the project folder, and check its file type.
 
     Relative paths count from the project folder. The type is the extension of the
@@ -109,26 +109,26 @@ def _check_path(filepath: str, types: tuple[str, ...] = _WORKBOOK_TYPES) -> str:
             "No project folder is set: start the server with --project-dir <folder>."
         )
     try:
-        resolved = str(normalize_path(os.path.expanduser(filepath), project_dir))
+        resolved = str(normalize_path(os.path.expanduser(file_path), project_dir))
     except (ValueError, OSError) as e:
         # normalize_path stays the only check; the reason is read from how it failed.
         # Its own message is left out: it repeats the path, and shows an expanded home
         # folder or the target of a link loop.
-        if ".." in Path(filepath).parts:
+        if ".." in Path(file_path).parts:
             reason = "'..' is not allowed"
-        elif isinstance(e, OSError) or "\0" in filepath:
+        elif isinstance(e, OSError) or "\0" in file_path:
             reason = "it can't be resolved"
         else:
             reason = "it lies outside, or a link leads outside"
         raise ToolFailure(
-            f"Path '{filepath}' refused: {reason}. "
+            f"Path '{file_path}' refused: {reason}. "
             f"Use a path relative to the project folder '{project_dir}'."
         ) from e
     # The resolved path: Windows drops trailing dots and spaces, so `a.twb.` is `a.twb`.
     suffix = Path(resolved).suffix.lower()
     if suffix == ".bak" and ".csv" not in types:
         raise ToolFailure(
-            f"'{filepath}' is a backup: copy it to a new name with its original "
+            f"'{file_path}' is a backup: copy it to a new name with its original "
             "extension (.twb or .twbx) first"
         )
     if suffix not in types:
@@ -139,7 +139,7 @@ def _check_path(filepath: str, types: tuple[str, ...] = _WORKBOOK_TYPES) -> str:
         else:
             noun = "a workbook"
         raise ToolFailure(
-            f"'{filepath}' is not {noun}: a {' or '.join(types)} file is needed"
+            f"'{file_path}' is not {noun}: a {' or '.join(types)} file is needed"
         )
     return resolved
 
@@ -160,7 +160,7 @@ def _twb_entry_name(archive: zipfile.ZipFile) -> str:
     raise zipfile.BadZipFile("it holds no .twb file")
 
 
-def _read_twb_bytes(filepath: str) -> bytes:
+def _read_twb_bytes(file_path: str) -> bytes:
     """Return the XML bytes of a .twb, or of the first .twb entry of a .twbx (any letter case of the extension).
 
     The entry is read in memory, so nothing is extracted to disk. A .twbx without a .twb
@@ -169,10 +169,10 @@ def _read_twb_bytes(filepath: str) -> bytes:
     Returns:
         The bytes of the workbook XML.
     """
-    if filepath.lower().endswith(".twbx"):
-        with zipfile.ZipFile(filepath) as z:
+    if file_path.lower().endswith(".twbx"):
+        with zipfile.ZipFile(file_path) as z:
             return z.read(_twb_entry_name(z))
-    with open(filepath, "rb") as f:
+    with open(file_path, "rb") as f:
         return f.read()
 
 
@@ -194,32 +194,32 @@ def _tree_hash(tree: etree._ElementTree) -> bytes:
     return hashlib.sha256(etree.tostring(tree)).digest()
 
 
-def _forget_workbook(filepath: str) -> None:
+def _forget_workbook(file_path: str) -> None:
     """Drop a workbook from the cache, together with its disk state."""
-    context.workbooks.pop(filepath, None)
-    context.disk_state.pop(filepath, None)
+    context.workbooks.pop(file_path, None)
+    context.disk_state.pop(file_path, None)
 
 
-def _discard_edits(filepath: str) -> bool:
+def _discard_edits(file_path: str) -> bool:
     """Drop the cached tree of a workbook and tell whether it held unsaved edits.
 
     The file is never read or checked, so a changed or removed file is discarded too.
 
     Args:
-        filepath: The cache key, from `_check_path`.
+        file_path: The cache key, from `_check_path`.
 
     Returns:
         True when the cached tree differs from the one read from disk.
     """
-    cached = context.workbooks.get(filepath)
+    cached = context.workbooks.get(file_path)
     edited = (
-        cached is not None and _tree_hash(cached) != context.disk_state[filepath][1]
+        cached is not None and _tree_hash(cached) != context.disk_state[file_path][1]
     )
-    _forget_workbook(filepath)
+    _forget_workbook(file_path)
     return edited
 
 
-def _parse_workbook(filepath: str) -> etree._ElementTree:
+def _parse_workbook(file_path: str) -> etree._ElementTree:
     """Parse a TWB file, using cache if available.
 
     The cached tree is reused while the file's stamp (mtime and size) is unchanged, or
@@ -233,35 +233,35 @@ def _parse_workbook(filepath: str) -> etree._ElementTree:
         ToolFailure: If the path is refused, the file does not exist, or it can't be read
             or parsed; the message names the path as the caller gave it.
     """
-    given = filepath
-    filepath = _check_path(filepath)
-    stamp = _file_stamp(filepath)
-    if filepath in context.workbooks:
-        cached = context.workbooks[filepath]
-        stored_stamp, stored_hash = context.disk_state[filepath]
+    given = file_path
+    file_path = _check_path(file_path)
+    stamp = _file_stamp(file_path)
+    if file_path in context.workbooks:
+        cached = context.workbooks[file_path]
+        stored_stamp, stored_hash = context.disk_state[file_path]
         if stamp == stored_stamp or _tree_hash(cached) != stored_hash:
             return cached
         if stamp is None:
-            _forget_workbook(filepath)
+            _forget_workbook(file_path)
     if stamp is None:
         raise ToolFailure(f"File not found: {given}")
 
     try:
-        tree = etree.parse(io.BytesIO(_read_twb_bytes(filepath)), xml_parser())
+        tree = etree.parse(io.BytesIO(_read_twb_bytes(file_path)), xml_parser())
     except _UNREADABLE as e:
         failure = _unreadable(given, e)
         raise failure from e
-    context.workbooks[filepath] = tree
-    context.disk_state[filepath] = (stamp, _tree_hash(tree))
+    context.workbooks[file_path] = tree
+    context.disk_state[file_path] = (stamp, _tree_hash(tree))
     return tree
 
 
-def _store_workbook(filepath: str, tree: etree._ElementTree) -> None:
-    """Store a modifying tool's edited copy as the cached workbook, under the cache key of `filepath`."""
-    context.workbooks[_check_path(filepath)] = tree
+def _store_workbook(file_path: str, tree: etree._ElementTree) -> None:
+    """Store a modifying tool's edited copy as the cached workbook, under the cache key of `file_path`."""
+    context.workbooks[_check_path(file_path)] = tree
 
 
-def _parse_workbook_for_edit(filepath: str) -> etree._ElementTree:
+def _parse_workbook_for_edit(file_path: str) -> etree._ElementTree:
     """Return a deep copy of the cached workbook, for a tool that changes it.
 
     The caller stores the copy with `_store_workbook(path, tree)` only on success, so a call
@@ -270,26 +270,26 @@ def _parse_workbook_for_edit(filepath: str) -> etree._ElementTree:
     Returns:
         An independent copy of the parsed workbook tree.
     """
-    return copy.deepcopy(_parse_workbook(filepath))
+    return copy.deepcopy(_parse_workbook(file_path))
 
 
-def _check_unchanged(filepath: str) -> None:
+def _check_unchanged(file_path: str) -> None:
     """Refuse when the file's stamp differs from the one stored at parse time; forgets the cached edits first.
 
     Raises:
         ToolFailure: If the file changed on disk or was removed since it was read.
     """
-    if _file_stamp(filepath) != context.disk_state[filepath][0]:
-        _forget_workbook(filepath)
+    if _file_stamp(file_path) != context.disk_state[file_path][0]:
+        _forget_workbook(file_path)
         raise ToolFailure(
-            f"'{filepath}' changed on disk since it was read, or was removed. "
+            f"'{file_path}' changed on disk since it was read, or was removed. "
             "Nothing was written and the in-memory edits were discarded. "
             "Read the workbook again and redo the changes."
         )
 
 
-def _write_twbx(filepath: str, given: str, twb_data: bytes, out: BinaryIO) -> None:
-    """Write the .twbx archive into `out`: all entries of `filepath` in order, with their metadata and the archive comment; only the .twb that was read gets `twb_data`.
+def _write_twbx(file_path: str, given: str, twb_data: bytes, out: BinaryIO) -> None:
+    """Write the .twbx archive into `out`: all entries of `file_path` in order, with their metadata and the archive comment; only the .twb that was read gets `twb_data`.
 
     Each entry is written from a copy of its source `ZipInfo`, so it keeps its timestamp,
     compression, attributes, extra field and comment: the same content gives the same bytes.
@@ -297,7 +297,7 @@ def _write_twbx(filepath: str, given: str, twb_data: bytes, out: BinaryIO) -> No
     it; only its reads are converted, not the writes into `out`.
     """
     with _reading_archive(given):
-        zin = zipfile.ZipFile(filepath, "r")
+        zin = zipfile.ZipFile(file_path, "r")
     with zin, zipfile.ZipFile(out, "w") as zout:
         zout.comment = zin.comment
         with _reading_archive(given):
@@ -312,8 +312,8 @@ def _write_twbx(filepath: str, given: str, twb_data: bytes, out: BinaryIO) -> No
             zout.writestr(copy.copy(item), data)
 
 
-def _make_backup(filepath: str) -> str:
-    """Copy `filepath` to a `.bak` next to it that never overwrites an existing file; a partial copy is deleted.
+def _make_backup(file_path: str) -> str:
+    """Copy `file_path` to a `.bak` next to it that never overwrites an existing file; a partial copy is deleted.
 
     Returns:
         The backup path.
@@ -322,13 +322,13 @@ def _make_backup(filepath: str) -> str:
         OSError: If the copy fails; re-raised after the partial copy is deleted.
     """
     stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
-    backup = f"{filepath}.{stamp}.bak"
+    backup = f"{file_path}.{stamp}.bak"
     n = 1
     while os.path.exists(backup):
-        backup = f"{filepath}.{stamp}_{n}.bak"
+        backup = f"{file_path}.{stamp}_{n}.bak"
         n += 1
     try:
-        shutil.copy2(filepath, backup)
+        shutil.copy2(file_path, backup)
     except OSError:
         with contextlib.suppress(OSError):
             os.remove(backup)
@@ -337,21 +337,21 @@ def _make_backup(filepath: str) -> str:
 
 
 def _write_temp(
-    filepath: str,
+    file_path: str,
     given: str,
     tree: etree._ElementTree,
     content_check_message: str | None = None,
 ) -> str:
-    """Build the new file for `tree` as a temp file next to `filepath`; return its path.
+    """Build the new file for `tree` as a temp file next to `file_path`; return its path.
 
     The source is read for its line ending and, for a .twbx, its other entries. The
     content check runs before the temp file exists. The temp file gets the mode of
-    `filepath`. Deletes the temp file itself if building it fails.
+    `file_path`. Deletes the temp file itself if building it fails.
 
     A failed read of the source or write of the temp file raises OSError.
 
     Returns:
-        The path of the temp file, in the folder of `filepath`.
+        The path of the temp file, in the folder of `file_path`.
 
     Raises:
         ToolFailure: If the source archive can't be read, naming it as `given`; or if
@@ -359,7 +359,7 @@ def _write_temp(
             message when it is None.
     """
     with _reading_archive(given):
-        source = _read_twb_bytes(filepath)
+        source = _read_twb_bytes(file_path)
     try:
         data = workbook_bytes(tree, source)
     except ToolFailure as e:
@@ -369,8 +369,8 @@ def _write_temp(
 
     # In the workbook's folder: os.replace doesn't work across drives or file systems.
     fd, tmp = tempfile.mkstemp(
-        dir=os.path.dirname(filepath),
-        prefix=f"~{os.path.basename(filepath)}.",
+        dir=os.path.dirname(file_path),
+        prefix=f"~{os.path.basename(file_path)}.",
         suffix=".tmp",
     )
     try:
@@ -378,13 +378,13 @@ def _write_temp(
         # The with block closes the file before the replace and before the clean-up,
         # since Windows refuses both on an open file (WinError 32).
         with os.fdopen(fd, "wb") as f:
-            if filepath.lower().endswith(".twbx"):
-                _write_twbx(filepath, given, data, f)
+            if file_path.lower().endswith(".twbx"):
+                _write_twbx(file_path, given, data, f)
             else:
                 f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        shutil.copymode(filepath, tmp)
+        shutil.copymode(file_path, tmp)
     except BaseException:
         # Suppressed, so that the original error reaches the caller.
         with contextlib.suppress(OSError):
@@ -434,24 +434,24 @@ def strip_fingerprints(path: str | Path) -> int:
         ToolFailure: If the content check fails, or the file changed on disk between
             the read and the replace; the file is left as it is.
     """
-    filepath = str(path)
+    file_path = str(path)
     # Before the parse, so any change after it shows as a different stamp.
-    stamp = _file_stamp(filepath)
-    tree = _parse_file(filepath)
+    stamp = _file_stamp(file_path)
+    tree = _parse_file(file_path)
     removed = remove_fingerprints(tree.getroot())
     if not removed:
         return 0
     # Checked before the temp file exists: Windows can't delete a read-only temp file
     # (copymode makes it read-only), and on POSIX os.replace would replace a read-only file.
-    if not os.access(filepath, os.W_OK):
+    if not os.access(file_path, os.W_OK):
         raise PermissionError(errno.EACCES, "the file is read-only")
-    tmp = _write_temp(filepath, filepath, tree, _STRIP_CONTENT_CHECK_MESSAGE)
+    tmp = _write_temp(file_path, file_path, tree, _STRIP_CONTENT_CHECK_MESSAGE)
     try:
-        if _file_stamp(filepath) != stamp:
+        if _file_stamp(file_path) != stamp:
             raise ToolFailure(
                 "the file changed on disk while it was stripped; nothing was written"
             )
-        os.replace(tmp, filepath)
+        os.replace(tmp, file_path)
     finally:
         # After a successful replace the temp file is already gone.
         with contextlib.suppress(OSError):
@@ -460,9 +460,9 @@ def strip_fingerprints(path: str | Path) -> int:
 
 
 def _save_workbook_to_disk(
-    filepath: str, create_backup: bool, given: str
+    file_path: str, create_backup: bool, given: str
 ) -> tuple[bool, str | None, int]:
-    """Write the cached workbook for `filepath` (a key from `_check_path`) atomically to that file.
+    """Write the cached workbook for `file_path` (a key from `_check_path`) atomically to that file.
 
     `given` is the path as the caller gave it; a source archive that can no longer be
     read is reported under that name.
@@ -486,22 +486,22 @@ def _save_workbook_to_disk(
             check, the .twbx can no longer be read, or reading, writing, the backup or the
             replace failed; the message is the user-facing text.
     """
-    tree = context.workbooks.get(filepath)
+    tree = context.workbooks.get(file_path)
     if tree is None:
         raise ToolFailure(
             "No modifications found in memory for this workbook. "
             "Use a read or modify tool first, then call save."
         )
-    _check_unchanged(filepath)
+    _check_unchanged(file_path)
     # After the disk check, so a file changed on disk is reported even without edits;
     # before the read-only check, so saving an unedited read-only file is no error.
-    if _tree_hash(tree) == context.disk_state[filepath][1]:
+    if _tree_hash(tree) == context.disk_state[file_path][1]:
         return False, None, 0
     # Checked before the temp file exists: Windows can't delete a read-only temp file
     # (copymode makes it read-only), and on POSIX os.replace would replace a read-only file.
-    if not os.access(filepath, os.W_OK):
+    if not os.access(file_path, os.W_OK):
         raise ToolFailure(
-            f"'{filepath}' is read-only. Nothing was written and the edits are still "
+            f"'{file_path}' is read-only. Nothing was written and the edits are still "
             "in memory; make the file writable and save again."
         )
     stripped = copy.deepcopy(tree)
@@ -511,11 +511,11 @@ def _save_workbook_to_disk(
     try:
         # Read after the disk check, so the line ending comes from the file the stamp
         # describes. A content check failure raises before any temp file exists.
-        tmp = _write_temp(filepath, given, stripped)
-        _check_unchanged(filepath)
+        tmp = _write_temp(file_path, given, stripped)
+        _check_unchanged(file_path)
         if create_backup:
-            backup = _make_backup(filepath)
-        os.replace(tmp, filepath)
+            backup = _make_backup(file_path)
+        os.replace(tmp, file_path)
     except OSError as e:
         # Once the backup exists only the replace is left to fail: the workbook is
         # unchanged, so the backup is not needed.
@@ -523,7 +523,7 @@ def _save_workbook_to_disk(
             with contextlib.suppress(OSError):
                 os.remove(backup)
         raise ToolFailure(
-            f"Could not write '{filepath}': {e.strerror or e}. The workbook is unchanged "
+            f"Could not write '{file_path}': {e.strerror or e}. The workbook is unchanged "
             "and the edits are still in memory; close any program that has it open and "
             "save again."
         ) from e
@@ -534,5 +534,5 @@ def _save_workbook_to_disk(
             with contextlib.suppress(OSError):
                 os.remove(tmp)
 
-    _forget_workbook(filepath)
+    _forget_workbook(file_path)
     return True, backup, removed

@@ -18,8 +18,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     add_dashboard_item,
 )
-from tableau_local_mcp.tools.filters_datasource import (
-    RemoveDatasourceFilterInput,
+from tableau_local_mcp.tools.filters_data_source import (
+    RemoveDataSourceFilterInput,
     remove_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
@@ -113,7 +113,7 @@ def _remove_sort(path: Path, field: str) -> None:
 
 
 def _remove_ds_filter(path: Path, field: str) -> None:
-    params = RemoveDatasourceFilterInput.model_validate(
+    params = RemoveDataSourceFilterInput.model_validate(
         {"file_path": str(path), "data_source_name": "Sales", "field_name": field}
     )
     asyncio.run(remove_data_source_filter(params))

@@ -21,7 +21,7 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import app, server  # noqa: F401
 from tableau_local_mcp.app import _CHANGE_HINT, _READ_HINT, TableauFastMCP
-from tableau_local_mcp.tools import calc_fields, hyper
+from tableau_local_mcp.tools import calc_fields, extracts
 
 WRAPPER_LOGGER = "mcp_coder_utils.tool_wrapper"
 ARGUMENT = "argument-marker"
@@ -120,7 +120,7 @@ def test_argument_validation_error_is_not_logged(
 
 
 def test_tool_list_unchanged_by_wrapper() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     registered = app.mcp._tool_manager.list_tools()
     assert all(hasattr(tool.fn, "__wrapped__") for tool in registered)
 
@@ -209,7 +209,7 @@ def test_changing_tool_reply_is_cut_with_change_hint(
 
 
 def test_query_extract_reply_is_cut_by_lines(credit_limit_hyper: Path) -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     result = _call(
         app.mcp,
         "query_extract",

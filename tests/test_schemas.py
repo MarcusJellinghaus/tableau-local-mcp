@@ -8,7 +8,7 @@ import pytest
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import field_organization as fo
-from tableau_local_mcp.tools import filters_datasource as fd
+from tableau_local_mcp.tools import filters_data_source as fd
 from tableau_local_mcp.tools import filters_worksheet as fw
 from tableau_local_mcp.tools import sorts
 from tableau_local_mcp.workbook_io import _check_path
@@ -73,7 +73,7 @@ def test_folder_move_is_valid(
     for folder, fields in (("F", ["Region", "Amount"]), ("G", ["Region"])):
         run_tool(
             fo.modify_folder,
-            fo.OrganizeFoldersInput,
+            fo.ModifyFolderInput,
             file_path=str(workbook_with_sheet),
             folder_name=folder,
             field_names=fields,
@@ -128,7 +128,7 @@ def test_datasource_filter_is_valid(
     field = "Region" if "include_values" in criteria else "Amount"
     run_tool(
         fd.add_data_source_filter,
-        fd.AddDatasourceFilterInput,
+        fd.AddDataSourceFilterInput,
         file_path=str(workbook_with_sheet),
         field_name=field,
         **criteria,

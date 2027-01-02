@@ -4,10 +4,13 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     add_worksheet_filter,
+)
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    add_mark_property,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
@@ -139,7 +142,7 @@ def build_compact_workbook(
         )
         reply = asyncio.run(create_worksheet(params))
         assert "Created worksheet" in reply, reply
-        colour = AddEncodingInput.model_validate(
+        colour = AddMarkPropertyInput.model_validate(
             {
                 "file_path": str(path),
                 "worksheet_name": f"Sheet {i}",

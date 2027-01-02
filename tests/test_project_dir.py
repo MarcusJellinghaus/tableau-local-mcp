@@ -23,7 +23,7 @@ from pydantic import BaseModel
 import tableau_local_mcp.tools
 from tableau_local_mcp import app, server, state  # noqa: F401
 from tableau_local_mcp.hyper_engine import _resolve_hyper_path
-from tableau_local_mcp.tools import calc_fields, hyper, workbook
+from tableau_local_mcp.tools import calc_fields, extracts, workbook
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 Tool = Callable[[Any], Coroutine[Any, Any, str]]
@@ -92,7 +92,9 @@ def _save(path: str) -> str:
 
 def _query(path: str) -> str:
     reply: str = asyncio.run(
-        hyper.query_extract(hyper.HyperQueryInput(file_path=path, sql="SELECT 1"))
+        extracts.query_extract(
+            extracts.QueryExtractInput(file_path=path, sql="SELECT 1")
+        )
     )
     return reply
 
@@ -179,7 +181,7 @@ def test_no_project_folder(twb_path: Path) -> None:
 
 def _file_path_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:
     """(module name, tool name, tool, params model) of every tool whose input has `file_path`."""
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     registered = {tool.name for tool in asyncio.run(app.mcp.list_tools())}
     found = []
     for info in pkgutil.iter_modules(tableau_local_mcp.tools.__path__):
@@ -208,7 +210,7 @@ def test_all_tools_with_a_file_path_refuse_outside_paths(
     project_dir = re.escape(str(state.context.project_dir))
 
     for module_name, name, fn, model in tools:
-        outside = session_credit_hyper if module_name == "hyper" else outside_twb
+        outside = session_credit_hyper if module_name == "extracts" else outside_twb
         params = model.model_construct(
             file_path=str(outside), **EXTRA_ARGS.get(name, {})
         )
@@ -246,7 +248,7 @@ def test_all_tools_with_a_file_path_check_the_file_type(
     }[case]
 
     for module_name, name, fn, model in _file_path_tools():
-        if module_name == "hyper":
+        if module_name == "extracts":
             noun, types = "an extract", ".hyper or .twbx"
         elif name == "create_workbook":
             noun, types = "a workbook", ".twbx"

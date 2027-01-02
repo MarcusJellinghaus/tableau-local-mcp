@@ -10,10 +10,10 @@ from schema_cases.schema_case import BASE_TWB, COPIES_TWB
 
 from tableau_local_mcp.tools import (
     actions,
-    encodings,
     field_dependencies,
     filters_worksheet,
     groups_bins,
+    mark_properties,
     sorts,
 )
 
@@ -24,7 +24,7 @@ _X = "federated.x"
 def _run(run_tool: Callable[..., str], path: Path, field: str, **extra: str) -> str:
     return run_tool(
         field_dependencies.list_field_dependencies,
-        field_dependencies.FieldDependenciesInput,
+        field_dependencies.ListFieldDependenciesInput,
         file_path=str(path),
         field_name=field,
         **extra,
@@ -175,8 +175,8 @@ _AMOUNT_USES = [
         id="range_filter",
     ),
     pytest.param(
-        encodings.add_mark_property,
-        encodings.AddEncodingInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         {
             "worksheet_name": "Sheet 1",
             "mark_property": "color",

@@ -461,8 +461,8 @@ class _Scanner:
                 continue
             if relation.get("type") == "text" and relation.text:
                 chains = _chains(relation.text, formula=False)
-                params = [c for c in chains if c.startswith(f"[{_PARAMETERS}].")]
-                self._add(params, ctx, use)
+                parameters = [c for c in chains if c.startswith(f"[{_PARAMETERS}].")]
+                self._add(parameters, ctx, use)
 
     @staticmethod
     def _attr_place(elem: etree._Element, ctx: _Ctx, attr: str) -> tuple[str, str]:

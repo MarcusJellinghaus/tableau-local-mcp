@@ -12,10 +12,10 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import (
-    AddEncodingInput,
-    RemoveEncodingInput,
-    SetLegendInput,
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    ModifyLegendInput,
+    RemoveMarkPropertyInput,
     add_mark_property,
     modify_legend,
     remove_mark_property,
@@ -51,7 +51,7 @@ def test_add_mark_property_writes_reference_and_instance(
     path = write_twb(BASE_TWB)
     reply = run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
         mark_property="size",
@@ -87,7 +87,7 @@ def _mark_formats(path: Path) -> list[tuple[str | None, str | None]]:
 def _add_amount(path: Path, run_tool: RunTool, mark_property: str) -> str:
     return run_tool(
         add_mark_property,
-        AddEncodingInput,
+        AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
         mark_property=mark_property,
@@ -161,7 +161,7 @@ def test_label_joins_existing_pane_style(
 def _remove(path: Path, run_tool: RunTool, mark_property: str) -> str:
     return run_tool(
         remove_mark_property,
-        RemoveEncodingInput,
+        RemoveMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
         mark_property=mark_property,
@@ -210,7 +210,7 @@ def test_unknown_aggregation_is_an_error(
     with pytest.raises(ToolFailure, match="^Unknown aggregation 'mode'"):
         run_tool(
             add_mark_property,
-            AddEncodingInput,
+            AddMarkPropertyInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
             mark_property="size",
@@ -228,7 +228,7 @@ def test_field_already_on_a_repeatable_shelf_is_a_normal_reply(
     replies = [
         run_tool(
             add_mark_property,
-            AddEncodingInput,
+            AddMarkPropertyInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
             mark_property="detail",
@@ -272,7 +272,7 @@ def test_add_mark_property_unknown_input_is_an_error(
         **args,
     }
     with pytest.raises(ToolFailure, match=message):
-        run_tool(add_mark_property, AddEncodingInput, file_path=str(path), **call)
+        run_tool(add_mark_property, AddMarkPropertyInput, file_path=str(path), **call)
 
 
 def test_angle_writes_one_wedge_size(
@@ -315,7 +315,7 @@ def test_angle_without_an_aggregated_measure_is_refused(
     ):
         run_tool(
             add_mark_property,
-            AddEncodingInput,
+            AddMarkPropertyInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
             mark_property="angle",
@@ -348,7 +348,7 @@ def test_remove_missing_encoding_is_an_error(
     ):
         run_tool(
             remove_mark_property,
-            RemoveEncodingInput,
+            RemoveMarkPropertyInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
             mark_property="shape",
@@ -365,7 +365,7 @@ def test_remove_mark_property_from_unknown_worksheet_is_an_error(
     ):
         run_tool(
             remove_mark_property,
-            RemoveEncodingInput,
+            RemoveMarkPropertyInput,
             file_path=str(path),
             worksheet_name="Nope",
             mark_property="color",
@@ -392,7 +392,7 @@ def test_legend_without_encoding_is_an_error(
     ):
         run_tool(
             modify_legend,
-            SetLegendInput,
+            ModifyLegendInput,
             file_path=str(path),
             worksheet_name="Sheet 1",
             mark_property="size",
@@ -407,7 +407,7 @@ def test_showing_twice_adds_one_card(
     replies = [
         run_tool(
             modify_legend,
-            SetLegendInput,
+            ModifyLegendInput,
             file_path=str(path),
             worksheet_name="Sheet 1",
             mark_property="color",
@@ -425,7 +425,7 @@ def test_hiding_a_hidden_legend_is_a_normal_reply(
     path = write_twb(BASE_TWB)
     reply = run_tool(
         modify_legend,
-        SetLegendInput,
+        ModifyLegendInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         mark_property="color",
@@ -456,7 +456,7 @@ def test_raw_connection_column_gets_one_clean_dependency(
     for mark_property in ("detail", "color"):
         run_tool(
             add_mark_property,
-            AddEncodingInput,
+            AddMarkPropertyInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
             mark_property=mark_property,

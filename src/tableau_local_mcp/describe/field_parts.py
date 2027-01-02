@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from lxml import etree
 
 from tableau_local_mcp.dashboard_layout_xml import _runs_text
-from tableau_local_mcp.describe.datasources import FieldInfo, _read_fields
+from tableau_local_mcp.describe.data_sources import FieldInfo, _read_fields
 from tableau_local_mcp.describe.markdown_sheets import _readable_text
 from tableau_local_mcp.describe.sheets import _compute_using
 from tableau_local_mcp.field_columns import _datasource_fields

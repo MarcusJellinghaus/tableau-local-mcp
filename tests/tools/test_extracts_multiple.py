@@ -13,11 +13,11 @@ import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import hyper_engine
-from tableau_local_mcp.tools import hyper as hyper_tools
-from tableau_local_mcp.tools.hyper import (
-    HyperFileInput,
-    HyperQueryInput,
-    HyperTableInput,
+from tableau_local_mcp.tools import extracts as extract_tools
+from tableau_local_mcp.tools.extracts import (
+    DescribeExtractTableInput,
+    ListExtractTablesInput,
+    QueryExtractInput,
     describe_extract_table,
     list_extract_tables,
     query_extract,
@@ -53,7 +53,7 @@ QUERY_REPLY = "n\n50\n1 rows"
 
 
 def _list(run_tool: Callable[..., str], path: Path) -> str:
-    return run_tool(list_extract_tables, HyperFileInput, file_path=str(path))
+    return run_tool(list_extract_tables, ListExtractTablesInput, file_path=str(path))
 
 
 @pytest.mark.parametrize("fixture", ["rich_twbx_path", "credit_limit_hyper"])
@@ -187,7 +187,7 @@ def test_list_survives_workbook_change_mid_listing(
         os.utime(two_tables_twbx, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
         return unpacked
 
-    monkeypatch.setattr(hyper_tools, "_unpack", _unpack_then_touch)
+    monkeypatch.setattr(extract_tools, "_unpack", _unpack_then_touch)
 
     reply = _list(run_tool, two_tables_twbx)
 
@@ -198,13 +198,13 @@ def test_list_survives_workbook_change_mid_listing(
 
 def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
     return run_tool(
-        describe_extract_table, HyperTableInput, file_path=str(path), **fields
+        describe_extract_table, DescribeExtractTableInput, file_path=str(path), **fields
     )
 
 
 def _query(run_tool: Callable[..., str], path: Path, sql: str, **fields: str) -> str:
     return run_tool(
-        query_extract, HyperQueryInput, file_path=str(path), sql=sql, **fields
+        query_extract, QueryExtractInput, file_path=str(path), sql=sql, **fields
     )
 
 

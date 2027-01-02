@@ -9,7 +9,7 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
+from tableau_local_mcp.tools.formatting import ModifyAxisInput, modify_axis
 from tableau_local_mcp.workbook_io import _check_path
 
 AMOUNT = "[federated.sales].[sum:Amount:qk]"
@@ -22,7 +22,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 
 def _modify_axis(path: Path, **kwargs: Any) -> str:
-    params = SetAxisInput.model_validate(
+    params = ModifyAxisInput.model_validate(
         {"file_path": str(path), "worksheet_name": "Sheet 1", **kwargs}
     )
     reply: str = asyncio.run(modify_axis(params))

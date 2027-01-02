@@ -90,13 +90,13 @@
     "add_data_source_filter": {
       "description": "Add a pre-filter at the datasource level.\n\nDatasource filters apply to ALL worksheets using this datasource. Supports\ncategorical include/exclude and range filters. Criteria of different kinds\n(include, exclude, range) are an error.",
       "parameters": {
-        "AddDatasourceFilterInput.data_source_name": "Datasource name (auto-selected if only one)",
-        "AddDatasourceFilterInput.exclude_values": "Values to exclude (for categorical filters)",
-        "AddDatasourceFilterInput.field_name": "The field to filter on (e.g., 'Region', 'Order Date')",
-        "AddDatasourceFilterInput.file_path": "Workbook path, relative to the project folder",
-        "AddDatasourceFilterInput.include_values": "Values to include (for categorical filters)",
-        "AddDatasourceFilterInput.max_value": "Maximum value (for range/date filters)",
-        "AddDatasourceFilterInput.min_value": "Minimum value (for range/date filters)"
+        "AddDataSourceFilterInput.data_source_name": "Datasource name (auto-selected if only one)",
+        "AddDataSourceFilterInput.exclude_values": "Values to exclude (for categorical filters)",
+        "AddDataSourceFilterInput.field_name": "The field to filter on (e.g., 'Region', 'Order Date')",
+        "AddDataSourceFilterInput.file_path": "Workbook path, relative to the project folder",
+        "AddDataSourceFilterInput.include_values": "Values to include (for categorical filters)",
+        "AddDataSourceFilterInput.max_value": "Maximum value (for range/date filters)",
+        "AddDataSourceFilterInput.min_value": "Minimum value (for range/date filters)"
       }
     },
     "add_group": {
@@ -112,12 +112,12 @@
     "add_mark_property": {
       "description": "Put a field on a marks-card shelf of a worksheet: Color, Size, Angle (a pie's slices; needs a measure), Label, Detail, Tooltip, Shape. Detail and Tooltip hold several fields; the others one, which a new field replaces.",
       "parameters": {
-        "AddEncodingInput.aggregation": "Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted. On Tooltip a dimension takes min or max, else ATTR; a measure can't take 'none'.",
-        "AddEncodingInput.data_source_name": "Datasource name (auto-detects from worksheet)",
-        "AddEncodingInput.field_name": "Field to place on the mark property (e.g., 'Profit', 'Category')",
-        "AddEncodingInput.file_path": "Workbook path, relative to the project folder",
-        "AddEncodingInput.mark_property": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
-        "AddEncodingInput.worksheet_name": "Name of the worksheet"
+        "AddMarkPropertyInput.aggregation": "Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted. On Tooltip a dimension takes min or max, else ATTR; a measure can't take 'none'.",
+        "AddMarkPropertyInput.data_source_name": "Datasource name (auto-detects from worksheet)",
+        "AddMarkPropertyInput.field_name": "Field to place on the mark property (e.g., 'Profit', 'Category')",
+        "AddMarkPropertyInput.file_path": "Workbook path, relative to the project folder",
+        "AddMarkPropertyInput.mark_property": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
+        "AddMarkPropertyInput.worksheet_name": "Name of the worksheet"
       }
     },
     "add_parameter": {
@@ -219,7 +219,7 @@
     "check_workbook": {
       "description": "Check a workbook for damage: schema, names, windows, dashboard items, unknown fields, missing data files. Checks the unsaved edits if there are any, else the file, and lists problems the edits caused apart from those already in the file.",
       "parameters": {
-        "ReadWorkbookInput.file_path": "Workbook path, relative to the project folder"
+        "CheckWorkbookInput.file_path": "Workbook path, relative to the project folder"
       }
     },
     "create_combo_chart": {
@@ -249,11 +249,11 @@
         "CreateDashboardInput.title": "Dashboard title text",
         "CreateDashboardInput.width": "Width in pixels, 1-2147483647",
         "CreateDashboardInput.worksheets": "List of worksheets to place on dashboard with positions",
-        "DashboardZoneInput.h": "Height, 1-100000",
-        "DashboardZoneInput.w": "Width, 1-100000",
-        "DashboardZoneInput.worksheet_name": "Name of existing worksheet to place",
-        "DashboardZoneInput.x": "X position, 0-100000",
-        "DashboardZoneInput.y": "Y position, 0-100000"
+        "DashboardWorksheetInput.h": "Height, 1-100000",
+        "DashboardWorksheetInput.w": "Width, 1-100000",
+        "DashboardWorksheetInput.worksheet_name": "Name of existing worksheet to place",
+        "DashboardWorksheetInput.x": "X position, 0-100000",
+        "DashboardWorksheetInput.y": "Y position, 0-100000"
       }
     },
     "create_workbook": {
@@ -284,13 +284,13 @@
     "describe_extract_table": {
       "description": "Show the columns of a table in a Hyper extract, one line per column.\n\nThe first line reads `\"Extract\".\"Extract\": 1,000 rows, 5 columns`; each column\nline reads `Amount: DOUBLE, nullable`. The first 3 rows follow, cells\nseparated by ` | `, NULL for a missing value; a cell longer than 40 characters\nis cut and ends with `\u2026`, and a closing line says so.\n\nWith field_name: for a text or yes/no field its values, 20 at a time, most rows\nfirst; for a date or number field the smallest and largest; with the number\nof different values. Values are the stored ones, not aliases, from the whole\nextract: datasource and sheet filters are not applied. For dashboard design,\nnot for data analysis: no sums or other conditions.\n\nA .twbx with several extracts needs extract_name; without it, the reply is\nan error that lists the names.",
       "parameters": {
-        "HyperTableInput.extract_name": "Exact name of the .hyper inside a .twbx, as list_extract_tables shows it. If omitted, the only extract is used; with several, the reply is an error listing their names.",
-        "HyperTableInput.field_name": "Show this field's values instead of the columns: caption, internal name or extract column; for a .hyper the column.",
-        "HyperTableInput.file_path": "Path to a .hyper or .twbx file, relative to the project folder",
-        "HyperTableInput.page": "Page of 20 values; needs field_name.",
-        "HyperTableInput.schema_name": "Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
-        "HyperTableInput.search": "Only values containing this text, ignoring case; text fields; needs field_name.",
-        "HyperTableInput.table_name": "Table name to describe. If omitted and only one table exists, it is used automatically."
+        "DescribeExtractTableInput.extract_name": "Exact name of the .hyper inside a .twbx, as list_extract_tables shows it. If omitted, the only extract is used; with several, the reply is an error listing their names.",
+        "DescribeExtractTableInput.field_name": "Show this field's values instead of the columns: caption, internal name or extract column; for a .hyper the column.",
+        "DescribeExtractTableInput.file_path": "Path to a .hyper or .twbx file, relative to the project folder",
+        "DescribeExtractTableInput.page": "Page of 20 values; needs field_name.",
+        "DescribeExtractTableInput.schema_name": "Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
+        "DescribeExtractTableInput.search": "Only values containing this text, ignoring case; text fields; needs field_name.",
+        "DescribeExtractTableInput.table_name": "Table name to describe. If omitted and only one table exists, it is used automatically."
       }
     },
     "describe_workbook": {
@@ -318,22 +318,22 @@
     "list_custom_sql": {
       "description": "List the Custom SQL queries of a workbook in full, per datasource. Initial SQL, which Tableau runs when it connects, is listed with its length only.",
       "parameters": {
-        "CustomSqlInput.file_path": "Workbook path, relative to the project folder",
-        "CustomSqlInput.show_initial_sql": "Show the text of Initial SQL, which may hold passwords"
+        "ListCustomSqlInput.file_path": "Workbook path, relative to the project folder",
+        "ListCustomSqlInput.show_initial_sql": "Show the text of Initial SQL, which may hold passwords"
       }
     },
     "list_extract_tables": {
       "description": "List the tables of a .hyper extract file, one line per table.\n\nWorks with both .hyper files directly and .twbx files. Each line reads\n`\"Extract\".\"Extract\": 5 columns, 1,000 rows`: the schema and table names as\na query writes them. For a .twbx with several extracts, a heading line\n`Extract '<entry>' (<datasources>):` comes before each file's tables; the\nentry is the extract_name to pass.\n\nThis is the first tool to call when exploring data in a Tableau extract.\nIt shows you which tables are available so you can then use\ndescribe_extract_table.",
       "parameters": {
-        "HyperFileInput.file_path": "Path to a .hyper or .twbx file, relative to the project folder"
+        "ListExtractTablesInput.file_path": "Path to a .hyper or .twbx file, relative to the project folder"
       }
     },
     "list_field_dependencies": {
       "description": "List every place a field, parameter or set is used in a workbook.\n\nFinds shelves, mark properties, filters, sorts, Measure Values, titles and texts,\nformulas, bins, groups, sets, parameters, actions and dashboards, also the\nplaces reached through formulas that use it; only uses of that exact field.\nNot found: fields named in custom SQL (parameters there are found), other\nworkbooks on a published datasource.",
       "parameters": {
-        "FieldDependenciesInput.data_source_name": "Datasource of the field. If omitted, every datasource that has it.",
-        "FieldDependenciesInput.field_name": "Field, parameter or set; caption or internal name.",
-        "FieldDependenciesInput.file_path": "Workbook path, relative to the project folder"
+        "ListFieldDependenciesInput.data_source_name": "Datasource of the field. If omitted, every datasource that has it.",
+        "ListFieldDependenciesInput.field_name": "Field, parameter or set; caption or internal name.",
+        "ListFieldDependenciesInput.file_path": "Workbook path, relative to the project folder"
       }
     },
     "list_fields": {
@@ -376,16 +376,16 @@
     "modify_axis": {
       "description": "Set axis title, subtitle, range, visibility, gridlines and tick marks.",
       "parameters": {
-        "SetAxisInput.field_name": "Measure on Rows or Columns whose axis to set; needed for fixed_range_*. Else all axes.",
-        "SetAxisInput.file_path": "Workbook path, relative to the project folder",
-        "SetAxisInput.fixed_range_max": "Fixed axis maximum value",
-        "SetAxisInput.fixed_range_min": "Fixed axis minimum value",
-        "SetAxisInput.hide_axis": "Hide the entire axis",
-        "SetAxisInput.hide_gridlines": "Hide gridlines: of field_name's direction, else all",
-        "SetAxisInput.subtitle": "Axis subtitle",
-        "SetAxisInput.tick_color": "Tick mark color (#RRGGBB)",
-        "SetAxisInput.title": "Axis title (empty string '' to hide)",
-        "SetAxisInput.worksheet_name": "Name of the worksheet"
+        "ModifyAxisInput.field_name": "Measure on Rows or Columns whose axis to set; needed for fixed_range_*. Else all axes.",
+        "ModifyAxisInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyAxisInput.fixed_range_max": "Fixed axis maximum value",
+        "ModifyAxisInput.fixed_range_min": "Fixed axis minimum value",
+        "ModifyAxisInput.hide_axis": "Hide the entire axis",
+        "ModifyAxisInput.hide_gridlines": "Hide gridlines: of field_name's direction, else all",
+        "ModifyAxisInput.subtitle": "Axis subtitle",
+        "ModifyAxisInput.tick_color": "Tick mark color (#RRGGBB)",
+        "ModifyAxisInput.title": "Axis title (empty string '' to hide)",
+        "ModifyAxisInput.worksheet_name": "Name of the worksheet"
       }
     },
     "modify_calculated_field": {
@@ -402,13 +402,13 @@
     "modify_color_palette": {
       "description": "Set the default mark color, a built-in palette or custom hex colors of a worksheet. A palette of a text (not continuous) field applies to every sheet colored by that field.",
       "parameters": {
-        "SetColorPaletteInput.custom_colors": "List of #RRGGBB colors. On a sheet colored by Measure Names that lists its measures: one per measure, in their order. Otherwise, without mark_color, the first color also sets the mark color; two or more need a field on Color and can't come with palette_name.",
-        "SetColorPaletteInput.file_path": "Workbook path, relative to the project folder",
-        "SetColorPaletteInput.mark_color": "Set the default mark color (#RRGGBB, e.g., '#4e79a7'). Works even without a field on Color.",
-        "SetColorPaletteInput.palette_name": "Built-in palette name (e.g., 'tableau10_0', 'blue_10_0', 'orange_10_0', 'green_10_0', 'seattle-grays-5_0', 'superfishel-stone-10_0')",
-        "SetColorPaletteInput.palette_type": "Palette type of custom_colors on a measure: 'regular', 'ordered-sequential', 'ordered-diverging'",
-        "SetColorPaletteInput.reverse": "Reverse the color palette",
-        "SetColorPaletteInput.worksheet_name": "Name of the worksheet"
+        "ModifyColorPaletteInput.custom_colors": "List of #RRGGBB colors. On a sheet colored by Measure Names that lists its measures: one per measure, in their order. Otherwise, without mark_color, the first color also sets the mark color; two or more need a field on Color and can't come with palette_name.",
+        "ModifyColorPaletteInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyColorPaletteInput.mark_color": "Set the default mark color (#RRGGBB, e.g., '#4e79a7'). Works even without a field on Color.",
+        "ModifyColorPaletteInput.palette_name": "Built-in palette name (e.g., 'tableau10_0', 'blue_10_0', 'orange_10_0', 'green_10_0', 'seattle-grays-5_0', 'superfishel-stone-10_0')",
+        "ModifyColorPaletteInput.palette_type": "Palette type of custom_colors on a measure: 'regular', 'ordered-sequential', 'ordered-diverging'",
+        "ModifyColorPaletteInput.reverse": "Reverse the color palette",
+        "ModifyColorPaletteInput.worksheet_name": "Name of the worksheet"
       }
     },
     "modify_connection": {
@@ -468,42 +468,42 @@
     "modify_data_source": {
       "description": "Rename a datasource (its caption) and update the references to it in sheets, dashboards and actions.",
       "parameters": {
-        "SetDatasourceCaptionInput.data_source_name": "Current datasource name or caption",
-        "SetDatasourceCaptionInput.file_path": "Workbook path, relative to the project folder",
-        "SetDatasourceCaptionInput.new_name": "New display name for the datasource"
+        "ModifyDataSourceInput.data_source_name": "Current datasource name or caption",
+        "ModifyDataSourceInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyDataSourceInput.new_name": "New display name for the datasource"
       }
     },
     "modify_field": {
       "description": "Change a field's name, description, hidden state, default aggregation, role (dimension or measure), geographic role or the size of a bin. Only the given properties change; give at least one. Renaming changes only the name shown, so formulas and sheets keep working; highlight, filter and URL actions get the new name too. A field that a sheet uses directly can't be hidden.",
       "parameters": {
-        "SetFieldPropertiesInput.aggregation": "Default aggregation",
-        "SetFieldPropertiesInput.bin_size": "New size of a bin",
-        "SetFieldPropertiesInput.data_source_name": "Datasource (auto if only one)",
-        "SetFieldPropertiesInput.description": "Description; '' removes it",
-        "SetFieldPropertiesInput.field_name": "Field to change",
-        "SetFieldPropertiesInput.file_path": "Workbook path, relative to the project folder",
-        "SetFieldPropertiesInput.geographic_role": "Geographic role; 'none' removes it",
-        "SetFieldPropertiesInput.hidden": "Hide in the data pane",
-        "SetFieldPropertiesInput.new_name": "New name of the field",
-        "SetFieldPropertiesInput.role": "Dimension or measure"
+        "ModifyFieldInput.aggregation": "Default aggregation",
+        "ModifyFieldInput.bin_size": "New size of a bin",
+        "ModifyFieldInput.data_source_name": "Datasource (auto if only one)",
+        "ModifyFieldInput.description": "Description; '' removes it",
+        "ModifyFieldInput.field_name": "Field to change",
+        "ModifyFieldInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyFieldInput.geographic_role": "Geographic role; 'none' removes it",
+        "ModifyFieldInput.hidden": "Hide in the data pane",
+        "ModifyFieldInput.new_name": "New name of the field",
+        "ModifyFieldInput.role": "Dimension or measure"
       }
     },
     "modify_field_format": {
       "description": "Set the default number or date format of a field in a datasource.\n\nWrites the field's default format, which every worksheet showing the\nfield uses unless it sets its own format.\nCommon format strings: '$#,##0', '0.0%', '#,##0.00', 'MM/DD/YYYY',\n'$#,##0.00', '0.0', '#,##0'.",
       "parameters": {
-        "FormatFieldInput.data_source_name": "Datasource name (auto-selected if only one)",
-        "FormatFieldInput.field_name": "The field to format (e.g., 'Sales', 'Profit Ratio')",
-        "FormatFieldInput.file_path": "Workbook path, relative to the project folder",
-        "FormatFieldInput.format_string": "Tableau format string (e.g., '$#,##0', '0.0%', 'MM/DD/YYYY', '#,##0.00')"
+        "ModifyFieldFormatInput.data_source_name": "Datasource name (auto-selected if only one)",
+        "ModifyFieldFormatInput.field_name": "The field to format (e.g., 'Sales', 'Profit Ratio')",
+        "ModifyFieldFormatInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyFieldFormatInput.format_string": "Tableau format string (e.g., '$#,##0', '0.0%', 'MM/DD/YYYY', '#,##0.00')"
       }
     },
     "modify_folder": {
       "description": "Set the fields of a folder in a datasource, creating the folder if needed.\n\nThe list replaces the folder's fields: fields not given leave the folder,\nand the reply names them; an empty list clears it. A field given here\nleaves any other folder it was in, and the reply names that folder.\nHierarchies in the folder stay. A field in a hierarchy is refused.",
       "parameters": {
-        "OrganizeFoldersInput.data_source_name": "Datasource name (auto-selected if only one)",
-        "OrganizeFoldersInput.field_names": "List of field names to include in this folder",
-        "OrganizeFoldersInput.file_path": "Workbook path, relative to the project folder",
-        "OrganizeFoldersInput.folder_name": "Name of the folder to create or update"
+        "ModifyFolderInput.data_source_name": "Datasource name (auto-selected if only one)",
+        "ModifyFolderInput.field_names": "List of field names to include in this folder",
+        "ModifyFolderInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyFolderInput.folder_name": "Name of the folder to create or update"
       }
     },
     "modify_group": {
@@ -530,10 +530,10 @@
     "modify_legend": {
       "description": "Show or hide the legend card of a worksheet's color, size or shape mark property, on the sheet only; for a dashboard use add_dashboard_item with item_type 'legend'.",
       "parameters": {
-        "SetLegendInput.file_path": "Workbook path, relative to the project folder",
-        "SetLegendInput.mark_property": "Legend type: 'color', 'size', 'shape'",
-        "SetLegendInput.visible": "True to show, False to hide",
-        "SetLegendInput.worksheet_name": "Name of the worksheet"
+        "ModifyLegendInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyLegendInput.mark_property": "Legend type: 'color', 'size', 'shape'",
+        "ModifyLegendInput.visible": "True to show, False to hide",
+        "ModifyLegendInput.worksheet_name": "Name of the worksheet"
       }
     },
     "modify_parameter": {
@@ -579,28 +579,28 @@
     "modify_tooltip": {
       "description": "Set or replace a customized tooltip on a worksheet.\n\nTableau tooltips use <run> elements with formatting attributes (bold, fontcolor,\nfontname, fontsize) \u2014 NOT HTML tags like <b> or <i>. This tool generates the\ncorrect XML structure.\n\nField references can be simple ('<FieldName>') which will be auto-resolved\nto fully-qualified form, or already fully-qualified ('<[datasource].[field]>').\n\nAn existing tooltip is replaced in the pane that holds it; otherwise the tooltip\ngoes into the worksheet's first pane (created when the worksheet has none). A\nfontcolor other than '#RRGGBB' or a fontsize other than a whole number of points\nis an error and changes nothing.\n\nExample tooltip_lines:\n[\n    {\"segments\": [\n        {\"text\": \"Region: \", \"bold\": true, \"fontcolor\": \"#787878\", \"fontsize\": \"9\"},\n        {\"text\": \"<Region>\", \"fontname\": \"Tableau Bold\", \"fontsize\": \"9\"}\n    ]},\n    {\"segments\": [\n        {\"text\": \"Sales: \", \"fontcolor\": \"#787878\", \"fontsize\": \"9\"},\n        {\"text\": \"<Sales>\", \"bold\": true, \"fontsize\": \"9\"}\n    ]}\n]",
       "parameters": {
-        "SetTooltipInput.file_path": "Workbook path, relative to the project folder",
-        "SetTooltipInput.tooltip_lines": "List of tooltip line objects. Each line is a dict with 'segments' (list of text segments). Each segment is a dict with 'text' (string) and optional formatting: 'bold' (bool), 'fontcolor' ('#RRGGBB'), 'fontname' (string), 'fontsize' (whole number of points, such as '9'). Use field references like '<[datasource].[field]>' or simple '<FieldName>' which will be auto-resolved. Example: [{'segments': [{'text': 'Sales: ', 'bold': true, 'fontcolor': '#787878'}, {'text': '<[Sales]>', 'fontname': 'Tableau Bold'}]}]",
-        "SetTooltipInput.worksheet_name": "Name of the worksheet to set tooltip for"
+        "ModifyTooltipInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyTooltipInput.tooltip_lines": "List of tooltip line objects. Each line is a dict with 'segments' (list of text segments). Each segment is a dict with 'text' (string) and optional formatting: 'bold' (bool), 'fontcolor' ('#RRGGBB'), 'fontname' (string), 'fontsize' (whole number of points, such as '9'). Use field references like '<[datasource].[field]>' or simple '<FieldName>' which will be auto-resolved. Example: [{'segments': [{'text': 'Sales: ', 'bold': true, 'fontcolor': '#787878'}, {'text': '<[Sales]>', 'fontname': 'Tableau Bold'}]}]",
+        "ModifyTooltipInput.worksheet_name": "Name of the worksheet to set tooltip for"
       }
     },
     "modify_workbook_format": {
       "description": "Apply colours and fonts to worksheets and, with dashboard_name, a dashboard.\n\nOnly the settings given are replaced; all others stay. Without row_band_color,\nbackground_color also bands the rows in it: no visible bands. Without\nbackground_color, dashboard_background_color also colours the sheet title areas.",
       "parameters": {
-        "ApplyThemeInput.background_color": "Sheet background, #RRGGBB or #AARRGGBB; with dashboard_name also its sheet title areas.",
-        "ApplyThemeInput.border_color": "Cell and header border colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
-        "ApplyThemeInput.dashboard_background_color": "Dashboard background (needs dashboard_name).",
-        "ApplyThemeInput.dashboard_name": "Dashboard whose background and sheet title areas to colour.",
-        "ApplyThemeInput.file_path": "Workbook path, relative to the project folder",
-        "ApplyThemeInput.font_color": "Text colour of cells and labels; headers and titles too without header_font_color.",
-        "ApplyThemeInput.font_name": "Global font family (e.g. 'Tableau Bold', 'Inter').",
-        "ApplyThemeInput.header_font_color": "Header and title text colour.",
-        "ApplyThemeInput.header_font_name": "Header-specific font family override.",
-        "ApplyThemeInput.hide_gridlines": "If True, removes all gridlines / zeroline / dropline / refline / table-div strokes.",
-        "ApplyThemeInput.mark_color": "Default mark colour, #RRGGBB or #AARRGGBB (e.g. '#00D2D3').",
-        "ApplyThemeInput.mark_palette": "Palette name (e.g. 'tableau10_0') for every targeted sheet with a colour field; for a text field it applies to every sheet coloured by it.",
-        "ApplyThemeInput.row_band_color": "Alternating row band colour for crosstabs, #RRGGBB or #AARRGGBB (e.g. '#151828').",
-        "ApplyThemeInput.worksheet_names": "Worksheets to style. If omitted, applies to ALL worksheets."
+        "ModifyWorkbookFormatInput.background_color": "Sheet background, #RRGGBB or #AARRGGBB; with dashboard_name also its sheet title areas.",
+        "ModifyWorkbookFormatInput.border_color": "Cell and header border colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
+        "ModifyWorkbookFormatInput.dashboard_background_color": "Dashboard background (needs dashboard_name).",
+        "ModifyWorkbookFormatInput.dashboard_name": "Dashboard whose background and sheet title areas to colour.",
+        "ModifyWorkbookFormatInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyWorkbookFormatInput.font_color": "Text colour of cells and labels; headers and titles too without header_font_color.",
+        "ModifyWorkbookFormatInput.font_name": "Global font family (e.g. 'Tableau Bold', 'Inter').",
+        "ModifyWorkbookFormatInput.header_font_color": "Header and title text colour.",
+        "ModifyWorkbookFormatInput.header_font_name": "Header-specific font family override.",
+        "ModifyWorkbookFormatInput.hide_gridlines": "If True, removes all gridlines / zeroline / dropline / refline / table-div strokes.",
+        "ModifyWorkbookFormatInput.mark_color": "Default mark colour, #RRGGBB or #AARRGGBB (e.g. '#00D2D3').",
+        "ModifyWorkbookFormatInput.mark_palette": "Palette name (e.g. 'tableau10_0') for every targeted sheet with a colour field; for a text field it applies to every sheet coloured by it.",
+        "ModifyWorkbookFormatInput.row_band_color": "Alternating row band colour for crosstabs, #RRGGBB or #AARRGGBB (e.g. '#151828').",
+        "ModifyWorkbookFormatInput.worksheet_names": "Worksheets to style. If omitted, applies to ALL worksheets."
       }
     },
     "modify_worksheet": {
@@ -622,28 +622,28 @@
     "modify_worksheet_format": {
       "description": "Set worksheet visual formatting: background color, fonts, mark opacity, borders, row banding. Colors are #RRGGBB. Applies to the worksheet's table style.",
       "parameters": {
-        "SetWorksheetFormatInput.background_color": "Worksheet background color (hex, e.g., '#f5f5f5')",
-        "SetWorksheetFormatInput.border_color": "Cell border color (hex)",
-        "SetWorksheetFormatInput.border_style": "Border style: 'none', 'thin', 'medium'",
-        "SetWorksheetFormatInput.file_path": "Workbook path, relative to the project folder",
-        "SetWorksheetFormatInput.font_color": "Font color (hex)",
-        "SetWorksheetFormatInput.font_name": "Font name for all text (e.g., 'Tableau Book', 'Arial')",
-        "SetWorksheetFormatInput.font_size": "Font size (e.g., '10', '12')",
-        "SetWorksheetFormatInput.header_font_color": "Header font color (hex)",
-        "SetWorksheetFormatInput.header_font_size": "Header font size",
-        "SetWorksheetFormatInput.mark_border_color": "Mark border/stroke color (hex)",
-        "SetWorksheetFormatInput.mark_opacity": "Mark opacity 0-255 (255=opaque)",
-        "SetWorksheetFormatInput.row_band_color": "Alternating row band color (hex)",
-        "SetWorksheetFormatInput.worksheet_name": "Name of the worksheet"
+        "ModifyWorksheetFormatInput.background_color": "Worksheet background color (hex, e.g., '#f5f5f5')",
+        "ModifyWorksheetFormatInput.border_color": "Cell border color (hex)",
+        "ModifyWorksheetFormatInput.border_style": "Border style: 'none', 'thin', 'medium'",
+        "ModifyWorksheetFormatInput.file_path": "Workbook path, relative to the project folder",
+        "ModifyWorksheetFormatInput.font_color": "Font color (hex)",
+        "ModifyWorksheetFormatInput.font_name": "Font name for all text (e.g., 'Tableau Book', 'Arial')",
+        "ModifyWorksheetFormatInput.font_size": "Font size (e.g., '10', '12')",
+        "ModifyWorksheetFormatInput.header_font_color": "Header font color (hex)",
+        "ModifyWorksheetFormatInput.header_font_size": "Header font size",
+        "ModifyWorksheetFormatInput.mark_border_color": "Mark border/stroke color (hex)",
+        "ModifyWorksheetFormatInput.mark_opacity": "Mark opacity 0-255 (255=opaque)",
+        "ModifyWorksheetFormatInput.row_band_color": "Alternating row band color (hex)",
+        "ModifyWorksheetFormatInput.worksheet_name": "Name of the worksheet"
       }
     },
     "query_extract": {
       "description": "Run a SQL query against a Tableau Hyper extract file and return results.\n\nThe query must be one SELECT or WITH query. It is refused if it contains\nthe word `external` (which reads files) or a Unicode escape (`U&` followed\nby a quote).\n\nUse double-quoted identifiers for table and column names. The default\ntable in Tableau extracts is usually \"Extract\".\"Extract\".\n\nSafety: The query runs on a temporary copy of the extract, so the file is never\nchanged. At most 'limit' rows (default 100) are returned, even if the query has\nits own larger LIMIT.\n\nThe reply is a header line, then one line per row, cells separated by ` | `.\nNumbers are not rounded; a cell over 50 characters is cut and ends with `\u2026`.\n\nA .twbx with several extracts needs extract_name; without it, the reply is\nan error that lists the names.\n\nExamples:\n    - SELECT \"Category\", SUM(\"Sales\") as total FROM \"Extract\".\"Extract\" GROUP BY \"Category\"\n    - SELECT COUNT(*) FROM \"Extract\".\"Extract\" WHERE \"Profit\" < 0",
       "parameters": {
-        "HyperQueryInput.extract_name": "Exact name of the .hyper inside a .twbx, as list_extract_tables shows it. If omitted, the only extract is used; with several, the reply is an error listing their names.",
-        "HyperQueryInput.file_path": "Path to a .hyper or .twbx file, relative to the project folder",
-        "HyperQueryInput.limit": "Maximum number of rows, default 100, max 10000; a reply shows at most 1,000 lines.",
-        "HyperQueryInput.sql": "SQL query to execute against the Hyper file. Must be one SELECT or WITH query; refused if it contains the word 'external' or a Unicode escape (U& followed by a quote). Use double-quoted identifiers for table/column names. Example: SELECT \"Category\", SUM(\"Sales\") FROM \"Extract\".\"Extract\" GROUP BY \"Category\" ORDER BY SUM(\"Sales\") DESC"
+        "QueryExtractInput.extract_name": "Exact name of the .hyper inside a .twbx, as list_extract_tables shows it. If omitted, the only extract is used; with several, the reply is an error listing their names.",
+        "QueryExtractInput.file_path": "Path to a .hyper or .twbx file, relative to the project folder",
+        "QueryExtractInput.limit": "Maximum number of rows, default 100, max 10000; a reply shows at most 1,000 lines.",
+        "QueryExtractInput.sql": "SQL query to execute against the Hyper file. Must be one SELECT or WITH query; refused if it contains the word 'external' or a Unicode escape (U& followed by a quote). Use double-quoted identifiers for table/column names. Example: SELECT \"Category\", SUM(\"Sales\") FROM \"Extract\".\"Extract\" GROUP BY \"Category\" ORDER BY SUM(\"Sales\") DESC"
       }
     },
     "read_xml": {
@@ -700,18 +700,18 @@
     "remove_data_source_filter": {
       "description": "Remove a datasource-level filter: give field_name, or remove_all=true for all filters of the one datasource.",
       "parameters": {
-        "RemoveDatasourceFilterInput.data_source_name": "Datasource name (auto if only one)",
-        "RemoveDatasourceFilterInput.field_name": "Field whose filter to remove",
-        "RemoveDatasourceFilterInput.file_path": "Workbook path, relative to the project folder",
-        "RemoveDatasourceFilterInput.remove_all": "True removes all; give no name then"
+        "RemoveDataSourceFilterInput.data_source_name": "Datasource name (auto if only one)",
+        "RemoveDataSourceFilterInput.field_name": "Field whose filter to remove",
+        "RemoveDataSourceFilterInput.file_path": "Workbook path, relative to the project folder",
+        "RemoveDataSourceFilterInput.remove_all": "True removes all; give no name then"
       }
     },
     "remove_mark_property": {
       "description": "Clear a marks-card shelf of a worksheet (Color, Size, Angle, Label, Detail, Tooltip, Shape).",
       "parameters": {
-        "RemoveEncodingInput.file_path": "Workbook path, relative to the project folder",
-        "RemoveEncodingInput.mark_property": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
-        "RemoveEncodingInput.worksheet_name": "Name of the worksheet"
+        "RemoveMarkPropertyInput.file_path": "Workbook path, relative to the project folder",
+        "RemoveMarkPropertyInput.mark_property": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
+        "RemoveMarkPropertyInput.worksheet_name": "Name of the worksheet"
       }
     },
     "remove_parameter": {
