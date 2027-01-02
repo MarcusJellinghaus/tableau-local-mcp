@@ -21,13 +21,7 @@ You can ask Claude to:
 - **Save** atomically, with automatic backup creation.
 - **Query** (optional) embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 
-All 69 tools, plus `query_extract` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `create_workbook`, which creates only `.twbx` files.
-
----
-
-## Tools Overview
-
-69 tools, plus `query_extract` with `--allow-sql-queries`, to read a workbook, build sheets and dashboards, manage fields, filters and actions, and save. [Tool list](docs/tools.md): the categories and every tool with what it does.
+The workbook tools work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) files. Exceptions: `create_workbook` creates only `.twbx` files, and the extract tools (`list_extract_tables`, `describe_extract_table`, `query_extract`) take `.hyper` and `.twbx` files and refuse a `.twb`.
 
 ---
 
@@ -115,6 +109,50 @@ The server opens and writes files only inside the `--project-dir` folder; the on
 
 After saving, **restart Claude Desktop** to pick up the new server.
 
+---
+
+## Usage Examples
+
+Once configured, you can interact with Tableau workbooks through natural language in Claude:
+
+### Explore a workbook
+> "Describe the workbook Superstore.twbx in my project folder"
+
+### Add a calculated field
+> "Add a Profit Margin calculated field using the formula SUM([Profit]) / SUM([Sales]) to the Superstore workbook"
+
+### Create a visualization
+> "Create a new worksheet called 'Sales Trend'. Put Order Date on Columns with one point per month and year, and Sales on Rows. Change mark type to Line."
+
+### Build a dashboard
+> "Create a dashboard named 'Overview'. Add the 'Sales Trend' and 'Regional Profit' worksheets side-by-side using horizontal container."
+
+### Batch modifications
+> "Add a Region Groups group that maps states to Northeast, Southeast, West Coast, and Midwest — then add a Sales bin at $500 intervals — then format Profit as currency — then save"
+
+---
+
+## Important Notes
+
+- **Save workflow**: All modification tools operate in memory. Call `save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook was changed or removed on disk since it was read, the save is refused and the edits are discarded. To throw the edits away on purpose, call `save_workbook` with `discard_edits: true`: the file is not touched, and the next tool call reads it again. The one tool that writes without `save_workbook` is `create_workbook`, which only creates new files.
+- **Datasource auto-selection**: If a workbook has only one datasource, it's automatically selected. Otherwise, the tool prompts you to specify which one.
+- **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused. The `check`, `describe` and `fingerprint` commands read any path you give them; `fingerprint strip` also writes it.
+- **Close the workbook in Tableau first**: Before Claude edits a workbook, close it in Tableau. Tableau doesn't see the saved changes, and its own save would overwrite them.
+- **Backup by default**: `save_workbook` creates a `.bak` backup before the workbook is replaced. If the replace fails, that backup is deleted again. Disable with `create_backup: false`. No backup is made when nothing changed, because nothing is written.
+- **Windows: workbook open elsewhere**: A save can fail while another program has the workbook open, depending on how that program opens the file. The edits stay in memory: close the program and save again.
+- **Windows: file permissions**: Permissions set on a single workbook are reset on save to the ones inherited from its folder.
+- **Preview images**: previews show the state of the last save in Tableau, including data removed since.
+
+---
+
+## Tools Overview
+
+69 tools, plus `query_extract` with `--allow-sql-queries`, to read a workbook, build sheets and dashboards, manage fields, filters and actions, and save. [Tool list](docs/tools.md): the categories and every tool with what it does.
+
+---
+
+## Options
+
 ### SQL queries on extracts
 
 `query_extract` is off by default. Add `--allow-sql-queries` to turn it on:
@@ -124,6 +162,10 @@ After saving, **restart Claude Desktop** to pick up the new server.
 ```
 
 With the flag, a query must be one SELECT or WITH statement. A query that contains the word `external` or a `U&` escape is refused. Hyper itself also blocks files outside the folder of the query's temporary copy. The SQL check is not a complete sandbox: leave the flag off unless you need SQL.
+
+With the flag on, you can ask for example:
+
+> "How many orders are there per category? Query the Hyper extract in Superstore.twbx"
 
 ### Logging
 
@@ -225,32 +267,6 @@ Don't run `fingerprint strip` on a workbook that a running server holds with uns
 
 ---
 
-## Usage Examples
-
-Once configured, you can interact with Tableau workbooks through natural language in Claude:
-
-### Explore a workbook
-> "Read the structure of my Superstore workbook at ~/Documents/My Tableau Repository/Workbooks/Superstore.twbx"
-
-### Add a calculated field
-> "Add a Profit Margin calculated field using the formula [Profit] / [Sales] to the Superstore workbook"
-
-### Create a visualization
-> "Create a new worksheet called 'Sales Trend'. Add Order Date (Month) to Columns and Sales to Rows. Change mark type to Line."
-
-### Build a dashboard
-> "Create a dashboard named 'Overview'. Add the 'Sales Trend' and 'Regional Profit' worksheets side-by-side using horizontal container."
-
-### Batch modifications
-> "Add a Region Groups group that maps states to Northeast, Southeast, West Coast, and Midwest — then add a Sales bin at $500 intervals — then format Profit as currency — then save"
-
-### Query extract data (optional)
-> "How many orders are there per category? Query the Hyper extract in Superstore.twbx"
-
-Needs a server started with `--allow-sql-queries`.
-
----
-
 ## How It Works
 
 ```
@@ -270,19 +286,6 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 - **TWBX Support**: Reads the `.twb` straight from the `.twbx` ZIP archive, without extracting it. On save only the `.twb` entry is replaced; every entry keeps its order, timestamp, compression and attributes.
 - **Hyper Queries**: Uses the official Tableau Hyper API to list and describe tables in embedded `.hyper` extract files and, with `--allow-sql-queries`, to run SQL queries against them.
 - **Backup Safety**: A save writes a complete temp file next to the workbook and replaces the workbook with it, so the file is either the old or the new version. A timestamped `.bak` is made first, and an existing backup is never overwritten. A save with nothing changed since the read writes nothing and makes no backup.
-
----
-
-## Important Notes
-
-- **Save workflow**: All modification tools operate in memory. Call `save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook was changed or removed on disk since it was read, the save is refused and the edits are discarded. To throw the edits away on purpose, call `save_workbook` with `discard_edits: true`: the file is not touched, and the next tool call reads it again. The one tool that writes without `save_workbook` is `create_workbook`, which only creates new files.
-- **Datasource auto-selection**: If a workbook has only one datasource, it's automatically selected. Otherwise, the tool prompts you to specify which one.
-- **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused. The `check`, `describe` and `fingerprint` commands read any path you give them; `fingerprint strip` also writes it.
-- **Close the workbook in Tableau first**: Before Claude edits a workbook, close it in Tableau. Tableau doesn't see the saved changes, and its own save would overwrite them.
-- **Backup by default**: `save_workbook` creates a `.bak` backup before the workbook is replaced. If the replace fails, that backup is deleted again. Disable with `create_backup: false`. No backup is made when nothing changed, because nothing is written.
-- **Windows: workbook open elsewhere**: A save can fail while another program has the workbook open, depending on how that program opens the file. The edits stay in memory: close the program and save again.
-- **Windows: file permissions**: Permissions set on a single workbook are reset on save to the ones inherited from its folder.
-- **Preview images**: previews show the state of the last save in Tableau, including data removed since.
 
 ---
 
@@ -308,7 +311,7 @@ tableau-local-mcp/
 │   └── tools/             # 69 tools (+ query_extract with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
-├── docs/               # Architecture notes, scope page (scope.md), workbook structure (workbook-structure.md), quality loop (quality-loop.md)
+├── docs/               # Architecture notes, tool list (tools.md), scope page (scope.md), workbook structure (workbook-structure.md), quality loop (quality-loop.md)
 ├── pyproject.toml      # Package metadata and dependencies
 ├── README.md           # This file
 ├── LICENSE             # MIT License

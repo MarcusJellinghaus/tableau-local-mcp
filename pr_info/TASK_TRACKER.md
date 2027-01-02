@@ -109,9 +109,9 @@ Details: [step_10.md](./steps/step_10.md)
 
 Details: [step_11.md](./steps/step_11.md)
 
-- [ ] Implementation (documentation)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (documentation)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
