@@ -11,8 +11,8 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import ConfigDict, Field, StringConstraints
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.datasource_info import _CONNECTION_ATTRS, _shown_value
-from tableau_local_mcp.describe.datasources import _datasource_names
+from tableau_local_mcp.data_source_info import _CONNECTION_ATTRS, _shown_value
+from tableau_local_mcp.describe.data_sources import _datasource_names
 from tableau_local_mcp.fingerprints import fingerprint_names
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.reply_stop import STOP_CHARS, STOP_LINES, _quoted

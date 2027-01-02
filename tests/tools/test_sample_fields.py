@@ -12,10 +12,10 @@ from tableau_local_mcp.tools import (
     actions,
     annotations,
     dashboards,
-    encodings,
     field_properties,
     filters_worksheet,
     formatting,
+    mark_properties,
     tooltips,
     workbook,
     worksheet_shelves,
@@ -203,8 +203,8 @@ def _add_mark_property(
     run_tool: Run, path: Path, enc: str, field: str, **more: Any
 ) -> str:
     reply = run_tool(
-        encodings.add_mark_property,
-        encodings.AddMarkPropertyInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
         mark_property=enc,

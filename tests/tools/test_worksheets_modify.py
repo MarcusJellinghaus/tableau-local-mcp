@@ -14,7 +14,10 @@ from schema_cases.cases_worksheets import _no_sheet_2_window
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    add_mark_property,
+)
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
     modify_shelves,

@@ -8,7 +8,7 @@ from schema_cases.schema_case import Call, ReplyCase
 
 from tableau_local_mcp.tools import (
     dashboard_items,
-    filters_datasource,
+    filters_data_source,
     filters_worksheet,
     sorts,
 )
@@ -275,8 +275,8 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "add_data_source_filter-all_worksheets",
-        filters_datasource.add_data_source_filter,
-        filters_datasource.AddDataSourceFilterInput,
+        filters_data_source.add_data_source_filter,
+        filters_data_source.AddDataSourceFilterInput,
         _DATASOURCE_FILTER,
         expect=(
             "Added datasource filter on 'Region'; applies to all worksheets of"
@@ -286,13 +286,13 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "add_data_source_filter-replaced",
-        filters_datasource.add_data_source_filter,
-        filters_datasource.AddDataSourceFilterInput,
+        filters_data_source.add_data_source_filter,
+        filters_data_source.AddDataSourceFilterInput,
         {**_DATASOURCE_FILTER, "include_values": ["West"]},
         setup=(
             (
-                filters_datasource.add_data_source_filter,
-                filters_datasource.AddDataSourceFilterInput,
+                filters_data_source.add_data_source_filter,
+                filters_data_source.AddDataSourceFilterInput,
                 _DATASOURCE_FILTER,
             ),
         ),
@@ -303,13 +303,13 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "remove_data_source_filter-count",
-        filters_datasource.remove_data_source_filter,
-        filters_datasource.RemoveDataSourceFilterInput,
+        filters_data_source.remove_data_source_filter,
+        filters_data_source.RemoveDataSourceFilterInput,
         {"remove_all": True},
         setup=(
             (
-                filters_datasource.add_data_source_filter,
-                filters_datasource.AddDataSourceFilterInput,
+                filters_data_source.add_data_source_filter,
+                filters_data_source.AddDataSourceFilterInput,
                 _DATASOURCE_FILTER,
             ),
         ),

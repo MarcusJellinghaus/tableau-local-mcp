@@ -7,9 +7,9 @@ from schema_cases.schema_case import Call, ReplyCase, _replace_once
 
 from tableau_local_mcp.tools import (
     calc_fields,
-    encodings,
     field_properties,
     groups_bins,
+    mark_properties,
     parameters,
     sets,
 )
@@ -45,8 +45,8 @@ def _encode_named(reply: str) -> Call:
     match = re.search(r"'([^']+)'", reply)
     assert match, reply
     return (
-        encodings.add_mark_property,
-        encodings.AddMarkPropertyInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": match[1]},
     )
 

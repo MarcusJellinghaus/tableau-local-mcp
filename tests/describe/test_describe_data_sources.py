@@ -8,7 +8,7 @@ from describe_samples import build_field_parts_sample
 from lxml import etree
 from set_samples import MIXED, set_group, top_set, union_filter
 
-from tableau_local_mcp.describe.datasources import (
+from tableau_local_mcp.describe.data_sources import (
     CalcInfo,
     CustomSql,
     FieldInfo,

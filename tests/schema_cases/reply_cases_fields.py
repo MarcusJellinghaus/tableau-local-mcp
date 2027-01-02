@@ -7,9 +7,9 @@ from schema_cases.cases_field_properties import _URL_ACTION
 from schema_cases.schema_case import COPIES_TWB, Call, ReplyCase
 
 from tableau_local_mcp.tools import (
-    encodings,
     field_organization,
     field_properties,
+    mark_properties,
     workbook,
 )
 
@@ -37,8 +37,8 @@ def _encode_internal_name(reply: str) -> Call:
     match = re.search(r"\((\[[^\]]+\])\)", reply)
     assert match, reply
     return (
-        encodings.add_mark_property,
-        encodings.AddMarkPropertyInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": match[1]},
     )
 

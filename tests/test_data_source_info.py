@@ -3,7 +3,7 @@
 import pytest
 from lxml import etree
 
-from tableau_local_mcp.datasource_info import (
+from tableau_local_mcp.data_source_info import (
     ConnectionInfo,
     DatasourceInfo,
     _connection_label,

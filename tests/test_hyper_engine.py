@@ -24,7 +24,7 @@ from tableauhyperapi import (
 from tableauhyperapi.hyperexception import ContextId
 
 from tableau_local_mcp import hyper_engine, state
-from tableau_local_mcp.tools.hyper import ListExtractTablesInput, list_extract_tables
+from tableau_local_mcp.tools.extracts import ListExtractTablesInput, list_extract_tables
 from tableau_local_mcp.workbook_io import _check_path
 
 

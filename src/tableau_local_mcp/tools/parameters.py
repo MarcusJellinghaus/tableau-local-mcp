@@ -11,7 +11,7 @@ from pydantic import ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _board_zones_note, _remove_board_zones
-from tableau_local_mcp.describe.datasources import ParameterInfo, _read_parameters
+from tableau_local_mcp.describe.data_sources import ParameterInfo, _read_parameters
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _reply

@@ -5,7 +5,7 @@ from mcp.types import ToolAnnotations
 from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.describe.datasources import _read_custom_sql
+from tableau_local_mcp.describe.data_sources import _read_custom_sql
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.workbook_io import _parse_workbook

@@ -23,12 +23,11 @@ from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
     add_calculated_field,
 )
-from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
 from tableau_local_mcp.tools.field_properties import (
     ModifyFieldInput,
     modify_field,
 )
-from tableau_local_mcp.tools.filters_datasource import (
+from tableau_local_mcp.tools.filters_data_source import (
     AddDataSourceFilterInput,
     add_data_source_filter,
 )
@@ -43,6 +42,10 @@ from tableau_local_mcp.tools.groups_bins import (
     AddGroupInput,
     add_bin,
     add_group,
+)
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    add_mark_property,
 )
 from tableau_local_mcp.tools.sets import AddSetInput, add_set
 from tableau_local_mcp.tools.sorts import AddSortInput, add_sort

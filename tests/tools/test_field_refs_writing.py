@@ -25,8 +25,7 @@ from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
     add_reference_line,
 )
-from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
-from tableau_local_mcp.tools.filters_datasource import (
+from tableau_local_mcp.tools.filters_data_source import (
     AddDataSourceFilterInput,
     add_data_source_filter,
 )
@@ -35,6 +34,10 @@ from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     add_relative_date_filter,
     add_worksheet_filter,
+)
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    add_mark_property,
 )
 from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
 from tableau_local_mcp.tools.worksheets_combo import (

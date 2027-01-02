@@ -17,7 +17,7 @@ from tableau_local_mcp.tools.dashboards import (
     create_dashboard,
 )
 from tableau_local_mcp.tools.formatting import ModifyAxisInput, modify_axis
-from tableau_local_mcp.tools.themes import (
+from tableau_local_mcp.tools.workbook_format import (
     ModifyWorkbookFormatInput,
     modify_workbook_format,
 )

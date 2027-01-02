@@ -13,17 +13,17 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.annotations import AddTotalsInput, add_totals
-from tableau_local_mcp.tools.encodings import ModifyLegendInput
 from tableau_local_mcp.tools.formatting import ModifyAxisInput, modify_axis
+from tableau_local_mcp.tools.mark_properties import ModifyLegendInput
 from tableau_local_mcp.tools.parameters import (
     ModifyParameterInput,
     modify_parameter,
 )
-from tableau_local_mcp.tools.themes import (
+from tableau_local_mcp.tools.tooltips import ModifyTooltipInput, modify_tooltip
+from tableau_local_mcp.tools.workbook_format import (
     ModifyWorkbookFormatInput,
     modify_workbook_format,
 )
-from tableau_local_mcp.tools.tooltips import ModifyTooltipInput, modify_tooltip
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 

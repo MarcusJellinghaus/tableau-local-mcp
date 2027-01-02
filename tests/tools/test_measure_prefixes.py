@@ -17,7 +17,6 @@ from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
     add_reference_line,
 )
-from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
 from tableau_local_mcp.tools.field_properties import (
     ModifyFieldInput,
     modify_field,
@@ -27,6 +26,10 @@ from tableau_local_mcp.tools.filters_worksheet import (
     RemoveWorksheetFilterInput,
     add_worksheet_filter,
     remove_worksheet_filter,
+)
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    add_mark_property,
 )
 from tableau_local_mcp.tools.sets import (
     AddSetInput,

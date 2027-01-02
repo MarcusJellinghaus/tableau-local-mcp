@@ -20,18 +20,18 @@ from tableau_local_mcp.tools import (
     color_palette,
     dashboards,
     describe_workbook,
-    encodings,
+    extracts,
     field_organization,
     field_properties,
-    filters_datasource,
+    filters_data_source,
     filters_worksheet,
     formatting,
-    hyper,
+    mark_properties,
     parameters,
     sets,
     sorts,
-    themes,
     workbook,
+    workbook_format,
     worksheets_combo,
     worksheets_create,
     worksheets_manage,
@@ -54,7 +54,7 @@ def _tool_models() -> list[type[BaseModel]]:
 
 
 def test_every_listed_schema_refuses_unknown_inputs() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     lax = [
         f"{tool.name}: {name}"
         for tool in asyncio.run(app.mcp.list_tools())
@@ -66,7 +66,7 @@ def test_every_listed_schema_refuses_unknown_inputs() -> None:
 
 
 def test_params_class_is_named_after_its_tool() -> None:
-    hyper.enable_query_tool()
+    extracts.enable_query_tool()
     misnamed = []
     for tool in asyncio.run(app.mcp.list_tools()):
         ref = tool.inputSchema["properties"]["params"]["$ref"]
@@ -93,10 +93,10 @@ def test_every_tool_model_is_a_tool_input() -> None:
         dashboards.CreateDashboardInput,
         dashboards.DashboardWorksheetInput,
         dashboards.RemoveDashboardInput,
-        encodings.AddMarkPropertyInput,
-        encodings.RemoveMarkPropertyInput,
-        encodings.ModifyLegendInput,
-        filters_datasource.RemoveDataSourceFilterInput,
+        mark_properties.AddMarkPropertyInput,
+        mark_properties.RemoveMarkPropertyInput,
+        mark_properties.ModifyLegendInput,
+        filters_data_source.RemoveDataSourceFilterInput,
         filters_worksheet.AddRelativeDateFilterInput,
         filters_worksheet.RemoveWorksheetFilterInput,
         formatting.ModifyAxisInput,
@@ -136,7 +136,7 @@ def test_unknown_input_is_refused(model: type[BaseModel]) -> None:
         ),
         (calc_fields.ModifyCalculatedFieldInput, "new_formula new_datatype"),
         (describe_workbook.DescribeWorkbookInput, "name"),
-        (hyper.DescribeExtractTableInput, "field"),
+        (extracts.DescribeExtractTableInput, "field"),
         (workbook.ModifyDataSourceInput, "new_caption"),
         (workbook.ModifyConnectionInput, "dbname filename"),
         (worksheets_create.DuplicateWorksheetInput, "source_worksheet"),
@@ -146,14 +146,14 @@ def test_unknown_input_is_refused(model: type[BaseModel]) -> None:
         (annotations.AddAnnotationInput, "cols_position"),
         (annotations.RemoveAnnotationInput, "text_match"),
         (annotations.AddTotalsInput, "row_totals col_totals"),
-        (encodings.AddMarkPropertyInput, "encoding_type"),
-        (encodings.RemoveMarkPropertyInput, "encoding_type"),
-        (encodings.ModifyLegendInput, "legend_type"),
+        (mark_properties.AddMarkPropertyInput, "encoding_type"),
+        (mark_properties.RemoveMarkPropertyInput, "encoding_type"),
+        (mark_properties.ModifyLegendInput, "legend_type"),
         (field_properties.ModifyFieldInput, "geo_role"),
         (field_organization.ModifyFolderInput, "role"),
         (formatting.ModifyWorksheetFormatInput, "mark_transparency"),
         (
-            themes.ModifyWorkbookFormatInput,
+            workbook_format.ModifyWorkbookFormatInput,
             "theme_name font_family header_font_family text_color",
         ),
     ],

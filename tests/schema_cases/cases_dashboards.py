@@ -6,7 +6,7 @@ from tableau_local_mcp.tools import (
     actions,
     dashboard_item_modify,
     dashboard_items,
-    dashboard_tree,
+    dashboard_layout,
     dashboards,
     filters_worksheet,
     parameters,
@@ -401,8 +401,8 @@ _OBJECT_CASES = [
     ),
     Case(
         "modify_dashboard_layout-all_node_types",
-        dashboard_tree.modify_dashboard_layout,
-        dashboard_tree.ModifyDashboardLayoutInput,
+        dashboard_layout.modify_dashboard_layout,
+        dashboard_layout.ModifyDashboardLayoutInput,
         {
             "dashboard_name": "Dash",
             "layout": {
@@ -436,8 +436,8 @@ _OBJECT_CASES = [
     ),
     Case(
         "modify_dashboard_layout-parameter",
-        dashboard_tree.modify_dashboard_layout,
-        dashboard_tree.ModifyDashboardLayoutInput,
+        dashboard_layout.modify_dashboard_layout,
+        dashboard_layout.ModifyDashboardLayoutInput,
         {
             "dashboard_name": "Dash",
             "layout": {

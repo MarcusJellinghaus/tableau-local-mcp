@@ -10,7 +10,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_tree import (
+from tableau_local_mcp.tools.dashboard_layout import (
     ModifyDashboardLayoutInput,
     modify_dashboard_layout,
 )

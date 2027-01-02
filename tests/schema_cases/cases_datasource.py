@@ -6,7 +6,7 @@ from tableau_local_mcp.tools import (
     calc_fields,
     field_organization,
     field_properties,
-    filters_datasource,
+    filters_data_source,
     formatting,
     groups_bins,
     parameters,
@@ -308,8 +308,8 @@ _FIELD_CASES = [
 ]
 
 _REGION_FILTER = (
-    filters_datasource.add_data_source_filter,
-    filters_datasource.AddDataSourceFilterInput,
+    filters_data_source.add_data_source_filter,
+    filters_data_source.AddDataSourceFilterInput,
     {"field_name": "Region", "include_values": ["East"]},
 )
 
@@ -325,15 +325,15 @@ _DATASOURCE_FILTER_CASES = [
     ),
     Case(
         "add_data_source_filter-exclude",
-        filters_datasource.add_data_source_filter,
-        filters_datasource.AddDataSourceFilterInput,
+        filters_data_source.add_data_source_filter,
+        filters_data_source.AddDataSourceFilterInput,
         {"field_name": "Region", "exclude_values": ["East", "West"]},
         xpath=f"{_SALES}/filter[@column='[Region]']/groupfilter/groupfilter[2]",
     ),
     Case(
         "add_data_source_filter-range",
-        filters_datasource.add_data_source_filter,
-        filters_datasource.AddDataSourceFilterInput,
+        filters_data_source.add_data_source_filter,
+        filters_data_source.AddDataSourceFilterInput,
         {"field_name": "Amount", "min_value": "0", "max_value": "100"},
         xpath=(
             f"{_SALES}/filter[@class='quantitative'][@column='[Amount]']"
@@ -342,31 +342,31 @@ _DATASOURCE_FILTER_CASES = [
     ),
     Case(
         "add_data_source_filter-replace",
-        filters_datasource.add_data_source_filter,
-        filters_datasource.AddDataSourceFilterInput,
+        filters_data_source.add_data_source_filter,
+        filters_data_source.AddDataSourceFilterInput,
         {"field_name": "Region", "include_values": ["West"]},
         xpath=f"{_SALES}[count(filter)=1]/filter//groupfilter[@member='\"West\"']",
         setup=(_REGION_FILTER,),
     ),
     Case(
         "remove_data_source_filter-one_field",
-        filters_datasource.remove_data_source_filter,
-        filters_datasource.RemoveDataSourceFilterInput,
+        filters_data_source.remove_data_source_filter,
+        filters_data_source.RemoveDataSourceFilterInput,
         {"field_name": "Region"},
         xpath=f"{_SALES}[not(filter[@column='[Region]'])][filter[@column='[Amount]']]",
         setup=(
             _REGION_FILTER,
             (
-                filters_datasource.add_data_source_filter,
-                filters_datasource.AddDataSourceFilterInput,
+                filters_data_source.add_data_source_filter,
+                filters_data_source.AddDataSourceFilterInput,
                 {"field_name": "Amount", "min_value": "0"},
             ),
         ),
     ),
     Case(
         "remove_data_source_filter-all",
-        filters_datasource.remove_data_source_filter,
-        filters_datasource.RemoveDataSourceFilterInput,
+        filters_data_source.remove_data_source_filter,
+        filters_data_source.RemoveDataSourceFilterInput,
         {"remove_all": True},
         xpath=f"{_SALES}[not(filter)]",
         setup=(_REGION_FILTER,),

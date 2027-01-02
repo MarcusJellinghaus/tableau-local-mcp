@@ -9,7 +9,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools import filters_datasource as fd
+from tableau_local_mcp.tools import filters_data_source as fd
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 _TWB = """<?xml version='1.0' encoding='utf-8'?>

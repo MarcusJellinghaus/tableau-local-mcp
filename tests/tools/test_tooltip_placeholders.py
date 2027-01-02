@@ -13,7 +13,10 @@ import pytest
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    add_mark_property,
+)
 from tableau_local_mcp.tools.tooltips import ModifyTooltipInput, modify_tooltip
 from tableau_local_mcp.workbook_io import _check_path
 

@@ -45,21 +45,13 @@ from tableau_local_mcp.tools.dashboard_items import (
     add_dashboard_item,
     remove_dashboard_item,
 )
-from tableau_local_mcp.tools.dashboard_tree import (
+from tableau_local_mcp.tools.dashboard_layout import (
     ModifyDashboardLayoutInput,
     modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     RemoveDashboardInput,
     remove_dashboard,
-)
-from tableau_local_mcp.tools.encodings import (
-    AddMarkPropertyInput,
-    ModifyLegendInput,
-    RemoveMarkPropertyInput,
-    add_mark_property,
-    modify_legend,
-    remove_mark_property,
 )
 from tableau_local_mcp.tools.field_dependencies import (
     ListFieldDependenciesInput,
@@ -78,6 +70,14 @@ from tableau_local_mcp.tools.formatting import (
     modify_worksheet_format,
 )
 from tableau_local_mcp.tools.groups_bins import ModifyGroupInput, modify_group
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    ModifyLegendInput,
+    RemoveMarkPropertyInput,
+    add_mark_property,
+    modify_legend,
+    remove_mark_property,
+)
 from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.sets import (
     AddSetInput,
@@ -91,7 +91,7 @@ from tableau_local_mcp.tools.sorts import (
     add_sort,
     remove_sort,
 )
-from tableau_local_mcp.tools.themes import (
+from tableau_local_mcp.tools.workbook_format import (
     ModifyWorkbookFormatInput,
     modify_workbook_format,
 )

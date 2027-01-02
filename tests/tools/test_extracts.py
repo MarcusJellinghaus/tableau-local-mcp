@@ -17,8 +17,8 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableauhyperapi import Connection, TableName
 
 from tableau_local_mcp import hyper_engine
-from tableau_local_mcp.tools import hyper as hyper_tools
-from tableau_local_mcp.tools.hyper import (
+from tableau_local_mcp.tools import extracts as extract_tools
+from tableau_local_mcp.tools.extracts import (
     DescribeExtractTableInput,
     ListExtractTablesInput,
     QueryExtractInput,
@@ -147,7 +147,7 @@ def test_engine_refuses_outside_files(
     run_tool: Callable[..., str],
 ) -> None:
     """Hyper's own settings refuse outside files even when the text check lets the query through."""
-    monkeypatch.setattr(hyper_tools, "_check_sql", lambda sql: None)
+    monkeypatch.setattr(extract_tools, "_check_sql", lambda sql: None)
     folder = outside_dir.as_posix()
     csv = f"{folder}/data.csv"
     query = sql.format(
@@ -255,7 +255,7 @@ def test_failed_hyper_start_raises(
     """When Hyper does not start with the settings, the query does not run."""
     real = hyper_engine._get_hyper_process
     monkeypatch.setattr(
-        hyper_tools,
+        extract_tools,
         "_get_hyper_process",
         lambda parameters=None: real({**(parameters or {}), "no_such_setting": "1"}),
     )
@@ -415,7 +415,7 @@ def test_hints_name_query_tool_only_when_enabled(
     before = replies()
     assert all("query_extract" not in reply for reply in before), before
 
-    hyper_tools.enable_query_tool()
+    extract_tools.enable_query_tool()
 
     after = replies()
     assert all("query_extract" in reply for reply in after), after

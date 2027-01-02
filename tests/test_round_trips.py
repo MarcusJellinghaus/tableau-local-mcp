@@ -18,7 +18,7 @@ from tableau_local_mcp.tools import (
     workbook,
     worksheets_create,
 )
-from tableau_local_mcp.tools import hyper as hyper_tools
+from tableau_local_mcp.tools import extracts as extract_tools
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 FORMAT_XPATH = ".//column[@name='[Amount]'][@default-format='*$#,##0']"
@@ -109,8 +109,10 @@ def test_twbx_round_trip_keeps_hyper_extract(
     assert root.find(FORMAT_XPATH) is not None
 
     result = asyncio.run(
-        hyper_tools.query_extract(
-            hyper_tools.QueryExtractInput(file_path=str(rich_twbx_path), sql=COUNT_SQL)
+        extract_tools.query_extract(
+            extract_tools.QueryExtractInput(
+                file_path=str(rich_twbx_path), sql=COUNT_SQL
+            )
         )
     )
     assert "50" in result.splitlines()

@@ -10,10 +10,10 @@ from schema_cases.schema_case import BASE_TWB, COPIES_TWB
 
 from tableau_local_mcp.tools import (
     actions,
-    encodings,
     field_dependencies,
     filters_worksheet,
     groups_bins,
+    mark_properties,
     sorts,
 )
 
@@ -175,8 +175,8 @@ _AMOUNT_USES = [
         id="range_filter",
     ),
     pytest.param(
-        encodings.add_mark_property,
-        encodings.AddMarkPropertyInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         {
             "worksheet_name": "Sheet 1",
             "mark_property": "color",

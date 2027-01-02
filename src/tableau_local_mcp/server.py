@@ -17,28 +17,28 @@ from tableau_local_mcp.tools import (  # noqa: F401
     custom_sql,
     dashboard_item_modify,
     dashboard_items,
-    dashboard_tree,
+    dashboard_layout,
     dashboards,
     describe_workbook,
-    encodings,
+    extracts,
     field_dependencies,
     field_organization,
     field_properties,
     filters,
-    filters_datasource,
+    filters_data_source,
     filters_worksheet,
     formatting,
     groups_bins,
-    hyper,
+    mark_properties,
     parameters,
     read_xml,
     sets,
     sorts,
-    themes,
     tooltips,
     workbook,
     workbook_check,
     workbook_create,
+    workbook_format,
     worksheet_shelves,
     worksheets_combo,
     worksheets_create,
@@ -103,7 +103,7 @@ def main(argv: list[str] | None = None) -> None:
         parser.error(f"--log-file cannot be opened: {args.log_file} ({exc})")
     state.context.project_dir = project_dir
     if args.allow_sql_queries:
-        hyper.enable_query_tool()
+        extracts.enable_query_tool()
     logger.info(
         "Starting tableau-local-mcp %s: project_dir=%s sql_queries=%s log_level=%s "
         "log_file=%s",

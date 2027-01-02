@@ -8,12 +8,12 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.datasource_info import (
+from tableau_local_mcp.data_source_info import (
     _connection_label,
     _real_connections,
     _shown_value,
 )
-from tableau_local_mcp.describe.datasources import (
+from tableau_local_mcp.describe.data_sources import (
     CalcInfo,
     FieldInfo,
     _read_calcs,

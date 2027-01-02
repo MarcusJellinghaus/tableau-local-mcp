@@ -10,7 +10,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.tools import (
     annotations,
-    dashboard_tree,
+    dashboard_layout,
     dashboards,
     worksheets_create,
     worksheets_manage,
@@ -114,8 +114,8 @@ def test_not_found_lists_nameless_worksheet(
             id="totals-unknown",
         ),
         pytest.param(
-            dashboard_tree.modify_dashboard_layout,
-            dashboard_tree.ModifyDashboardLayoutInput,
+            dashboard_layout.modify_dashboard_layout,
+            dashboard_layout.ModifyDashboardLayoutInput,
             {
                 "dashboard_name": "Bob's View",
                 "layout": {
@@ -128,8 +128,8 @@ def test_not_found_lists_nameless_worksheet(
             id="layout",
         ),
         pytest.param(
-            dashboard_tree.modify_dashboard_layout,
-            dashboard_tree.ModifyDashboardLayoutInput,
+            dashboard_layout.modify_dashboard_layout,
+            dashboard_layout.ModifyDashboardLayoutInput,
             {"dashboard_name": "Nobody's", "layout": {"type": "vertical_container"}},
             "Dashboard 'Nobody's' not found.",
             True,

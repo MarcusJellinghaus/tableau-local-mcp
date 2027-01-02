@@ -13,7 +13,6 @@ from lxml import etree
 from schema_cases.schema_case import BASE_TWB, _replace_once
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import ModifyLegendInput, modify_legend
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
@@ -22,6 +21,7 @@ from tableau_local_mcp.tools.filters_worksheet import (
     add_worksheet_filter,
     remove_worksheet_filter,
 )
+from tableau_local_mcp.tools.mark_properties import ModifyLegendInput, modify_legend
 from tableau_local_mcp.tools.worksheets_create import (
     DuplicateWorksheetInput,
     duplicate_worksheet,

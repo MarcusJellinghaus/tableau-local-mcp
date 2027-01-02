@@ -16,7 +16,7 @@ from tableauhyperapi import (
 )
 
 from tableau_local_mcp import hyper_engine, state
-from tableau_local_mcp.tools.hyper import (
+from tableau_local_mcp.tools.extracts import (
     DescribeExtractTableInput,
     ListExtractTablesInput,
     QueryExtractInput,

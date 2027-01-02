@@ -20,7 +20,7 @@ from tableau_local_mcp.tools.dashboard_items import (
     RemoveDashboardItemInput,
     remove_dashboard_item,
 )
-from tableau_local_mcp.tools.dashboard_tree import (
+from tableau_local_mcp.tools.dashboard_layout import (
     ModifyDashboardLayoutInput,
     modify_dashboard_layout,
 )

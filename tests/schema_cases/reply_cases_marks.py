@@ -9,10 +9,10 @@ from schema_cases.schema_case import Call, ReplyCase
 from tableau_local_mcp.tools import (
     color_palette,
     dashboard_items,
-    encodings,
     filters_worksheet,
-    themes,
+    mark_properties,
     tooltips,
+    workbook_format,
     worksheets_create,
 )
 
@@ -23,8 +23,8 @@ _COLOR_AMOUNT_SHEET_2 = {
 }
 
 _DETAIL_REGION_SHEET_2: Call = (
-    encodings.add_mark_property,
-    encodings.AddMarkPropertyInput,
+    mark_properties.add_mark_property,
+    mark_properties.AddMarkPropertyInput,
     {"worksheet_name": "Sheet 2", "mark_property": "detail", "field_name": "Region"},
 )
 
@@ -74,8 +74,8 @@ def _palette_of_reply_on_sheet_1(reply: str) -> Call:
 REPLY_CASES_MARKS = [
     ReplyCase(
         "add_mark_property-added_short_field",
-        encodings.add_mark_property,
-        encodings.AddMarkPropertyInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         _COLOR_AMOUNT_SHEET_2,
         expect=(
             "Added color sum:Amount:qk on 'Sheet 2'. "
@@ -86,8 +86,8 @@ REPLY_CASES_MARKS = [
     ),
     ReplyCase(
         "add_mark_property-replaced",
-        encodings.add_mark_property,
-        encodings.AddMarkPropertyInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": "Amount"},
         expect=(
             "Replaced color none:Region:nk with sum:Amount:qk on 'Sheet 1'. "
@@ -96,8 +96,8 @@ REPLY_CASES_MARKS = [
     ),
     ReplyCase(
         "add_mark_property-datasource_note",
-        encodings.add_mark_property,
-        encodings.AddMarkPropertyInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         _COLOR_AMOUNT_SHEET_2,
         prepare=_with_targets,
         expect=(
@@ -107,8 +107,8 @@ REPLY_CASES_MARKS = [
     ),
     ReplyCase(
         "add_mark_property-datasource_given",
-        encodings.add_mark_property,
-        encodings.AddMarkPropertyInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         {**_COLOR_AMOUNT_SHEET_2, "data_source_name": "Sales"},
         prepare=_with_targets,
         expect=(
@@ -119,8 +119,8 @@ REPLY_CASES_MARKS = [
     ),
     ReplyCase(
         "add_mark_property-tooltip_dimension_attr",
-        encodings.add_mark_property,
-        encodings.AddMarkPropertyInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         {
             "worksheet_name": "Sheet 2",
             "mark_property": "tooltip",
@@ -139,15 +139,15 @@ REPLY_CASES_MARKS = [
     ),
     ReplyCase(
         "remove_mark_property-short",
-        encodings.remove_mark_property,
-        encodings.RemoveMarkPropertyInput,
+        mark_properties.remove_mark_property,
+        mark_properties.RemoveMarkPropertyInput,
         {"worksheet_name": "Sheet 1", "mark_property": "Color"},
         expect=("Removed color from 'Sheet 1'.",),
     ),
     ReplyCase(
         "remove_mark_property-legend",
-        encodings.remove_mark_property,
-        encodings.RemoveMarkPropertyInput,
+        mark_properties.remove_mark_property,
+        mark_properties.RemoveMarkPropertyInput,
         {"worksheet_name": "Sheet 1", "mark_property": "color"},
         setup=(_COLOR_LEGEND_ON_DASH,),
         expect=(
@@ -156,8 +156,8 @@ REPLY_CASES_MARKS = [
     ),
     ReplyCase(
         "add_mark_property-replaced_legend",
-        encodings.add_mark_property,
-        encodings.AddMarkPropertyInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": "Amount"},
         setup=(_COLOR_LEGEND_ON_DASH,),
         expect=(
@@ -168,13 +168,13 @@ REPLY_CASES_MARKS = [
     ),
     ReplyCase(
         "modify_legend-no_change",
-        encodings.modify_legend,
-        encodings.ModifyLegendInput,
+        mark_properties.modify_legend,
+        mark_properties.ModifyLegendInput,
         _SHOW_COLOR_LEGEND_SHEET_1,
         setup=(
             (
-                encodings.modify_legend,
-                encodings.ModifyLegendInput,
+                mark_properties.modify_legend,
+                mark_properties.ModifyLegendInput,
                 _SHOW_COLOR_LEGEND_SHEET_1,
             ),
         ),
@@ -182,8 +182,8 @@ REPLY_CASES_MARKS = [
     ),
     ReplyCase(
         "modify_legend-hidden_no_change",
-        encodings.modify_legend,
-        encodings.ModifyLegendInput,
+        mark_properties.modify_legend,
+        mark_properties.ModifyLegendInput,
         {**_SHOW_COLOR_LEGEND_SHEET_1, "visible": False},
         expect=("No change: the color legend on 'Sheet 1' is already hidden.",),
     ),
@@ -241,8 +241,8 @@ REPLY_CASES_MARKS = [
     ),
     ReplyCase(
         "modify_workbook_format-skipped_sheets",
-        themes.modify_workbook_format,
-        themes.ModifyWorkbookFormatInput,
+        workbook_format.modify_workbook_format,
+        workbook_format.ModifyWorkbookFormatInput,
         {"mark_palette": "tableau10_0"},
         expect=(
             "Applied theme to 2 worksheets. Sheets without a field on Color: Sheet 2.",

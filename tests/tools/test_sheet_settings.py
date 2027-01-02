@@ -20,13 +20,13 @@ from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
     describe_workbook,
 )
-from tableau_local_mcp.tools.encodings import (
+from tableau_local_mcp.tools.formatting import ModifyAxisInput, modify_axis
+from tableau_local_mcp.tools.mark_properties import (
     AddMarkPropertyInput,
     ModifyLegendInput,
     add_mark_property,
     modify_legend,
 )
-from tableau_local_mcp.tools.formatting import ModifyAxisInput, modify_axis
 from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,

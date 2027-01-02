@@ -17,7 +17,10 @@ from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     create_dashboard,
 )
-from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    add_mark_property,
+)
 from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,

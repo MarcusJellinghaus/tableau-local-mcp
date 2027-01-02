@@ -18,7 +18,7 @@ from mcp.types import CallToolResult, TextContent
 import tableau_local_mcp
 import tableau_local_mcp.tools
 from tableau_local_mcp import app, server  # noqa: F401
-from tableau_local_mcp.tools import hyper
+from tableau_local_mcp.tools import extracts
 
 PACKAGE = Path(tableau_local_mcp.__file__).parent
 
@@ -37,13 +37,13 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "File not found",
     ),
     (
-        "hyper",
+        "extracts",
         "list_extract_tables",
         {"file_path": "missing.hyper"},
         "File not found",
     ),
     (
-        "hyper",
+        "extracts",
         "query_extract",
         {"file_path": "missing.hyper", "sql": "DELETE FROM t"},
         "Query refused",
@@ -67,7 +67,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "not found",
     ),
     (
-        "dashboard_tree",
+        "dashboard_layout",
         "modify_dashboard_layout",
         {"dashboard_name": "Nope", "layout": {}},
         "not found",
@@ -168,7 +168,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "not found",
     ),
     (
-        "filters_datasource",
+        "filters_data_source",
         "add_data_source_filter",
         {"field_name": "Nope", "include_values": ["East"]},
         "not found",
@@ -186,7 +186,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "not found",
     ),
     (
-        "encodings",
+        "mark_properties",
         "remove_mark_property",
         {"worksheet_name": "Nope", "mark_property": "color"},
         "not found",
@@ -204,7 +204,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "No axis changes specified.",
     ),
     (
-        "themes",
+        "workbook_format",
         "modify_workbook_format",
         {},
         "No theme properties were provided.",
@@ -334,7 +334,7 @@ def test_failure_reaches_client_as_error(
     """A failing call of each tool module reaches the client with `isError` set."""
     del module
     if tool == "query_extract":
-        hyper.enable_query_tool()
+        extracts.enable_query_tool()
 
     async def run() -> CallToolResult:
         async with create_connected_server_and_client_session(app.mcp) as session:

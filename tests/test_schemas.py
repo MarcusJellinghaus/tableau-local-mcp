@@ -8,7 +8,7 @@ import pytest
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import field_organization as fo
-from tableau_local_mcp.tools import filters_datasource as fd
+from tableau_local_mcp.tools import filters_data_source as fd
 from tableau_local_mcp.tools import filters_worksheet as fw
 from tableau_local_mcp.tools import sorts
 from tableau_local_mcp.workbook_io import _check_path

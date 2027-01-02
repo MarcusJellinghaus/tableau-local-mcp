@@ -21,17 +21,11 @@ from tableau_local_mcp.tools.dashboards import (
     ModifyDashboardInput,
     modify_dashboard,
 )
-from tableau_local_mcp.tools.encodings import (
-    AddMarkPropertyInput,
-    RemoveMarkPropertyInput,
-    add_mark_property,
-    remove_mark_property,
-)
 from tableau_local_mcp.tools.field_properties import (
     ModifyFieldInput,
     modify_field,
 )
-from tableau_local_mcp.tools.filters_datasource import (
+from tableau_local_mcp.tools.filters_data_source import (
     RemoveDataSourceFilterInput,
     remove_data_source_filter,
 )
@@ -40,6 +34,12 @@ from tableau_local_mcp.tools.filters_worksheet import (
     RemoveWorksheetFilterInput,
     add_relative_date_filter,
     remove_worksheet_filter,
+)
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    RemoveMarkPropertyInput,
+    add_mark_property,
+    remove_mark_property,
 )
 from tableau_local_mcp.tools.sorts import (
     AddSortInput,

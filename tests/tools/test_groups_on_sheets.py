@@ -17,9 +17,9 @@ from set_samples import cached, with_sales
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.tools import (
-    encodings,
     filters_worksheet,
     groups_bins,
+    mark_properties,
     sorts,
     worksheet_shelves,
     worksheets_create,
@@ -173,8 +173,8 @@ def test_modify_shelves_accepts_the_old_prefixed_form(
 # (tool, input model, fields)
 _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
     (
-        encodings.add_mark_property,
-        encodings.AddMarkPropertyInput,
+        mark_properties.add_mark_property,
+        mark_properties.AddMarkPropertyInput,
         {**_SHEET_1, "mark_property": "color", "field_name": "Area"},
     ),
     (

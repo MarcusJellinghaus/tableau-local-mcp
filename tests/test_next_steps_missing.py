@@ -22,13 +22,7 @@ from tableau_local_mcp.tools.color_palette import (
     ModifyColorPaletteInput,
     modify_color_palette,
 )
-from tableau_local_mcp.tools.encodings import (
-    ModifyLegendInput,
-    RemoveMarkPropertyInput,
-    modify_legend,
-    remove_mark_property,
-)
-from tableau_local_mcp.tools.filters_datasource import (
+from tableau_local_mcp.tools.filters_data_source import (
     RemoveDataSourceFilterInput,
     remove_data_source_filter,
 )
@@ -36,13 +30,19 @@ from tableau_local_mcp.tools.filters_worksheet import (
     RemoveWorksheetFilterInput,
     remove_worksheet_filter,
 )
+from tableau_local_mcp.tools.mark_properties import (
+    ModifyLegendInput,
+    RemoveMarkPropertyInput,
+    modify_legend,
+    remove_mark_property,
+)
 from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.sorts import RemoveSortInput, remove_sort
-from tableau_local_mcp.tools.themes import (
+from tableau_local_mcp.tools.tooltips import ModifyTooltipInput, modify_tooltip
+from tableau_local_mcp.tools.workbook_format import (
     ModifyWorkbookFormatInput,
     modify_workbook_format,
 )
-from tableau_local_mcp.tools.tooltips import ModifyTooltipInput, modify_tooltip
 
 _SHEET_2 = {"worksheet_name": "Sheet 2", "remove_all": True}
 _SHOWS = "describe_workbook with sheet_name shows the"

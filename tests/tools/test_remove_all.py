@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import (
     annotations,
-    filters_datasource,
+    filters_data_source,
     filters_worksheet,
     sorts,
 )
@@ -66,13 +66,13 @@ REMOVERS = {
         "No matching filters found. list_filters shows the filters.",
     ),
     "datasource_filter": Remover(
-        filters_datasource.remove_data_source_filter,
-        filters_datasource.RemoveDataSourceFilterInput,
+        filters_data_source.remove_data_source_filter,
+        filters_data_source.RemoveDataSourceFilterInput,
         {},
         "field_name",
         "Region",
-        filters_datasource.add_data_source_filter,
-        filters_datasource.AddDataSourceFilterInput,
+        filters_data_source.add_data_source_filter,
+        filters_data_source.AddDataSourceFilterInput,
         (
             {"field_name": "Region", "include_values": ["East"]},
             {"field_name": "Amount", "min_value": "0"},

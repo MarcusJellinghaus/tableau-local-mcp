@@ -17,8 +17,8 @@ from tableau_local_mcp.dashboard_layout_xml import (
     _runs_text,
 )
 from tableau_local_mcp.dashboard_xml import _has_title_zone
-from tableau_local_mcp.datasource_info import DatasourceInfo, _read_datasource
-from tableau_local_mcp.describe.datasources import (
+from tableau_local_mcp.data_source_info import DatasourceInfo, _read_datasource
+from tableau_local_mcp.describe.data_sources import (
     _PARAMETERS,
     _calc_columns,
     _connection_text,

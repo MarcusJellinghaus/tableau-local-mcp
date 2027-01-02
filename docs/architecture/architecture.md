@@ -21,7 +21,7 @@ runs it. So a command doesn't pay for importing the server.
 
 A tool registers on the `FastMCP` instance when its module is imported; `server.py` imports all
 tool modules. The exception is `query_extract`: it has no `@mcp.tool` decorator, and `main()`
-adds it through `enable_query_tool()` (`tools/hyper.py`) only with `--allow-sql-queries`. Anything
+adds it through `enable_query_tool()` (`tools/extracts.py`) only with `--allow-sql-queries`. Anything
 that imports the server without `main()` gets SQL off. The shared core sits in flat modules beside
 `server.py`:
 
@@ -129,7 +129,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_compute_using`) and the settings of a sheet the details show below its view: axis titles
   and fixed ranges, legends shown or hidden, and the compute using of the sheet's table
   calculations (`_sheet_settings`, fields named through the caller's `ref`).
-  `describe/datasources.py` reads fields,
+  `describe/data_sources.py` reads fields,
   calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
   (`_connection_text`) and datasources (`_datasource_names`). `describe/field_parts.py` reads
   the parts of a field beside name and type: hidden flag, description, aliases (also of
@@ -379,7 +379,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `modify_field(bin_size=…)` only names the places: old bin values have no new ones, and
   worksheet filters keep their bin numbers, which now stand for other bins
 - `models_common.py`: input models and path types shared by several tools
-- `datasource_info.py`: what a datasource reads from: its real connections, and which connection
+- `data_source_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, as is any value or named-connection caption with an
   embedded password, user name or token; paths cut to the file name); extract state; number of
   calculated fields
@@ -586,10 +586,10 @@ the free text of the docstring.
   are the exceptions. The commands `check`, `describe` and `fingerprint` have no `--project-dir`
   and read any path given; `fingerprint strip` also writes it.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
-- Connection attributes reach a reply only through the allow list of `datasource_info.py`; user
+- Connection attributes reach a reply only through the allow list of `data_source_info.py`; user
   names, passwords, tokens and connect strings never do.
 - `read_xml` hides values in a copy of the tree before it shows or searches anything: on a `connection`
-  element every attribute outside the allow list `_CONNECTION_ATTRS` (`datasource_info.py`); the
+  element every attribute outside the allow list `_CONNECTION_ATTRS` (`data_source_info.py`); the
   allowed ones, `repository-location` attributes and `named-connection` captions as
   `_shown_value` shows them; the `value` of `customization` and of an extension `setting`; and
   the root's fingerprint attributes. Names are compared without the `_.fcp.…` prefix.

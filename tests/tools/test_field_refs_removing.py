@@ -18,7 +18,7 @@ from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     add_dashboard_item,
 )
-from tableau_local_mcp.tools.filters_datasource import (
+from tableau_local_mcp.tools.filters_data_source import (
     RemoveDataSourceFilterInput,
     remove_data_source_filter,
 )

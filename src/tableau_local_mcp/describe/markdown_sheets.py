@@ -19,7 +19,7 @@ from tableau_local_mcp.dashboard_layout_xml import (
     _runs_text,
 )
 from tableau_local_mcp.dashboard_xml import _has_title_zone
-from tableau_local_mcp.datasource_info import _shown_link
+from tableau_local_mcp.data_source_info import _shown_link
 from tableau_local_mcp.describe.sheets import (
     _annotations,
     _FilterValues,

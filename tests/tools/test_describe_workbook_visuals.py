@@ -16,12 +16,15 @@ from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
     describe_workbook,
 )
-from tableau_local_mcp.tools.encodings import AddMarkPropertyInput, add_mark_property
 from tableau_local_mcp.tools.formatting import (
     ModifyAxisInput,
     ModifyWorksheetFormatInput,
     modify_axis,
     modify_worksheet_format,
+)
+from tableau_local_mcp.tools.mark_properties import (
+    AddMarkPropertyInput,
+    add_mark_property,
 )
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,

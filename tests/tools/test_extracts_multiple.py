@@ -13,8 +13,8 @@ import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import hyper_engine
-from tableau_local_mcp.tools import hyper as hyper_tools
-from tableau_local_mcp.tools.hyper import (
+from tableau_local_mcp.tools import extracts as extract_tools
+from tableau_local_mcp.tools.extracts import (
     DescribeExtractTableInput,
     ListExtractTablesInput,
     QueryExtractInput,
@@ -187,7 +187,7 @@ def test_list_survives_workbook_change_mid_listing(
         os.utime(two_tables_twbx, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
         return unpacked
 
-    monkeypatch.setattr(hyper_tools, "_unpack", _unpack_then_touch)
+    monkeypatch.setattr(extract_tools, "_unpack", _unpack_then_touch)
 
     reply = _list(run_tool, two_tables_twbx)
 

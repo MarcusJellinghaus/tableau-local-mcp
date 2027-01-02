@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from lxml import etree
 
-from tableau_local_mcp.datasource_info import (
+from tableau_local_mcp.data_source_info import (
     ConnectionInfo,
     _connection_label,
     _real_connections,
