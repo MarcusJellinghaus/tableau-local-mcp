@@ -13,7 +13,7 @@ from tableau_local_mcp.field_lookup import _add_dependencies
 from tableau_local_mcp.field_refs import _month_hint, _resolve_sheet_field
 from tableau_local_mcp.filter_xml import _measure_groupfilter, _measure_sort
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _mark_note, _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _mark_class,
@@ -237,7 +237,7 @@ async def create_worksheet(params: CreateWorksheetInput) -> str:
         message = f"Could not resolve fields: {', '.join(errors)}"
         # One sentence per field, however often and in whatever spelling it was given
         hints = "".join(dict.fromkeys(_month_hint(root, f, ds_elem) for f in errors))
-        raise ToolFailure(f"{message}.{hints}" if hints else message)
+        raise ToolFailure(f"{message}. {_FIELD_NAMES_HINT}{hints}")
 
     # The measures of the grid in the given order, each written reference once
     measure_refs: list[str] = []

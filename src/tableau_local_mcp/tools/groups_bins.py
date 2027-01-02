@@ -12,7 +12,7 @@ from tableau_local_mcp.field_lookup import _is_group
 from tableau_local_mcp.formula_fields import _check_new_field_name
 from tableau_local_mcp.formula_text import _escape_name
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _reply
 from tableau_local_mcp.set_xml import _member_datatype, _member_value
 from tableau_local_mcp.value_keys import _value_key
 from tableau_local_mcp.value_places import _follow_labels, _formulas_naming
@@ -90,6 +90,7 @@ async def add_group(params: AddGroupInput) -> str:
     if src_col is None:
         raise ToolFailure(
             f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+            f" {_FIELD_NAMES_HINT}"
         )
 
     caption = _check_new_field_name(ds, params.group_name, ds_caption)
@@ -167,6 +168,7 @@ async def add_bin(params: AddBinInput) -> str:
     if src_col is None:
         raise ToolFailure(
             f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+            f" {_FIELD_NAMES_HINT}"
         )
     field_caption = _caption(src_col)
 
@@ -475,6 +477,7 @@ async def modify_group(params: ModifyGroupInput) -> str:
     if col is None:
         raise ToolFailure(
             f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+            f" {_FIELD_NAMES_HINT}"
         )
     calc = col.find("calculation")
     if calc is None or not _is_group(col):

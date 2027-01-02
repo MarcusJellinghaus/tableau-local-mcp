@@ -11,7 +11,7 @@ from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.field_lookup import _add_dependencies
 from tableau_local_mcp.field_refs import _month_hint, _resolve_sheet_field
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _mark_note, _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _mark_class, _worksheet_window
 from tableau_local_mcp.xml_helpers import (
@@ -118,14 +118,19 @@ async def create_combo_chart(params: CreateComboChartInput) -> str:
         fd = _resolve_sheet_field(root, dim, ds, ds_param=True)
         if not fd:
             hint = _month_hint(root, dim, ds)
-            raise ToolFailure(f"Dimension field '{dim}' could not be resolved.{hint}")
+            raise ToolFailure(
+                f"Dimension field '{dim}' could not be resolved."
+                f" {_FIELD_NAMES_HINT}{hint}"
+            )
         dims.append(fd)
 
     def measure(field: str) -> dict[str, Any]:
         info = _resolve_sheet_field(root, field, ds, ds_param=True)
         if not info:
             hint = _month_hint(root, field, ds)
-            raise ToolFailure(f"Measure '{field}' could not be resolved.{hint}")
+            raise ToolFailure(
+                f"Measure '{field}' could not be resolved. {_FIELD_NAMES_HINT}{hint}"
+            )
         return info
 
     m1 = measure(params.measure_1)

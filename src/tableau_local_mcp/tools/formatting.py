@@ -10,7 +10,7 @@ from tableau_local_mcp.dashboard_xml import _check_color, _check_font
 from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.field_refs import _check_prefix, _resolve_any_field
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _reply
 from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -77,6 +77,7 @@ async def modify_field_format(params: FormatFieldInput) -> str:
     if target_col is None:
         raise ToolFailure(
             f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+            f" {_FIELD_NAMES_HINT}"
         )
 
     # Tableau stores a field's default format as the column's
@@ -321,7 +322,10 @@ async def modify_axis(params: SetAxisInput) -> str:
                 f"{params.field_name} is a parameter, not a field of the sheet."
             )
         if info is None:
-            raise ToolFailure(f"Field '{params.field_name}' not found in datasource.")
+            raise ToolFailure(
+                f"Field '{params.field_name}' not found in datasource."
+                f" {_FIELD_NAMES_HINT}"
+            )
         _check_prefix(params.field_name, info["prefix"])
         if info["column_elem"].get("role") != "measure":
             raise ToolFailure(

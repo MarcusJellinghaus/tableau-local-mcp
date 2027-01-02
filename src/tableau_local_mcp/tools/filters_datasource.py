@@ -13,7 +13,7 @@ from tableau_local_mcp.models_common import (
     WorkbookPath,
     _removal_target,
 )
-from tableau_local_mcp.replies import _count, _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 from tableau_local_mcp.xml_order import _insert_in_ds_order
@@ -118,6 +118,7 @@ async def add_data_source_filter(params: AddDatasourceFilterInput) -> str:
     if col is None:
         raise ToolFailure(
             f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+            f" {_FIELD_NAMES_HINT}"
         )
     field_ref = col.get("name", "")
 

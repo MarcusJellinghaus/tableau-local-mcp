@@ -3,6 +3,9 @@
 Plain text helpers: the module imports nothing from the package.
 """
 
+# Ends a "field not found" error, so the caller knows where to look the name up
+_FIELD_NAMES_HINT = "list_fields shows the names."
+
 
 def _count(n: int, noun: str) -> str:
     """Write a count with its noun, plural from 2 on.

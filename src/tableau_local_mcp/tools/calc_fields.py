@@ -26,7 +26,7 @@ from tableau_local_mcp.formula_text import (
     _is_name_chain,
 )
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _reply
 from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
@@ -88,7 +88,8 @@ def _compute_using_refs(
     missing = [f or "''" for f, c in zip(fields, cols, strict=True) if c is None]
     if missing:
         raise ToolFailure(
-            f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}"
+            f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}."
+            f" {_FIELD_NAMES_HINT}"
         )
     # The stored name is written unchanged: it may hold an escaped ] or two parts
     ds_name = ds.get("name", "")
@@ -248,7 +249,10 @@ def _find_calculated_field(
             f"'{field_name}' in datasource '{ds_caption}' isn't a calculated field; "
             "only a calculated field's formula can be changed."
         )
-    raise ToolFailure(f"Unknown field '{field_name}' in datasource '{ds_caption}'.")
+    raise ToolFailure(
+        f"Unknown field '{field_name}' in datasource '{ds_caption}'."
+        f" {_FIELD_NAMES_HINT}"
+    )
 
 
 @mcp.tool(
@@ -417,4 +421,5 @@ async def remove_calculated_field(params: RemoveCalculatedFieldInput) -> str:
 
     raise ToolFailure(
         f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+        f" {_FIELD_NAMES_HINT}"
     )

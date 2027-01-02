@@ -114,7 +114,9 @@ def test_unknown_fields_are_refused_and_nothing_is_inserted(
     with pytest.raises(ToolFailure) as exc:
         _add(run_tool, path, compute_using=fields)
 
-    assert str(exc.value) == f"Field(s) not found in datasource 'Sales': {named}"
+    assert str(exc.value) == (
+        f"Field(s) not found in datasource 'Sales': {named}. list_fields shows the names."
+    )
     assert etree.tostring(_parse_workbook(str(path))) == before
 
 
@@ -273,7 +275,7 @@ def test_a_new_formula_without_a_table_calc_warns_only_with_fields(
         ({}, "Nothing to change: give formula, data_type or compute_using."),
         (
             {"formula": "1", "compute_using": ["Nope"]},
-            "Field(s) not found in datasource 'Sales': Nope",
+            "Field(s) not found in datasource 'Sales': Nope. list_fields shows the names.",
         ),
     ],
     ids=["nothing", "unknown-field"],

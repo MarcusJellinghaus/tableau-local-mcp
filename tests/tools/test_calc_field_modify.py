@@ -283,7 +283,10 @@ def test_references_by_caption_are_written_by_internal_name(
 @pytest.mark.parametrize(
     ("formula", "expected"),
     [
-        ("[Revenue] * 2", "Unknown field [Revenue] in datasource 'demo'."),
+        (
+            "[Revenue] * 2",
+            "Unknown field [Revenue] in datasource 'demo'. list_fields shows the names.",
+        ),
         ("SUM([Amount", f"Unclosed bracket at position 5 of the formula. {_HINT}"),
     ],
 )
@@ -297,7 +300,9 @@ def test_formula_that_cant_be_resolved_is_refused(
 def test_unknown_field_is_refused(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     message = _refused(run_tool, path, "Revenue", "1")
-    assert message == "Unknown field 'Revenue' in datasource 'demo'."
+    assert message == (
+        "Unknown field 'Revenue' in datasource 'demo'. list_fields shows the names."
+    )
 
 
 @pytest.mark.parametrize(

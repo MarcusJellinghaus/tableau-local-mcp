@@ -12,7 +12,7 @@ from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.formula_fields import _check_new_field_name
 from tableau_local_mcp.formula_text import _escape_name
 from tableau_local_mcp.models_common import DatasourceInput, ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _reply
 from tableau_local_mcp.reply_stop import _fit, _matches, _wrap
 from tableau_local_mcp.set_xml import (
     _change_members,
@@ -137,6 +137,7 @@ async def add_set(params: AddSetInput) -> str:
     if field_col is None:
         raise ToolFailure(
             f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+            f" {_FIELD_NAMES_HINT}"
         )
     level = field_col.get("name", "")
 
@@ -146,6 +147,7 @@ async def add_set(params: AddSetInput) -> str:
         if by_col is None:
             raise ToolFailure(
                 f"Field '{params.top_by_field}' not found in datasource '{ds_caption}'."
+                f" {_FIELD_NAMES_HINT}"
             )
 
     group_elem = _insert_in_ds_order(ds, "group")
@@ -434,6 +436,7 @@ def _change_top_n(
         if col is None:
             raise ToolFailure(
                 f"Field '{params.top_by_field}' not found in datasource '{ds_caption}'."
+                f" {_FIELD_NAMES_HINT}"
             )
         changes.append((order, "expression", _ranking_expression(col), "ranked by"))
 

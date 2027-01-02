@@ -33,7 +33,7 @@ from tableau_local_mcp.models_common import (
     WorkbookPath,
     _removal_target,
 )
-from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _also, _count, _reply
 from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -336,6 +336,7 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     if info is None:
         raise ToolFailure(
             f"Could not resolve field '{params.field_name}' in datasource."
+            f" {_FIELD_NAMES_HINT}"
         )
     ds_name = ds_elem.get("name", "")
     if params.apply_to.lower() == "rows":
@@ -536,7 +537,7 @@ async def add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
 
     col = _find_column_in_ds(ds, params.field_name)
     if col is None:
-        raise ToolFailure(f"Field '{params.field_name}' not found.")
+        raise ToolFailure(f"Field '{params.field_name}' not found. {_FIELD_NAMES_HINT}")
     if col.get("datatype") not in ("date", "datetime"):
         raise ToolFailure(
             f"Field '{params.field_name}' is not a date or datetime field."

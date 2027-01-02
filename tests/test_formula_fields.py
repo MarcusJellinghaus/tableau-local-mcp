@@ -245,18 +245,22 @@ def test_bare_parameter_name_is_an_error() -> None:
 
 def test_unknown_parameter_lists_similar_parameters() -> None:
     assert _error("[Parameters].[Rates]") == (
-        "Unknown field [Rates] in datasource 'Parameters'. Similar fields: [Rate]."
+        "Unknown field [Rates] in datasource 'Parameters'. Similar fields: [Rate]. "
+        "list_parameters shows the names."
     )
 
 
 def test_unknown_field_lists_similar_fields() -> None:
     assert _error("[Regoin] + 1") == (
-        "Unknown field [Regoin] in datasource 'Sales'. Similar fields: [Region]."
+        "Unknown field [Regoin] in datasource 'Sales'. Similar fields: [Region]. "
+        "list_fields shows the names."
     )
 
 
 def test_unknown_field_without_similar_fields() -> None:
-    assert _error("[Revenue] * 2") == "Unknown field [Revenue] in datasource 'Sales'."
+    assert _error("[Revenue] * 2") == (
+        "Unknown field [Revenue] in datasource 'Sales'. list_fields shows the names."
+    )
 
 
 def test_number_of_records_suggests_the_row_count() -> None:
@@ -275,7 +279,7 @@ def test_unescaped_bracket_reads_as_one_unknown_name_with_hint() -> None:
     root, _ = _sales_with(_calc("Size [cm]", "[Calculation_Size]"))
     assert _error("[Size [cm]] + [Amount]", root) == (
         "Unknown field [Size [cm]] + [Amount] in datasource 'Sales'. "
-        f"Similar fields: [Size [cm]]]. {_HINT}"
+        f"Similar fields: [Size [cm]]]. list_fields shows the names. {_HINT}"
     )
 
 
@@ -571,7 +575,11 @@ def test_prepare_new_field_returns_warnings() -> None:
     ("name", "formula", "message"),
     [
         ("Amount", "1", _used("Amount", calculated=False)),
-        ("New", "[Revenue] * 2", "Unknown field [Revenue] in datasource 'Sales'."),
+        (
+            "New",
+            "[Revenue] * 2",
+            "Unknown field [Revenue] in datasource 'Sales'. list_fields shows the names.",
+        ),
         (
             "New",
             "SUM([Amount",

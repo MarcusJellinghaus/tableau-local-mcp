@@ -25,6 +25,10 @@ from tableau_local_mcp.tools.annotations import (
     remove_annotation,
     remove_reference_line,
 )
+from tableau_local_mcp.tools.calc_fields import (
+    AddCalculatedFieldInput,
+    add_calculated_field,
+)
 from tableau_local_mcp.tools.color_palette import (
     SetColorPaletteInput,
     modify_color_palette,
@@ -49,12 +53,23 @@ from tableau_local_mcp.tools.encodings import (
     modify_legend,
     remove_mark_property,
 )
+from tableau_local_mcp.tools.field_dependencies import (
+    FieldDependenciesInput,
+    list_field_dependencies,
+)
+from tableau_local_mcp.tools.field_organization import (
+    ModifyHierarchyInput,
+    modify_hierarchy,
+)
 from tableau_local_mcp.tools.formatting import (
+    FormatFieldInput,
     SetAxisInput,
     SetWorksheetFormatInput,
     modify_axis,
+    modify_field_format,
     modify_worksheet_format,
 )
+from tableau_local_mcp.tools.groups_bins import ModifyGroupInput, modify_group
 from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.sorts import (
     AddSortInput,
@@ -66,6 +81,10 @@ from tableau_local_mcp.tools.themes import ApplyThemeInput, modify_workbook_form
 from tableau_local_mcp.tools.workbook import (
     SetDatasourceCaptionInput,
     modify_data_source,
+)
+from tableau_local_mcp.tools.worksheets_combo import (
+    CreateComboChartInput,
+    create_combo_chart,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
@@ -368,3 +387,149 @@ def test_worksheet_tool_in_another_case(write_twb: WriteTwb, run_tool: RunTool) 
         if ws.find("table/view/natural-sort") is not None
     ]
     assert sorted_sheets == ["Sheet 2"]
+
+
+_FIELDS_HINT = "list_fields shows the names."
+_NO_FIELD = f"Field 'Nope' not found in datasource 'Sales'. {_FIELDS_HINT}"
+
+
+@pytest.mark.parametrize(
+    ("tool", "model", "fields", "message"),
+    [
+        pytest.param(
+            modify_field_format,
+            FormatFieldInput,
+            {"field_name": "Nope", "format_string": "0"},
+            _NO_FIELD,
+            id="not-found",
+        ),
+        pytest.param(
+            create_worksheet,
+            CreateWorksheetInput,
+            {"worksheet_name": "New", "rows": ["Nope"]},
+            f"Could not resolve fields: Nope. {_FIELDS_HINT}",
+            id="could-not-resolve",
+        ),
+        pytest.param(
+            create_combo_chart,
+            CreateComboChartInput,
+            {
+                "worksheet_name": "New",
+                "dimensions": ["Nope"],
+                "measure_1": "Amount",
+                "measure_2": "Amount",
+            },
+            f"Dimension field 'Nope' could not be resolved. {_FIELDS_HINT}",
+            id="could-not-be-resolved",
+        ),
+        pytest.param(
+            add_calculated_field,
+            AddCalculatedFieldInput,
+            {"field_name": "Double", "formula": "[Nope] * 2"},
+            f"Unknown field [Nope] in datasource 'Sales'. {_FIELDS_HINT}",
+            id="unknown-field",
+        ),
+        pytest.param(
+            modify_group,
+            ModifyGroupInput,
+            {"field_name": "Nope", "remove_groups": ["x"]},
+            _NO_FIELD,
+            id="modify-group",
+        ),
+        pytest.param(
+            modify_hierarchy,
+            ModifyHierarchyInput,
+            {"hierarchy_name": "Places", "field_names": ["Nope"]},
+            _NO_FIELD,
+            id="modify-hierarchy",
+        ),
+        pytest.param(
+            list_field_dependencies,
+            FieldDependenciesInput,
+            {"field_name": "Regoin"},
+            "Unknown field 'Regoin'. Similar fields: Region. "
+            "list_fields, list_parameters and list_sets show the names.",
+            id="field-dependencies",
+        ),
+        pytest.param(
+            add_mark_property,
+            AddEncodingInput,
+            {
+                "worksheet_name": "Sheet 2",
+                "mark_property": "color",
+                "field_name": "Nope",
+            },
+            f"Field 'Nope' not found. {_FIELDS_HINT}",
+            id="add-mark-property",
+        ),
+        pytest.param(
+            add_sort,
+            AddSortInput,
+            {"worksheet_name": "Sheet 2", "field_name": "Nope"},
+            _NO_FIELD,
+            id="add-sort",
+        ),
+    ],
+)
+def test_field_not_found(
+    write_twb: WriteTwb,
+    run_tool: RunTool,
+    tool: Callable[..., Any],
+    model: type[BaseModel],
+    fields: dict[str, Any],
+    message: str,
+) -> None:
+    path = write_twb(PLAIN_TWB)
+
+    with _refused(message):
+        run_tool(tool, model, file_path=str(path), **fields)
+
+
+def _workbook_with_parameter(write_twb: WriteTwb, run_tool: RunTool) -> Path:
+    path = write_twb(PLAIN_TWB)
+    run_tool(
+        add_parameter,
+        AddParameterInput,
+        file_path=str(path),
+        parameter_name="Limit",
+        current_value="1",
+        allowable_values="all",
+    )
+    return path
+
+
+def test_field_of_parameter_action_not_found(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = _workbook_with_parameter(write_twb, run_tool)
+
+    with _refused(
+        f"Field 'Nope' not found in datasource 'federated.sales'. {_FIELDS_HINT}"
+    ):
+        run_tool(
+            add_action,
+            AddActionInput,
+            file_path=str(path),
+            dashboard_name="Dash",
+            action_name="Choose",
+            action_type="change-parameter",
+            source_worksheets=["Sheet 2"],
+            parameter_name="Limit",
+            field_name="Nope",
+        )
+
+
+def test_unknown_parameter_in_formula(write_twb: WriteTwb, run_tool: RunTool) -> None:
+    path = _workbook_with_parameter(write_twb, run_tool)
+
+    with _refused(
+        "Unknown field [Zzz] in datasource 'Parameters'. "
+        "list_parameters shows the names."
+    ):
+        run_tool(
+            add_calculated_field,
+            AddCalculatedFieldInput,
+            file_path=str(path),
+            field_name="Double",
+            formula="[Parameters].[Zzz] * 2",
+        )

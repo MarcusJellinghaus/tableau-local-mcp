@@ -16,7 +16,7 @@ from tableau_local_mcp.formula_fields import _parameters_ds
 from tableau_local_mcp.formula_text import _unbracket
 from tableau_local_mcp.hierarchy_xml import _refuse_in_hierarchy
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _also, _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _also, _reply
 from tableau_local_mcp.value_places import _value_places
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
@@ -89,7 +89,7 @@ def _target_column(
             f"'{field_name}' is a parameter. {_ONLY_FIELDS}; change a parameter with"
             " modify_parameter."
         )
-    raise ToolFailure(f"Field '{field_name}' not found.")
+    raise ToolFailure(f"Field '{field_name}' not found. {_FIELD_NAMES_HINT}")
 
 
 _MAX_SHEETS = 10  # sheets the refusal names before "and N more"

@@ -72,7 +72,9 @@ def test_unknown_field_is_an_error(
 ) -> None:
     path = write_twb(_ONE_DS_WITH_SHEET_TWB)
 
-    with pytest.raises(ToolFailure, match="^Field 'Nope' not found.$"):
+    with pytest.raises(
+        ToolFailure, match=r"^Field 'Nope' not found\. list_fields shows the names\.$"
+    ):
         _set(run_tool, path, "Nope", hidden=True)
 
 

@@ -19,7 +19,7 @@ from tableau_local_mcp.models_common import (
     WorkbookPath,
     _removal_target,
 )
-from tableau_local_mcp.replies import _count, _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _count, _reply
 from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER
@@ -143,7 +143,7 @@ async def add_reference_line(params: AddReferenceLineInput) -> str:
     ds, _ = _find_ws_datasource(root, ws, params.data_source_name)
     info = _resolve_sheet_field(root, params.axis_field, ds, ds_param=True)
     if info is None:
-        raise ToolFailure(f"Field '{params.axis_field}' not found.")
+        raise ToolFailure(f"Field '{params.axis_field}' not found. {_FIELD_NAMES_HINT}")
     set_elem = info["column_elem"]
     if set_elem.tag == "group":
         label = set_elem.get("caption") or info["internal_name"]

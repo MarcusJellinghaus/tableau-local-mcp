@@ -20,7 +20,7 @@ from tableau_local_mcp.models_common import (
     WorkbookPath,
     _removal_target,
 )
-from tableau_local_mcp.replies import _count, _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _count, _reply
 from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -110,14 +110,9 @@ async def add_sort(params: AddSortInput) -> str:
     # name may equal this caption.
     info = _resolve_field_full(params.field_name, ds, ds_name)
     if info is None:
-        avail = [
-            col.get("caption", "") or col.get("name", "").strip("[]")
-            for col in ds.findall("column")
-            if col.get("role")
-        ]
         raise ToolFailure(
             f"Field '{params.field_name}' not found in datasource "
-            f"'{ds.get('caption', ds_name)}'.\nAvailable: {', '.join(avail[:20])}"
+            f"'{ds.get('caption', ds_name)}'. {_FIELD_NAMES_HINT}"
         )
     qualified = str(info["qualified_ref"])
     infos = [info]
@@ -156,6 +151,7 @@ async def add_sort(params: AddSortInput) -> str:
         if sort_info is None:
             raise ToolFailure(
                 f"Sort-by field '{params.sort_by_field}' not found in datasource."
+                f" {_FIELD_NAMES_HINT}"
             )
         sort_col = sort_info["column_elem"]
         if sort_col.tag == "group":

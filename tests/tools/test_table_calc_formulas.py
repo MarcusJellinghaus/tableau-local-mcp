@@ -93,7 +93,9 @@ def _save_and_check(path: Path) -> None:
 def test_unknown_field_is_refused(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     message = _refused(run_tool, path, "Running", "RUNNING_SUM(SUM([Revenue]))")
-    assert message == "Unknown field [Revenue] in datasource 'demo'."
+    assert message == (
+        "Unknown field [Revenue] in datasource 'demo'. list_fields shows the names."
+    )
 
 
 def test_formula_is_stored_with_internal_names(

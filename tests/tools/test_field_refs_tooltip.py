@@ -154,7 +154,8 @@ def test_tooltip_long_form_by_caption_writes_the_short_forms_reference(
         ),
         (
             "<[federated.a].[sum:Nope:qk]>",
-            "Unknown field [sum:Nope:qk] in datasource 'Sales'.",
+            "Unknown field [sum:Nope:qk] in datasource 'Sales'."
+            " list_fields shows the names.",
         ),
     ],
     ids=["unknown_datasource", "unknown_field"],

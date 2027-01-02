@@ -326,7 +326,10 @@ def test_duplicates_are_written_once(
             ["Amount", "Region"],
             "'Region' is a dimension; measure_values takes measures.",
         ),
-        (["Amount", "Nope"], "Field 'Nope' not found in datasource."),
+        (
+            ["Amount", "Nope"],
+            "Field 'Nope' not found in datasource. list_fields shows the names.",
+        ),
         (
             ["Secret"],
             "'Secret' is hidden, and a sheet can't use a hidden field. Unhide it"

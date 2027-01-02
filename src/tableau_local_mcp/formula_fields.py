@@ -22,6 +22,7 @@ from tableau_local_mcp.formula_text import (
     _split_formula,
     _unbracket,
 )
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT
 from tableau_local_mcp.xml_helpers import (
     _ds_label,
     _field_candidates,
@@ -170,8 +171,9 @@ def _unknown_field_message(
 ) -> str:
     """Describe a reference that names no field of ``target``, with the most useful hint.
 
-    Hints: a parameter of that name, the row count for ``Number of Records``, similar
-    captions; and the ``]]`` hint when the name holds a ``[``.
+    Hints: a parameter of that name, or the row count for ``Number of Records``; else
+    similar captions and the tool that lists the names. The ``]]`` hint, when the
+    name holds a ``[``, comes last.
 
     Returns:
         The error text.
@@ -195,6 +197,10 @@ def _unknown_field_message(
             if similar:
                 names = ", ".join(_escape_name(c) for c in similar)
                 message += f" Similar fields: {names}."
+            if target.get("name") == _PARAMETERS:
+                message += " list_parameters shows the names."
+            else:
+                message += f" {_FIELD_NAMES_HINT}"
     if "[" in text:
         message += f" {_BRACKET_HINT}"
     return message

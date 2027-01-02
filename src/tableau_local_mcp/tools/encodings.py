@@ -11,7 +11,7 @@ from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.legend_xml import _LEGEND_TYPES, _legend_column, _legend_type
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
-from tableau_local_mcp.replies import _also, _reply
+from tableau_local_mcp.replies import _FIELD_NAMES_HINT, _also, _reply
 from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.tooltip_refs import (
     _none_refs,
@@ -226,15 +226,7 @@ async def add_mark_property(params: AddEncodingInput) -> str:
         extra_prefixes=("attr",) if tag == "tooltip" else (),
     )
     if info is None:
-        avail = [
-            col.get("caption", "") or col.get("name", "").strip("[]")
-            for col in ds.findall("column")
-            if col.get("role")
-        ]
-        raise ToolFailure(
-            f"Field '{params.field_name}' not found.\n"
-            f"Available: {', '.join(avail[:20])}"
-        )
+        raise ToolFailure(f"Field '{params.field_name}' not found. {_FIELD_NAMES_HINT}")
     if agg is not None and info["column_elem"].get("role") == "measure":
         info = _field_info(info["column_elem"], ds_name, (_AGG_PREFIX[agg],), "qk")
     tip_notes: list[str] = []

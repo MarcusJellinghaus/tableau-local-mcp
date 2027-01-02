@@ -169,7 +169,10 @@ def test_field_of_a_second_datasource_is_accepted(
 
 
 def test_data_source_name_applies_to_bare_names(run_tool: RunTool, path: Path) -> None:
-    with pytest.raises(ToolFailure, match="^Field 'Target' not found in datasource.$"):
+    with pytest.raises(
+        ToolFailure,
+        match=r"^Field 'Target' not found in datasource\. list_fields shows the names\.$",
+    ):
         _shelves(run_tool, path, add_columns=["Target"])
 
     reply = _shelves(run_tool, path, add_columns=["Target"], data_source_name="Plan")

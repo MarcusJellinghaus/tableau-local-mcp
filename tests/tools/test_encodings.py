@@ -251,7 +251,10 @@ def test_field_already_on_a_repeatable_shelf_is_a_normal_reply(
             r"^Worksheet 'Nope' not found\. Available: Sheet 1, Sheet 2$",
         ),
         ({"mark_property": "glow"}, "^Invalid mark_property 'glow'"),
-        ({"field_name": "Nope"}, "^Field 'Nope' not found.\nAvailable: "),
+        (
+            {"field_name": "Nope"},
+            r"^Field 'Nope' not found\. list_fields shows the names\.$",
+        ),
     ],
     ids=["worksheet", "mark_property", "field"],
 )
