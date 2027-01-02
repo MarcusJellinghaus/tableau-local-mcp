@@ -26,3 +26,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2027-01-02
+
+**Findings**:
+
+`src/tableau_local_mcp/tools/tooltips.py:160` — medium — An unknown parameter in a tooltip reference (`<[Parameters].[Zzz]>`, `is_params` branch) is refused with "Unknown field … in datasource 'Parameters'. list_fields shows the names.", which points to the wrong tool; it should name `list_parameters`, as `formula_fields.py` does for formulas, and needs a test (found by reading the code, not run).
+
+**Decisions**:
+
+tasks
+
+- In `src/tableau_local_mcp/tools/tooltips.py` (around line 160, the `is_params` branch), make the refusal for an unknown parameter reference in a tooltip (`<[Parameters].[Zzz]>`) name `list_parameters` as the next step, consistent with the formula path in `formula_fields.py`, instead of "list_fields shows the names". This was found by static reading, so reproduce it first. Keep the message for unknown non-parameter fields unchanged, and add a test for the unknown-parameter tooltip case.
+
+**Changes**:
+
+applied
+applied
