@@ -180,14 +180,16 @@ def _compact_schema(node: Any, is_def: bool = False) -> Any:
 
 
 INSTRUCTIONS = (
+    "Start with describe_workbook for .twb and .twbx, and with list_extract_tables for .hyper. "
     "Design and improve Tableau dashboards in local workbook files, the way a person does in "
     "Tableau. Look at data only as far as the design needs it. "
+    "A workbook holds data sources with their fields. Worksheets use the fields, and "
+    "dashboards arrange worksheets. Parameters hold single values the user can change, and "
+    "actions connect the sheets of a dashboard. "
     "Edits stay in memory until save_workbook writes them. "
     "create_workbook writes its new file at once. "
     "Files must lie in the project folder. "
-    "Close the workbook in Tableau before editing it. "
-    "Start with describe_workbook for .twb and .twbx, and with "
-    "list_extract_tables for .hyper, which the first tool does not accept."
+    "Close the workbook in Tableau before editing it."
 )
 
 mcp = TableauFastMCP("tableau_local_mcp", instructions=INSTRUCTIONS)

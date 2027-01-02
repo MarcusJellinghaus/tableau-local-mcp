@@ -26,7 +26,11 @@ def _initialize() -> InitializeResult:
 def test_instructions_are_sent() -> None:
     instructions = _initialize().instructions
     assert instructions is not None
-    assert instructions.startswith(MISSION)
+    assert instructions.startswith(
+        "Start with describe_workbook for .twb and .twbx, "
+        "and with list_extract_tables for .hyper."
+    )
+    assert MISSION in instructions
     for tool in (
         "save_workbook",
         "create_workbook",

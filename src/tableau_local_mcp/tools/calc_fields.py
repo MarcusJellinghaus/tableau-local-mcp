@@ -58,7 +58,7 @@ class AddCalculatedFieldInput(ToolInput):
     )
     formula: str = Field(
         ...,
-        description="Tableau calculation formula (e.g., '[Profit] / [Sales]')",
+        description="Tableau calculation formula (e.g., 'SUM([Profit]) / SUM([Sales])')",
         min_length=1,
     )
     data_type: Literal["string", "integer", "real", "boolean", "date", "datetime"] = (
