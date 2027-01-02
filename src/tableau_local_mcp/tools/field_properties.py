@@ -318,17 +318,67 @@ def _parameter_caption(root: etree._Element, reference: str) -> str:
     return reference
 
 
+def _old_bin_notes(
+    root: etree._Element, ds: etree._Element, col: etree._Element
+) -> list[str]:
+    """Name what still holds values of a bin's former size.
+
+    A worksheet filter on the plain bin stores bin numbers, which stand for other
+    bins under a new size. ``%null%`` means the same under every size.
+
+    Returns:
+        A note naming the sheets with such filters, then one naming the other places;
+        each only when it has something to name.
+    """
+    worksheets = root.find("worksheets")
+    sheets: dict[str, None] = {}
+    owners: dict[str, None] = {}
+    shared = False
+    for place in _value_places(root, ds, col):
+        sheet = next(place.elem.iterancestors("worksheet"), None)
+        if (
+            place.kind == "filter"
+            and sheet is not None
+            and sheet.getparent() is worksheets
+            and place.elem.get("level", "").startswith("[none:")
+        ):
+            if place.value() != "%null%":
+                sheets[f"'{sheet.get('name', '')}'"] = None
+                filt = next(place.elem.iterancestors("filter"))
+                shared = shared or filt.get("filter-group") is not None
+            continue
+        # "set 'S'" already says what it is
+        named = place.owner.startswith(place.kind)
+        owners[place.owner if named else f"{place.owner} ({place.kind})"] = None
+
+    notes: list[str] = []
+    if sheets:
+        note = (
+            "Sheet filters keep their bin numbers and now show other bins:"
+            f" {', '.join(sheets)}. Set them again with add_worksheet_filter."
+        )
+        if shared:
+            note += (
+                " For a shared filter, name all its sheets in shared_worksheet_names."
+            )
+        notes.append(note)
+    if owners:
+        notes.append(f"Still list old bin values: {', '.join(owners)}.")
+    return notes
+
+
 def _set_bin_size(
     root: etree._Element, ds: etree._Element, col: etree._Element, size: float
 ) -> tuple[str, list[str]]:
     """Change the size of a bin, in its definition and every copy of it.
 
     Filters, colours, sorts, sets and aliases that name single bin values stay as
-    they are: no value of the old bins stands for one of the new ones.
+    they are: no value of the old bins stands for one of the new ones. A worksheet
+    filter's bin numbers stand for other bins afterwards.
 
     Returns:
-        The change, e.g. ``bin size 500 → 250``, and the note naming what still
-        lists old bin values.
+        The change, e.g. ``bin size 500 → 250``, and the notes naming the sheet
+        filters that now show other bins and what still lists old bin values.
 
     Raises:
         ToolFailure: If the size is not finite, the field is no bin, or its size
@@ -355,15 +405,7 @@ def _set_bin_size(
         if definition is not None:
             definition.set("size", new)
 
-    notes: list[str] = []
-    if old != new:
-        owners = dict.fromkeys(
-            # "set 'S'" already says what it is
-            p.owner if p.owner.startswith(p.kind) else f"{p.owner} ({p.kind})"
-            for p in _value_places(root, ds, col)
-        )
-        if owners:
-            notes.append(f"Still list old bin values: {', '.join(owners)}.")
+    notes = _old_bin_notes(root, ds, col) if old != new else []
     return _change("bin size", old, new), notes
 
 
@@ -408,7 +450,8 @@ async def modify_field(params: SetFieldPropertiesInput) -> str:
 
     Returns:
         One line naming each given property as old → new, then what a rename also
-        updated, kept or left untouched, and what still lists old bin values.
+        updated, kept or left untouched, and after a size change which sheet filters
+        show other bins and what still lists old bin values.
 
     Raises:
         ToolFailure: If no property is given, the field is not found, a sheet uses
