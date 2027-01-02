@@ -402,9 +402,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   for `modify_color_palette` in `tools/color_palette.py`); imports nothing from
   the package
 - `bin_values.py`: the values of a worksheet filter on a bin: `_bin_filter_values` turns start
-  values into the stored bin numbers (`start = peg + number × size`, exact fractions) or
-  refuses them. For reading, `_bin_reader` gives the converter back to start values (`bin
-  number n` without a size) and `_bin_order` sorts the stored members. The one place with that
+  values into the stored bin numbers (`start = number × size`, exact fractions) or
+  refuses them, also for a bin with an offset (`peg`), which Tableau's charts ignore. For
+  reading, `_bin_reader` gives the converter back to start values (`bin number n` without a
+  size or with an offset) and `_bin_order` sorts the stored members. The one place with that
   formula; imports `field_refs` (`_stored_parts`) and `xml_helpers` (`_field_caption`)
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by

@@ -66,14 +66,21 @@ def test_decimal_sizes_are_exact(size: str, value: str, number: str) -> None:
     assert _translate([value], bin_column(size)) == [number]
 
 
-def test_a_peg_moves_the_starts() -> None:
-    assert _translate(["100", "600"], bin_column(peg="100")) == ["0", "1"]
-    with pytest.raises(ToolFailure, match="Nearest: 100, 600.$"):
-        _translate(["500"], bin_column(peg="100"))
+@pytest.mark.parametrize("peg", ["100", "-0.5", "abc"])
+@pytest.mark.parametrize("value", ["100", "500", "%null%"])
+def test_listed_values_of_a_shifted_bin_are_refused(peg: str, value: str) -> None:
+    with pytest.raises(ToolFailure) as failure:
+        _translate([value], bin_column(peg=peg))
+    assert str(failure.value) == (
+        f"The bins of 'Size' are shifted (peg {peg}), which Tableau's charts ignore,"
+        " so listed values could show other bins. Use mode 'all', or filter a bin"
+        " without a shift, made with add_bin."
+    )
 
 
-def test_a_missing_peg_counts_as_zero() -> None:
-    assert _translate(["500"], bin_column(peg=None)) == ["1"]
+@pytest.mark.parametrize("peg", [None, "0", "0.0", "-0"])
+def test_a_peg_of_zero_or_none_is_no_shift(peg: str | None) -> None:
+    assert _translate(["500"], bin_column(peg=peg)) == ["1"]
 
 
 def test_null_is_kept_and_duplicates_are_dropped() -> None:
@@ -91,10 +98,10 @@ def test_null_is_kept_and_duplicates_are_dropped() -> None:
         bin_column("abc"),
         bin_column("inf"),
         bin_column("nan"),
-        bin_column(peg="abc"),
+        bin_column("0", peg="100"),
     ],
 )
-def test_a_bin_without_usable_size_or_peg_is_refused(column: str) -> None:
+def test_a_bin_without_usable_size_is_refused(column: str) -> None:
     with pytest.raises(ToolFailure) as failure:
         _translate(["500"], column)
     assert str(failure.value) == (

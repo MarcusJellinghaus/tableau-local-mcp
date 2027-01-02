@@ -1,9 +1,12 @@
 """The values of a worksheet filter on a bin.
 
 Tableau stores the number of a bin in a filter, while people see its start value:
-``start = peg + number × size``. This module holds that formula, so that every tool
+``start = number × size``. This module holds that formula, so that every tool
 translates alike. It computes with fractions, as floats put 0.3 between the bins of
 size 0.1.
+
+Tableau's charts ignore the offset of a bin (``peg``), although the file keeps it.
+So a bin with an offset has no start values here.
 """
 
 import re
@@ -11,7 +14,6 @@ from collections.abc import Callable
 from decimal import Decimal, localcontext
 from fractions import Fraction
 from math import floor
-from typing import NamedTuple
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -33,13 +35,6 @@ _NUMBER = re.compile(
 _NULL = "%null%"
 
 
-class _Scale(NamedTuple):
-    """Where the bins start and how wide they are."""
-
-    size: Fraction
-    peg: Fraction
-
-
 def _number(text: str) -> Fraction | None:
     """Read a number exactly.
 
@@ -49,24 +44,29 @@ def _number(text: str) -> Fraction | None:
     return Fraction(text) if _NUMBER.fullmatch(text) else None
 
 
-def _scale(col: etree._Element) -> _Scale | None:
-    """Read size and peg of a bin column; a missing peg counts as 0.
+def _bin_size(calc: etree._Element) -> Fraction | None:
+    """Read the size of a bin from its ``<calculation>``.
 
-    Both are taken as the shortest decimal of their float, so that a stored
+    It is taken as the shortest decimal of its float, so that a stored
     ``0.10000000000000001`` counts as 0.1.
 
     Returns:
-        The scale; None without a positive size or with a size or peg that is no number.
+        The size; None for a size that is no positive number.
     """
-    calc = col.find("calculation")
-    if calc is None:
+    stored = _number(calc.get("size", ""))
+    if stored is None:
         return None
-    size = _number(calc.get("size", ""))
-    peg = _number(calc.get("peg", "0"))
-    if size is None or peg is None:
-        return None
-    scale = _Scale(Fraction(repr(float(size))), Fraction(repr(float(peg))))
-    return scale if scale.size > 0 else None
+    size = Fraction(repr(float(stored)))
+    return size if size > 0 else None
+
+
+def _has_offset(calc: etree._Element) -> bool:
+    """Tell whether a bin's ``<calculation>`` has a peg other than 0.
+
+    Returns:
+        True also for a peg that is no number; False for a missing peg.
+    """
+    return _number(calc.get("peg", "0")) != 0
 
 
 def _shown_number(value: Fraction) -> str:
@@ -102,7 +102,7 @@ def _plain_bin(ds: etree._Element, instance: str) -> etree._Element | None:
     )
 
 
-def _bin_number(value: str, scale: _Scale, label: str) -> str:
+def _bin_number(value: str, size: Fraction, label: str) -> str:
     """Give the number of the bin that starts at ``value``.
 
     Returns:
@@ -111,18 +111,16 @@ def _bin_number(value: str, scale: _Scale, label: str) -> str:
     Raises:
         ToolFailure: If the value is no number or no start of a bin.
     """
-    size, peg = scale
     bins = f"'{label}' (size {_shown_number(size)})"
     start = _number(value)
     if start is None:
         raise ToolFailure(
             f"'{value}' is not a number. A filter on the bin {bins} takes the start"
-            f" values of its bins, e.g. {_shown_number(peg)},"
-            f" {_shown_number(peg + size)}."
+            f" values of its bins, e.g. 0, {_shown_number(size)}."
         )
-    number = (start - peg) / size
+    number = start / size
     if number.denominator != 1:
-        below = peg + floor(number) * size
+        below = floor(number) * size
         raise ToolFailure(
             f"'{value}' is no start of a bin of {bins}. Nearest:"
             f" {_shown_number(below)}, {_shown_number(below + size)}."
@@ -147,8 +145,8 @@ def _bin_filter_values(
         The values to store; ``values`` unchanged for a field that is no plain bin.
 
     Raises:
-        ToolFailure: For a range filter on a bin, a bin sized by a parameter or
-            without a usable size, and a value that is no start of a bin.
+        ToolFailure: For a range filter on a bin, a bin sized by a parameter, without
+            a usable size or with an offset, and a value that is no start of a bin.
     """
     col = _plain_bin(ds, instance)
     calc = None if col is None else col.find("calculation")
@@ -172,15 +170,21 @@ def _bin_filter_values(
             f" bins when it changes. Use mode 'all', or a range filter on '{source}'"
             " with filter_type='quantitative' and apply_to='rows'."
         )
-    scale = _scale(col)
-    if scale is None:
+    size = _bin_size(calc)
+    if size is None:
         raise ToolFailure(
             f"'{label}' has no usable bin size, so its bins have no start values."
             " Set one with modify_field(bin_size=…)."
         )
+    if _has_offset(calc):
+        raise ToolFailure(
+            f"The bins of '{label}' are shifted (peg {calc.get('peg')}), which"
+            " Tableau's charts ignore, so listed values could show other bins. Use"
+            " mode 'all', or filter a bin without a shift, made with add_bin."
+        )
     return list(
         dict.fromkeys(
-            value if value == _NULL else _bin_number(value, scale, label)
+            value if value == _NULL else _bin_number(value, size, label)
             for value in values
         )
     )
@@ -227,8 +231,8 @@ def _bin_reader(
     """Make the converter from the stored members of a filter to start values.
 
     ``own`` is the sheet's datasource, ``column`` the filter's column. Without a
-    bin size (sized by a parameter, unusable or with its definition gone) the
-    converter names the bin by its number.
+    bin size (sized by a parameter, unusable or with its definition gone) and for
+    a bin with an offset the converter names the bin by its number.
 
     Returns:
         The converter, which leaves ``%null%`` and values that are no whole number
@@ -239,15 +243,19 @@ def _bin_reader(
     if col is None and not _defined_in_copy(ds, ws, instance):
         return None
     calc = None if col is None else col.find("calculation")
-    scale = None
-    if col is not None and calc is not None and calc.get("size-parameter") is None:
-        scale = _scale(col)
+    size = None
+    if (
+        calc is not None
+        and calc.get("size-parameter") is None
+        and not _has_offset(calc)
+    ):
+        size = _bin_size(calc)
 
     def convert(stored: str) -> str:
         if not _WHOLE.fullmatch(stored):
             return stored
-        if scale is None:
+        if size is None:
             return f"bin number {stored}"
-        return _shown_number(scale.peg + int(stored) * scale.size)
+        return _shown_number(int(stored) * size)
 
     return convert

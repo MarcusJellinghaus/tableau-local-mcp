@@ -140,10 +140,10 @@ def test_describe_sorts_by_number_with_null_last(write_twb: Write) -> None:
 
 @pytest.mark.parametrize(
     "column",
-    [bin_column(None, parameter=True), bin_column("abc")],
-    ids=["parameter", "unusable"],
+    [bin_column(None, parameter=True), bin_column("abc"), bin_column(peg="100")],
+    ids=["parameter", "unusable", "shifted"],
 )
-def test_without_a_size_the_numbers_are_named(
+def test_without_start_values_the_numbers_are_named(
     run_tool: Run, write_twb: Write, column: str
 ) -> None:
     path = write_twb(_stored(_union(_member("2"), _member("1")), column))

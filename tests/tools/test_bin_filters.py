@@ -75,8 +75,13 @@ def test_a_shared_filter_is_translated_once_and_joined_as_stored(
 
 @pytest.mark.parametrize(
     "column",
-    [bin_column(), bin_column(None, parameter=True), bin_column("abc")],
-    ids=["sized", "parameter", "unusable"],
+    [
+        bin_column(),
+        bin_column(None, parameter=True),
+        bin_column("abc"),
+        bin_column(peg="100"),
+    ],
+    ids=["sized", "parameter", "unusable", "shifted"],
 )
 def test_joining_without_values_copies_the_numbers(
     add: Add, write_twb: Write, column: str
@@ -139,6 +144,14 @@ _RANGE = {"filter_type": "quantitative", "min_value": "500", "max_value": "1000"
             id="unusable-size",
         ),
         pytest.param(
+            bin_column(peg="100"),
+            {"values": ["600"]},
+            "The bins of 'Size' are shifted (peg 100), which Tableau's charts ignore,"
+            " so listed values could show other bins. Use mode 'all', or filter a bin"
+            " without a shift, made with add_bin.",
+            id="shifted",
+        ),
+        pytest.param(
             bin_column(), {**_RANGE, "mode": "range"}, _RANGE_ERROR, id="range"
         ),
         pytest.param(
@@ -181,8 +194,8 @@ def test_refusals_change_nothing(
 
 @pytest.mark.parametrize(
     "column",
-    [bin_column(None, parameter=True), bin_column("abc")],
-    ids=["parameter", "unusable"],
+    [bin_column(None, parameter=True), bin_column("abc"), bin_column(peg="100")],
+    ids=["parameter", "unusable", "shifted"],
 )
 def test_mode_all_needs_no_start_values(
     add: Add, write_twb: Write, column: str
